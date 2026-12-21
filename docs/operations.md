@@ -21,9 +21,8 @@ certificates or secret stores still require explicit authorization under
 | PostgreSQL migration | `migrations/postgres/0001_initial.sql` | Incident/event/approval/idempotency/callback tables |
 | Compose | `deploy/docker-compose.yml` | Incident API + PostgreSQL only; other units are separate |
 
-Reuse the tracked `my_vps_infra/services/notification-hub/` as the human
-notification baseline; the workspace-root `notification-hub/` copy is not
-deployed by this platform.
+Reuse the tracked `my_vps_infra/services/notification-hub/` as the single
+human notification baseline.
 
 ## Configuration (names only)
 

@@ -52,7 +52,7 @@ SPEC-001
 - 每个实现任务引用这里的稳定 ID，并把测试和证据写回任务记录。
 - 真实主机、密钥、生产数据和副作用部署命令不进入本目录。
 - 计划中的命令标为 `planned`。只有真实运行并记录退出码后才能写 `passed`。
-- 已跟踪的 `my_vps_infra/services/notification-hub/` 是人工接入基线，工作区根目录的副本不能替代它。
+- 已跟踪的 `my_vps_infra/services/notification-hub/` 是唯一人工接入基线。
 
 ## 实现基线（owner 指令下落地，未改变设计批准状态）
 

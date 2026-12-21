@@ -1,0 +1,18 @@
+{
+  "authorization_source": "repository owner explicit instruction in session (2026-12-21): keep approved designs and EPE graph current after tracked-only notification-hub cleanup",
+  "decision": "approved",
+  "entity_id": "COMP-NOTIFICATION-APPROVAL",
+  "id": "APPROVAL-026",
+  "identity": {
+    "id": "repository-owner-session2"
+  },
+  "revision": "19f07f1315fc2f639a260636dc819759cdb04c7452908d3e2e3b7b0389087391",
+  "risk_scope": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "schema_version": 1,
+  "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAg/NpJ8ZooejAezQpz05nxFKnuAr\nlPOPk34H5MEMQ0C8sAAAAMZXBlLWFwcHJvdmFsAAAAAAAAAAZzaGE1MTIAAABTAAAAC3Nz\naC1lZDI1NTE5AAAAQNLCOdUj49ovQdaROwDnggzQPNUn+wNt4S5vP05lVTiPqTUgUrN735\nbJjDkU87RltjSjJZhYZEZM7d9zYsQoOQc=\n-----END SSH SIGNATURE-----\n",
+  "timestamp": "2026-12-21T09:41:19Z"
+}

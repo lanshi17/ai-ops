@@ -116,7 +116,7 @@ Design approval: approved by repository owner instruction (2026-12-21)
 
 - 当前 OpenClaw 版本的 `/v1/responses` 接口配置、Agent ID 与响应结构需在部署前验证（owner: 平台负责人）。
 - StackStorm 部署形态、MongoDB/RabbitMQ/Redis 与 PostgreSQL 的部署编排及备份策略待确认。
-- 工作区根目录 `notification-hub/` 副本与已跟踪的 `my_vps_infra/services/notification-hub/` 存在功能差异（后者已支持 actions/callback）；需确认以哪份为基线并收敛（建议以已跟踪版本为基线）。
+- 人工通知以已跟踪的 `my_vps_infra/services/notification-hub/` 为唯一实现基线，继续通过 `/notify`、`actions` 与签名回调接入平台审批流程。
 - 平台代码（StackStorm packs、OpenClaw adapter、Incident API）在仓库中的落地目录与语言/测试约定待确定（建议在 ADR/任务记录中先决策）。
 - 脚本纳管首批范围（设计建议 3～5 个代表脚本：Linux 服务修复、Docker 容器修复、K8s 故障处理、日志诊断）待选定。
 - 审批语义如何从 notification-hub 的 confirm/cancel 映射到 approve/reject/takeover/close，以及身份认证与过期策略细节待设计。
