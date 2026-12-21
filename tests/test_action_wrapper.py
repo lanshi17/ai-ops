@@ -44,7 +44,7 @@ def echo_schema() -> dict:
 
 def make_wrapper(tmp_path: Path, registry: ActionRegistry | None = None):
     repo = tmp_path / "repo"
-    scripts = tmp_path / "06_vps_infra_lanshi-dev" / "scripts"
+    scripts = repo / "scripts"
     scripts.mkdir(parents=True)
     settings = make_settings(
         tmp_path,
@@ -294,7 +294,7 @@ def test_registered_scripts_wrapper_and_metachar_safety(tmp_path, monkeypatch):
     ):
         assert expected in names
     script_meta = {item["name"]: item for item in default_registry.describe()}
-    assert script_meta["deploy.run"]["source_script"] == "06_vps_infra_lanshi-dev/scripts/deploy.sh"
+    assert script_meta["deploy.run"]["source_script"] == "scripts/deploy.sh"
     assert script_meta["deploy.run"]["requires_human"] is True
     assert script_meta["notify.send"]["risk_level"] == "low"
 
@@ -341,7 +341,7 @@ def test_cli_outputs_single_json_and_lists_actions(tmp_path):
     import subprocess
 
     repo = tmp_path / "repo"
-    scripts = tmp_path / "06_vps_infra_lanshi-dev" / "scripts"
+    scripts = repo / "scripts"
     scripts.mkdir(parents=True)
     log = tmp_path / "cli_args.log"
     (scripts / "notify.sh").write_text(

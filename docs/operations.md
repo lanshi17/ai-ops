@@ -21,8 +21,8 @@ certificates or secret stores still require explicit authorization under
 | PostgreSQL migration | `migrations/postgres/0001_initial.sql` | Incident/event/approval/idempotency/callback tables |
 | Compose | `deploy/docker-compose.yml` | Incident API + PostgreSQL only; other units are separate |
 
-Reuse the tracked `../06_vps_infra_lanshi-dev/services/notification-hub/` as the single
-human notification baseline.
+The notification-hub service is an external deployment unit; integrate through its
+`/notify` and signed callback HTTP API. Its code is not part of this repository.
 
 ## Configuration (names only)
 
@@ -43,6 +43,7 @@ evidence.
 | `AIOPS_K8S_ALLOWED_NAMESPACES` | Kubernetes runner | Exact namespace allowlist; empty denies all |
 | `AIOPS_ACTION_STATE_DB` | Action Wrapper idempotency | Durable SQLite path; keep on persistent volume |
 | `AIOPS_PROD_SCRIPTS_ENABLED` | Script wrapper actions | Set `false` to disable script action execution |
+| `AIOPS_REPOSITORY_ROOT` | Action Wrapper | 部署根目录，默认本仓库根目录；脚本目录由部署环境提供，不入库 |
 | `AIOPS_STACKSTORM_RECOVERY_WEBHOOK_URL` | Approval recovery trigger | StackStorm `aiops/approval-recovery` webhook |
 | `AIOPS_NOTIFICATION_HUB_URL` / `AIOPS_NOTIFICATION_HUB_TOKEN` | Notification actions | Existing notification-hub `/notify` API |
 | `AIOPS_NOTIFICATION_CHANNEL` / `AIOPS_DASHBOARD_URL` | Notification template | Channel and handling link |
@@ -71,20 +72,6 @@ AIOPS_CALLBACK_SECRET=local-test-callback-secret \
 Open `http://127.0.0.1:8080/dashboard/` and enter the token in the dashboard
 field (stored only in that tab's `sessionStorage`). API docs are at `/docs`;
 health is `/health`; Prometheus text metrics are at `/metrics`.
-
-### notification-hub regression check
-
-The tracked baseline's full Node test suite needs the runtime's optional
-`better-sqlite3` module. Without it, run the dependency-free suites:
-
-```bash
-cd ../06_vps_infra_lanshi-dev/services/notification-hub/gateway
-node --test test/validation.test.js test/security.test.js test/redact.test.js test/config.test.js
-```
-
-The platform Python compatibility test also validates the generated approval
-notification payload with the tracked
-`../06_vps_infra_lanshi-dev/services/notification-hub/gateway/lib/validation.js`.
 
 ## Database migrations and backup
 
@@ -154,8 +141,8 @@ curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
 `POSTGRES_PASSWORD`, `AIOPS_API_TOKEN`, and `AIOPS_CALLBACK_SECRET` from the
 environment/secret manager. StackStorm, OpenClaw, notification-hub and runners
 remain separate trust units (see `deploy/stackstorm/README.md`). Do not run
-`../06_vps_infra_lanshi-dev/scripts/deploy.sh`, `init-certbot.sh`, `ufw-cloudflare.sh`,
-`upgrade-mihomo.sh`, or Compose production operations without explicit owner
+external operational scripts (deploy.sh, init-certbot.sh, ufw-cloudflare.sh,
+upgrade-mihomo.sh) or Compose production operations without explicit owner
 authorization.
 
 Stop automatic execution and fall back to manual handling if duplicate

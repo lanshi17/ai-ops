@@ -231,29 +231,3 @@ def test_metrics_expose_platform_counters(client, auth_headers):
     assert "aiops_incidents_deduplicated_total" in text
     assert "aiops_incident_transitions_total" in text
     assert "token" not in text.lower()
-
-
-def test_notification_hub_baseline_tests_still_pass(tmp_path):
-    """Run the tracked notification-hub unit tests as a regression check."""
-    gateway = REPO.parent / "06_vps_infra_lanshi-dev" / "services" / "notification-hub" / "gateway"
-    if not shutil.which("node"):
-        pytest.skip("node not installed")
-    import os
-
-    completed = subprocess.run(
-        [
-            "node",
-            "--test",
-            "test/validation.test.js",
-            "test/security.test.js",
-            "test/redact.test.js",
-            "test/config.test.js",
-        ],
-        cwd=gateway,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-        env={**os.environ, "TMPDIR": str(tmp_path)},
-    )
-    assert completed.returncode == 0, completed.stdout + completed.stderr

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import time
 from datetime import timedelta
@@ -487,32 +486,6 @@ def test_notification_template_and_hub_client_compatibility():
     assert len(payload["title"]) <= 200
     assert len(payload["content"]) <= 5000
     assert len(json.dumps(payload["metadata"]).encode("utf-8")) <= 4096
-
-    node = shutil.which("node")
-    if node:
-        validation_script = (
-            "const fs=require('fs');"
-            "const {validateNotifyPayload}=require(process.argv[1]);"
-            "const payload=JSON.parse(fs.readFileSync(0,'utf8'));"
-            "const result=validateNotifyPayload(payload);"
-            "console.log(JSON.stringify(result));"
-            "process.exit(result.valid?0:1);"
-        )
-        completed = subprocess.run(
-            [
-                node,
-                "-e",
-                validation_script,
-                str(REPO.parent / "06_vps_infra_lanshi-dev/services/notification-hub/gateway/lib/validation.js"),
-            ],
-            input=json.dumps(payload),
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-        assert json.loads(completed.stdout)["valid"] is True
 
     seen = []
 

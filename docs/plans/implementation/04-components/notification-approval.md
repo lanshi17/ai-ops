@@ -18,7 +18,7 @@ Related: `CONTRACT-APPROVAL-CALLBACK`, `MOD-APPROVAL`
 
 ## 基线
 
-以 `../06_vps_infra_lanshi-dev/services/notification-hub/` 已跟踪版本为唯一实现基线。它已经支持 `actions`、一次性能力 URL、过期时间、SQLite 操作记录和可选 callback HMAC。平台统一复用该已跟踪版本，不维护工作区副本。
+人工通知接入外部部署的 notification-hub 服务，通过 `/notify`、`actions`、一次性能力 URL、过期时间与可选 callback HMAC 的 HTTP API 交互；平台不维护 notification-hub 代码副本，也不依赖其仓库目录。
 
 ## 交付物
 

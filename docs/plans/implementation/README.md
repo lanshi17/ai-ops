@@ -39,7 +39,7 @@ SPEC-001
 
 | 阶段 | 目标 | 依赖 | 出口门禁 |
 | --- | --- | --- | --- |
-| P0 基线 | 确认代码来源、部署边界和 ADR | `SPEC.md`、已跟踪 notification-hub | 基线清单、ChangeSet、ADR 草案 |
+| P0 基线 | 确认代码来源、部署边界和 ADR | `SPEC.md`、外部脚本与通知服务接口约定 | 基线清单、ChangeSet、ADR 草案 |
 | P1 事件核心 | 建立 Incident API、状态机、时间线和去重 | P0、Incident 契约 | API 契约测试、数据库迁移检查 |
 | P2 确定性自动化 | 建立 StackStorm pack、Action Wrapper、健康检查 | P1、Action 契约 | 正向/负向 Action 测试、幂等测试 |
 | P3 AI 与人工审批 | 接入 OpenClaw 和 notification-hub 回调 | P1、P2、AI/审批契约 | Schema 拒绝测试、签名/过期/审批绑定测试 |
@@ -52,7 +52,7 @@ SPEC-001
 - 每个实现任务引用这里的稳定 ID，并把测试和证据写回任务记录。
 - 真实主机、密钥、生产数据和副作用部署命令不进入本目录。
 - 计划中的命令标为 `planned`。只有真实运行并记录退出码后才能写 `passed`。
-- 已跟踪的 `../06_vps_infra_lanshi-dev/services/notification-hub/` 是唯一人工接入基线。
+- 外部运维脚本与 notification-hub 服务由部署环境提供，通过配置和 HTTP 接口接入，不在本仓库维护副本。
 
 ## 实现基线（owner 指令下落地，未改变设计批准状态）
 
@@ -63,7 +63,7 @@ SPEC-001
 | --- | --- | --- |
 | P1 Incident 核心 | `src/aiops/{api,service,models,state_machine,security}.py`、`migrations/postgres/0001_initial.sql` | `tests/test_incident_api.py`、`tests/test_persistence.py` |
 | 事件规范化 | `src/aiops/ingest.py` | `tests/test_ingest.py` |
-| P2 Action Wrapper / 脚本纳管 | `src/aiops/action_wrapper/`、`../06_vps_infra_lanshi-dev/scripts/` 只读引用 | `tests/test_action_wrapper.py` |
+| P2 Action Wrapper / 脚本纳管 | `src/aiops/action_wrapper/`（脚本目录 `<AIOPS_REPOSITORY_ROOT>/scripts` 由部署环境提供） | `tests/test_action_wrapper.py` |
 | P2 StackStorm Pack | `stackstorm/packs/aiops/` | `tests/test_pack_and_dashboard.py` |
 | P3 OpenClaw Adapter | `src/aiops/ai/`、`stackstorm/packs/ops_ai/` | `tests/test_ai_adapter.py` |
 | P3 notification-hub 人工审批 | `src/aiops/approvals/`、`/api/v1/callbacks/notification-hub` | `tests/test_approval_callback.py` |

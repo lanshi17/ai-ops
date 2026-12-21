@@ -63,9 +63,8 @@ Incident API 与 PostgreSQL 迁移、Alertmanager/Zabbix 规范化、统一 Acti
   `engineering/evidence/EVIDENCE-003.yaml`, `engineering/evidence/EVIDENCE-004.yaml`,
   `engineering/evidence/EVIDENCE-005.yaml`.
 - Protected paths: `linxi-chat-secrets.env`, `notification-callback-secret.txt`,
-  `**/.env`, `**/config/channels.yaml`, `**/data/**`, `**/certs/**`,
-  `**/nginx/ssl/**`, `../06_vps_infra_lanshi-dev/.secrets-scan-ignore`,
-  `../06_vps_infra_lanshi-dev/services/tempmail/`.
+  `**/.env`, `**/.env.local`, `**/.env.*.local`, `**/config/channels.yaml`,
+  `**/data/**`, `**/certs/**`, `**/nginx/ssl/**`.
 - Dependencies: `SPEC-001` approved, `AGENTS.md` current, `docs/plans/task-record.md` v2,
   `engineering/epe.yaml` schema-1, `docs/plans/implementation/README.md` approved.
 
@@ -101,8 +100,8 @@ Incident API 与 PostgreSQL 迁移、Alertmanager/Zabbix 规范化、统一 Acti
 
 Feature baseline recorded at 2026-12-21T08:27:30Z UTC in
 `/mnt/data/Projects/Systems/03_aiops`. Existing workspace changes (TASK-002 design
-docs, `../06_vps_infra_lanshi-dev/`, root notification-hub copy) belong to repository setup and
-were not reverted or claimed as new work. Protected secret files were never
+docs and external deployment setup) belong to repository setup and were not
+reverted or claimed as new work. Protected secret files were never
 read, printed, hashed into evidence, or committed.
 
 ## Verification
