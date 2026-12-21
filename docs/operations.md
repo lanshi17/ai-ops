@@ -21,7 +21,7 @@ certificates or secret stores still require explicit authorization under
 | PostgreSQL migration | `migrations/postgres/0001_initial.sql` | Incident/event/approval/idempotency/callback tables |
 | Compose | `deploy/docker-compose.yml` | Incident API + PostgreSQL only; other units are separate |
 
-Reuse the tracked `../my_vps_infra/services/notification-hub/` as the single
+Reuse the tracked `../06_vps_infra_lanshi-dev/services/notification-hub/` as the single
 human notification baseline.
 
 ## Configuration (names only)
@@ -78,13 +78,13 @@ The tracked baseline's full Node test suite needs the runtime's optional
 `better-sqlite3` module. Without it, run the dependency-free suites:
 
 ```bash
-cd ../my_vps_infra/services/notification-hub/gateway
+cd ../06_vps_infra_lanshi-dev/services/notification-hub/gateway
 node --test test/validation.test.js test/security.test.js test/redact.test.js test/config.test.js
 ```
 
 The platform Python compatibility test also validates the generated approval
 notification payload with the tracked
-`../my_vps_infra/services/notification-hub/gateway/lib/validation.js`.
+`../06_vps_infra_lanshi-dev/services/notification-hub/gateway/lib/validation.js`.
 
 ## Database migrations and backup
 
@@ -154,7 +154,7 @@ curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
 `POSTGRES_PASSWORD`, `AIOPS_API_TOKEN`, and `AIOPS_CALLBACK_SECRET` from the
 environment/secret manager. StackStorm, OpenClaw, notification-hub and runners
 remain separate trust units (see `deploy/stackstorm/README.md`). Do not run
-`../my_vps_infra/scripts/deploy.sh`, `init-certbot.sh`, `ufw-cloudflare.sh`,
+`../06_vps_infra_lanshi-dev/scripts/deploy.sh`, `init-certbot.sh`, `ufw-cloudflare.sh`,
 `upgrade-mihomo.sh`, or Compose production operations without explicit owner
 authorization.
 

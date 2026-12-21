@@ -200,7 +200,7 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
     config = settings or Settings()
     registry = ActionRegistry()
     repository_root = Path(config.repository_root).resolve()
-    scripts_dir = repository_root.parent / "my_vps_infra" / "scripts"
+    scripts_dir = repository_root.parent / "06_vps_infra_lanshi-dev" / "scripts"
 
     linux = LinuxRunner(
         allowed_hosts=config.linux_allowed_hosts,
@@ -443,7 +443,7 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
     script_specs: list[tuple[str, str, dict[str, Any], Callable[[ActionContext], list[str]], str, float]] = [
         (
             "notify.send",
-            "Send a notification through the existing my_vps_infra notify.sh script.",
+            "Send a notification through the existing 06_vps_infra_lanshi-dev notify.sh script.",
             _closed_object(
                 {
                     "level": {"type": "string", "enum": ["info", "success", "warning", "error"]},
@@ -458,7 +458,7 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
         ),
         (
             "deploy.run",
-            "Run the existing my_vps_infra deploy.sh script through the controlled wrapper.",
+            "Run the existing 06_vps_infra_lanshi-dev deploy.sh script through the controlled wrapper.",
             _closed_object({"init": {"type": "boolean"}}),
             lambda ctx: ["--init"] if ctx.params.get("init") else [],
             "high",
@@ -466,7 +466,7 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
         ),
         (
             "certbot.init",
-            "Run the existing my_vps_infra init-certbot.sh script.",
+            "Run the existing 06_vps_infra_lanshi-dev init-certbot.sh script.",
             _closed_object({"staging": {"type": "boolean"}}),
             lambda ctx: ["staging"] if ctx.params.get("staging") else [],
             "high",
@@ -474,7 +474,7 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
         ),
         (
             "firewall.cloudflare_sync",
-            "Run the existing my_vps_infra ufw-cloudflare.sh script.",
+            "Run the existing 06_vps_infra_lanshi-dev ufw-cloudflare.sh script.",
             _closed_object({}, []),
             lambda ctx: [],
             "high",
@@ -482,7 +482,7 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
         ),
         (
             "mihomo.upgrade",
-            "Run the existing my_vps_infra upgrade-mihomo.sh script.",
+            "Run the existing 06_vps_infra_lanshi-dev upgrade-mihomo.sh script.",
             _closed_object(
                 {
                     "mihomo_version": {
@@ -538,7 +538,7 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
                 targets=None,
                 free_text_fields=free_text.get(action_name, frozenset()),
                 category="script",
-                source_script=f"my_vps_infra/scripts/{script_name}",
+                source_script=f"06_vps_infra_lanshi-dev/scripts/{script_name}",
             )
         )
 

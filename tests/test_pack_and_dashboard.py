@@ -235,7 +235,7 @@ def test_metrics_expose_platform_counters(client, auth_headers):
 
 def test_notification_hub_baseline_tests_still_pass(tmp_path):
     """Run the tracked notification-hub unit tests as a regression check."""
-    gateway = REPO.parent / "my_vps_infra" / "services" / "notification-hub" / "gateway"
+    gateway = REPO.parent / "06_vps_infra_lanshi-dev" / "services" / "notification-hub" / "gateway"
     if not shutil.which("node"):
         pytest.skip("node not installed")
     import os
