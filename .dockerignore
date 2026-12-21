@@ -7,9 +7,11 @@ __pycache__
 *.db
 data
 .env
+.env.local
+.env.*.local
+*.env
 linxi-chat-secrets.env
 notification-callback-secret.txt
-my_vps_infra
 notification-hub
 deploy/.env
 docs

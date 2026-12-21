@@ -31,7 +31,7 @@ Superseded by: none
 - Target entities: `SPEC-001`, `ARCH-001`, `MOD-INCIDENT`, `MOD-ORCHESTRATION`, `MOD-AI`, `MOD-APPROVAL`, `MOD-EXECUTION`, `CONTRACT-INCIDENT-API`, `CONTRACT-ACTION-WRAPPER`, `CONTRACT-AI-ADAPTER`, `CONTRACT-APPROVAL-CALLBACK`
 - ChangeSet: `CHANGE-002`
 - Write scope: `docs/plans/implementation/**`, `docs/plans/TASK-002-aiops-implementation-plan.md`, `engineering/tasks/TASK-002.yaml`, `engineering/tasks/TASK-002.json`, `engineering/changesets/CHANGE-002.yaml`, `engineering/changesets/CHANGE-002.json`, `engineering/changesets/CHANGE-002.baseline.json`, `engineering/evidence/EVIDENCE-002.yaml`
-- Protected paths: `linxi-chat-secrets.env`, `notification-callback-secret.txt`, `**/.env`, `**/config/channels.yaml`, `**/data/**`, `**/certs/**`, `**/nginx/ssl/**`, `my_vps_infra/.secrets-scan-ignore`, `my_vps_infra/services/tempmail/`
+- Protected paths: `linxi-chat-secrets.env`, `notification-callback-secret.txt`, `**/.env`, `**/config/channels.yaml`, `**/data/**`, `**/certs/**`, `**/nginx/ssl/**`, `../my_vps_infra/.secrets-scan-ignore`, `../my_vps_infra/services/tempmail/`
 - Dependencies: `SPEC.md`, `AGENTS.md`, `docs/plans/task-record.md`, `engineering/epe.yaml`
 
 ## Design notes (design → code)
@@ -69,4 +69,4 @@ Feature baseline recorded at `2026-12-21T07:20:40Z` UTC. The repository contains
 
 - `SPEC-001` 的 Open questions 仍需平台负责人确认，特别是 StackStorm 部署编排、OpenClaw 当前 API、审批语义映射和平台代码目录。
 - 本任务只建立文档目录，未证明组件可运行。每个阶段的实现必须补充真实测试和证据。
-- 当前工作区根目录的 `notification-hub/` 是未跟踪副本，方案将已跟踪的 `my_vps_infra/services/notification-hub/` 作为人工接入基线。
+- 当前工作区根目录的 `notification-hub/` 是未跟踪副本，方案将已跟踪的 `../my_vps_infra/services/notification-hub/` 作为人工接入基线。

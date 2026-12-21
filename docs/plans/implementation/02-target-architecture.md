@@ -77,6 +77,6 @@ Incident API 维护 `RECEIVED`、`REMEDIATING`、`VERIFYING`、`AI_ANALYZING`、
 1. StackStorm 控制节点及其 MongoDB、RabbitMQ、Redis 依赖。
 2. Incident API 和 PostgreSQL。
 3. OpenClaw Agent 节点及独立 `ops-agent` 凭证。
-4. notification-hub，复用 `my_vps_infra/services/notification-hub/` 的已跟踪版本。
+4. notification-hub，复用 `../my_vps_infra/services/notification-hub/` 的已跟踪版本。
 5. 受控 Runner 主机或执行服务，分别隔离 Linux、Docker 和 Kubernetes 权限。
 6. 轻量 Incident Dashboard。

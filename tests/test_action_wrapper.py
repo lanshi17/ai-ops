@@ -44,7 +44,7 @@ def echo_schema() -> dict:
 
 def make_wrapper(tmp_path: Path, registry: ActionRegistry | None = None):
     repo = tmp_path / "repo"
-    scripts = repo / "my_vps_infra" / "scripts"
+    scripts = tmp_path / "my_vps_infra" / "scripts"
     scripts.mkdir(parents=True)
     settings = make_settings(
         tmp_path,
@@ -341,7 +341,7 @@ def test_cli_outputs_single_json_and_lists_actions(tmp_path):
     import subprocess
 
     repo = tmp_path / "repo"
-    scripts = repo / "my_vps_infra" / "scripts"
+    scripts = tmp_path / "my_vps_infra" / "scripts"
     scripts.mkdir(parents=True)
     log = tmp_path / "cli_args.log"
     (scripts / "notify.sh").write_text(

@@ -111,7 +111,7 @@ def test_incident_state_timeline_and_approval_survive_app_restart(tmp_path):
 
 def test_action_wrapper_idempotency_survives_restart_and_blocks_in_progress(tmp_path):
     repo = tmp_path / "repo"
-    scripts = repo / "my_vps_infra" / "scripts"
+    scripts = tmp_path / "my_vps_infra" / "scripts"
     scripts.mkdir(parents=True)
     log = tmp_path / "notify.log"
     (scripts / "notify.sh").write_text(

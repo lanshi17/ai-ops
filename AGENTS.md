@@ -19,8 +19,8 @@ Scope: 本工作区用于把散落在各机器/项目中的运维脚本与配置
 | 平台规格 | `SPEC.md` | 统一 AIOps 平台意图、行为、契约与验收条件 |
 | 计划与模板 | `docs/plans/` | 任务记录模板、ADR 模板 |
 | EPE 治理配置 | `engineering/` | `epe init` 生成的 `engineering/epe.yaml`、policies、workflows、templates 与任务/证据目录 |
-| 既有运维基础设施 | `my_vps_infra/` | 独立 Git 仓库：Linux/Docker 配置、nginx、compose 与 `my_vps_infra/scripts/` 运维脚本；脚本纳管来源 |
-| 既有通知服务（当前实现） | `my_vps_infra/services/notification-hub/` | 已跟踪版本：MagicPush 网关，支持 `actions` 确认/取消与 HMAC 签名回调，用于人工接入 |
+| 既有运维基础设施 | `../my_vps_infra/` | 独立 Git 仓库：Linux/Docker 配置、nginx、compose 与 `../my_vps_infra/scripts/` 运维脚本；脚本纳管来源 |
+| 既有通知服务（当前实现） | `../my_vps_infra/services/notification-hub/` | 已跟踪版本：MagicPush 网关，支持 `actions` 确认/取消与 HMAC 签名回调，用于人工接入 |
 | 平台代码 | 尚未创建 | StackStorm packs、OpenClaw adapter、Incident API 等待建；落地路径先在 ADR/任务记录中确定 |
 | 工作区密钥 | `linxi-chat-secrets.env`、`notification-callback-secret.txt` | 敏感文件，禁止读取内容入档、禁止提交、禁止外传 |
 
@@ -30,20 +30,20 @@ Scope: 本工作区用于把散落在各机器/项目中的运维脚本与配置
 
 | 目的 | 命令 | 依据 |
 | --- | --- | --- |
-| notification-hub 单元测试（已跟踪副本） | `cd my_vps_infra/services/notification-hub/gateway && npm test` | `my_vps_infra/services/notification-hub/gateway/package.json` |
-| notification-hub 集成测试 | `cd my_vps_infra/services/notification-hub && ./scripts/test.sh`（或 `--compose`） | `my_vps_infra/services/notification-hub/scripts/test.sh` 与 README 第 8 节 |
-| notification-hub 本地启动/停止 | `cd my_vps_infra/services/notification-hub && ./scripts/start.sh`；停止：`cd my_vps_infra/services/notification-hub && ./scripts/stop.sh` | `my_vps_infra/services/notification-hub/scripts/start.sh`、`my_vps_infra/services/notification-hub/scripts/stop.sh` |
-| 基础设施部署 | `cd my_vps_infra && ./scripts/deploy.sh [--init]` | `my_vps_infra/scripts/deploy.sh` 与 `my_vps_infra/README.md` |
-| 统一通知客户端 | `cd my_vps_infra && ./scripts/notify.sh <info\|success\|warning\|error> <标题> [内容]` | `my_vps_infra/scripts/notify.sh` |
-| 证书初始化 | `cd my_vps_infra && ./scripts/init-certbot.sh [staging]` | `my_vps_infra/scripts/init-certbot.sh` |
-| mihomo 升级 | `cd my_vps_infra && ./scripts/upgrade-mihomo.sh [--check-only]` | `my_vps_infra/scripts/upgrade-mihomo.sh` |
-| Compose 状态/日志/重启 | `cd my_vps_infra && docker compose ps` / `logs -f [service]` / `restart [service]` | `my_vps_infra/README.md` 常用操作 |
+| notification-hub 单元测试（已跟踪副本） | `cd ../my_vps_infra/services/notification-hub/gateway && npm test` | `../my_vps_infra/services/notification-hub/gateway/package.json` |
+| notification-hub 集成测试 | `cd ../my_vps_infra/services/notification-hub && ./scripts/test.sh`（或 `--compose`） | `../my_vps_infra/services/notification-hub/scripts/test.sh` 与 README 第 8 节 |
+| notification-hub 本地启动/停止 | `cd ../my_vps_infra/services/notification-hub && ./scripts/start.sh`；停止：`cd ../my_vps_infra/services/notification-hub && ./scripts/stop.sh` | `../my_vps_infra/services/notification-hub/scripts/start.sh`、`../my_vps_infra/services/notification-hub/scripts/stop.sh` |
+| 基础设施部署 | `cd ../my_vps_infra && ./scripts/deploy.sh [--init]` | `../my_vps_infra/scripts/deploy.sh` 与 `../my_vps_infra/README.md` |
+| 统一通知客户端 | `cd ../my_vps_infra && ./scripts/notify.sh <info\|success\|warning\|error> <标题> [内容]` | `../my_vps_infra/scripts/notify.sh` |
+| 证书初始化 | `cd ../my_vps_infra && ./scripts/init-certbot.sh [staging]` | `../my_vps_infra/scripts/init-certbot.sh` |
+| mihomo 升级 | `cd ../my_vps_infra && ./scripts/upgrade-mihomo.sh [--check-only]` | `../my_vps_infra/scripts/upgrade-mihomo.sh` |
+| Compose 状态/日志/重启 | `cd ../my_vps_infra && docker compose ps` / `logs -f [service]` / `restart [service]` | `../my_vps_infra/README.md` 常用操作 |
 | 文档链接/路径检查 | `python3 /home/lanshi/.agents/skills/btae-coding-agent/scripts/check-docs-links.py <md paths>` | BTAE skill §6.4（本机 local-only） |
 
 ## Boundaries
 
-- 受保护路径（需明确批准才能修改/执行）：`linxi-chat-secrets.env`、`notification-callback-secret.txt`、`**/.env`、`**/config/channels.yaml`、`**/data/**`、`**/certs/**`、`**/nginx/ssl/**`、`my_vps_infra/.secrets-scan-ignore`、`my_vps_infra/services/tempmail/`（git submodule）。
-- 生产副作用脚本：`my_vps_infra/scripts/deploy.sh`、`my_vps_infra/scripts/init-certbot.sh`、`my_vps_infra/scripts/ufw-cloudflare.sh`、`my_vps_infra/scripts/upgrade-mihomo.sh` 与 compose 操作会改主机/容器/防火墙/证书；未经明确授权不要运行。
+- 受保护路径（需明确批准才能修改/执行）：`linxi-chat-secrets.env`、`notification-callback-secret.txt`、`**/.env`、`**/.env.local`、`**/.env.*.local`、`**/config/channels.yaml`、`**/data/**`、`**/certs/**`、`**/nginx/ssl/**`、`../my_vps_infra/.secrets-scan-ignore`、`../my_vps_infra/services/tempmail/`（git submodule）。真实密钥统一保存在 `.env` 或 `.env.local`（均已 gitignore，禁止提交）。
+- 生产副作用脚本：`../my_vps_infra/scripts/deploy.sh`、`../my_vps_infra/scripts/init-certbot.sh`、`../my_vps_infra/scripts/ufw-cloudflare.sh`、`../my_vps_infra/scripts/upgrade-mihomo.sh` 与 compose 操作会改主机/容器/防火墙/证书；未经明确授权不要运行。
 - 禁止：提交密钥/Token/真实配置；破坏性 git 操作；生产数据访问；越权网络副作用；让 AI 直接获得任意生产 Shell。
 - AI 边界：AI 只做分析、建议与风险判断；执行必须经 StackStorm 白名单 Action；中高风险必须人工审批；AI 输出为非可信输入，须本地 Schema 与策略复核。
 - 受保护 CI：当前仓库无 CI 配置；如后续添加，不直接修改受保护工作流文件，改为在报告中给出补丁并标记 `local-only`。

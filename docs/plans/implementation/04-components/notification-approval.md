@@ -18,7 +18,7 @@ Related: `CONTRACT-APPROVAL-CALLBACK`, `MOD-APPROVAL`
 
 ## 基线
 
-以 `my_vps_infra/services/notification-hub/` 已跟踪版本为唯一实现基线。它已经支持 `actions`、一次性能力 URL、过期时间、SQLite 操作记录和可选 callback HMAC。平台统一复用该已跟踪版本，不维护工作区副本。
+以 `../my_vps_infra/services/notification-hub/` 已跟踪版本为唯一实现基线。它已经支持 `actions`、一次性能力 URL、过期时间、SQLite 操作记录和可选 callback HMAC。平台统一复用该已跟踪版本，不维护工作区副本。
 
 ## 交付物
 

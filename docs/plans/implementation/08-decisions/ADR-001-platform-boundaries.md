@@ -17,14 +17,14 @@ Related: `ARCH-001`, `TASK-002`
 
 ## 背景
 
-平台代码尚未创建。仓库已经包含 `SPEC.md`、治理配置、既有 `my_vps_infra/` 独立仓库和已跟踪 notification-hub。StackStorm packs、OpenClaw Adapter、Incident API 和 Dashboard 的落地目录需要在开始实现前固定。
+平台代码尚未创建。仓库已经包含 `SPEC.md`、治理配置、既有 `../my_vps_infra/` 独立仓库和已跟踪 notification-hub。StackStorm packs、OpenClaw Adapter、Incident API 和 Dashboard 的落地目录需要在开始实现前固定。
 
 ## 需要决定的内容
 
 1. 平台代码放在当前仓库的哪个根目录，是否按 platform/、packs/、services/ 分层。
 2. Incident API、OpenClaw Adapter 和 Dashboard 使用的语言、构建工具和测试约定。
 3. StackStorm pack、Incident API、PostgreSQL 和 OpenClaw 的本地 Compose 或分服务部署边界。
-4. `my_vps_infra/services/notification-hub/` 以子目录、外部部署还是 API 依赖接入。
+4. `../my_vps_infra/services/notification-hub/` 以子目录、外部部署还是 API 依赖接入。
 5. 版本发布、配置注入、Secret 引用和备份责任如何划分。
 
 ## 约束
@@ -52,7 +52,7 @@ Related: `ARCH-001`, `TASK-002`
 1. 同仓库分层目录：Python 包位于 `src/aiops/`（EPE `code_roots: src`），测试在 `tests/`，PostgreSQL 迁移在 `migrations/postgres/`，Dashboard 在 `dashboard/`，StackStorm packs 位于 `stackstorm/packs/aiops` 与 `stackstorm/packs/ops_ai`，部署模板在 `deploy/`。
 2. 语言与测试：Incident API、Adapter、Wrapper 使用 Python 3.11+、FastAPI、Pydantic v2、SQLAlchemy 2、httpx、jsonschema、pytest；通知模板与 notification-hub 校验兼容性使用 Node 内置测试与校验脚本交叉验证。
 3. 部署边界：`deploy/docker-compose.yml` 只编排 Incident API 与 PostgreSQL；StackStorm、OpenClaw、已跟踪 notification-hub 与 Runner 主机仍为独立部署/信任单元，通过 URL 与 Secret 注入接入。StackStorm 镜像版本和编排在部署前另行确认，不在本 ADR 中固定。
-4. notification-hub 以已跟踪的 `my_vps_infra/services/notification-hub/` 为基线，通过 `/notify` 与 HMAC 回调接入；其 confirm/cancel 能力映射为 approve/reject，平台回调仍重新校验动作与参数摘要。
+4. notification-hub 以已跟踪的 `../my_vps_infra/services/notification-hub/` 为基线，通过 `/notify` 与 HMAC 回调接入；其 confirm/cancel 能力映射为 approve/reject，平台回调仍重新校验动作与参数摘要。
 5. Secret 仅以环境变量名/引用记录；本地与测试只使用临时夹具值，生产备份恢复目标与灰度阈值在后续运维确认。
 6. OpenClaw `/v1/responses` 路径、Agent ID 和响应结构保持可配置并通过固定夹具测试；上线前仍按 `SPEC.md` 验证实际部署版本。
 

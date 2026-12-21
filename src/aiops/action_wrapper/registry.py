@@ -200,7 +200,7 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
     config = settings or Settings()
     registry = ActionRegistry()
     repository_root = Path(config.repository_root).resolve()
-    scripts_dir = repository_root / "my_vps_infra" / "scripts"
+    scripts_dir = repository_root.parent / "my_vps_infra" / "scripts"
 
     linux = LinuxRunner(
         allowed_hosts=config.linux_allowed_hosts,

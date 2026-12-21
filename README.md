@@ -6,7 +6,7 @@
 
 - **Incident API（FastAPI + SQLAlchemy/PostgreSQL）**：告警创建/按 fingerprint 并发去重、状态机、时间线、审批绑定（action + params hash）、过期校验、幂等请求、审计查询/JSONL 导出、Prometheus 文本指标；本地 SQLite 与 PostgreSQL 迁移均支持。
 - **事件接入**：Alertmanager 与 Zabbix Webhook 规范化、大小限制、脱敏和去重，支持 `/api/v1/webhooks/alertmanager` 与 `/api/v1/webhooks/zabbix`。
-- **统一 Action Wrapper**：固定 JSON 输入/输出、Action 注册表、JSON Schema、目标白名单、Shell 元字符拒绝、超时/退出码、日志脱敏与持久化幂等锁；以 Wrapper 纳管已有 `my_vps_infra/scripts/`（不重写脚本）。
+- **统一 Action Wrapper**：固定 JSON 输入/输出、Action 注册表、JSON Schema、目标白名单、Shell 元字符拒绝、超时/退出码、日志脱敏与持久化幂等锁；以 Wrapper 纳管已有 `../my_vps_infra/scripts/`（不重写脚本）。
 - **执行域 Runner**：Linux（Local/SSH 可选）、Docker（SDK，可注入测试客户端）、Kubernetes（Python Client，可注入测试客户端），均只接受注册操作与校验参数。
 - **OpenClaw Adapter**：上下文脱敏与大小限制、调用 `/v1/responses` 可配置、严格 JSON Schema 验证、Action 白名单与本地风险/人工审批重判；拒绝未知 Action、非法输出与越权低风险声明。
 - **人工审批回调**：notification-hub 通知模板、`actions + callback_url` 绑定、HMAC-SHA256 签名/时间窗/过期/幂等/绑定校验；confirm/cancel 映射 approve/reject，支持 takeover 与 close。
@@ -29,16 +29,16 @@
 | `docs/operations.md` | 运行、配置、迁移、备份/恢复演练、可观测性与回退说明 |
 | `docs/plans/` | 任务记录、落地方案与 ADR 入口 |
 | `engineering/` | EPE 治理配置与任务/证据记录 |
-| `my_vps_infra/` | 既有运维基础设施（独立 Git 仓库），脚本纳管来源 |
-| `my_vps_infra/services/notification-hub/` | 已跟踪的 notification-hub 基线 |
-| `linxi-chat-secrets.env`、`notification-callback-secret.txt` | 受保护敏感文件，禁止读取内容入档、提交或外传 |
+| `../my_vps_infra/` | 既有运维基础设施（独立 Git 仓库），脚本纳管来源 |
+| `../my_vps_infra/services/notification-hub/` | 已跟踪的 notification-hub 基线 |
+| `linxi-chat-secrets.env`、`notification-callback-secret.txt` | 受保护敏感文件，禁止读取内容入档、提交或外传；真实密钥统一放 `.env` / `.env.local`（均已 gitignore） |
 
 ## 状态与边界
 
 - 设计：`SPEC-001`、`docs/plans/implementation/` 架构/契约/组件文档与 ADR-001 已按仓库所有者 2026-12-21 指令标记为 `approved`。OpenClaw 版本/响应结构、StackStorm 镜像版本与生产灰度仍需负责人在部署前确认。
 - 已落地：平台代码、契约测试、Pack、Dashboard 与部署模板；已跟踪 notification-hub 保持原样并复用。
 - 真实主机、密钥、生产数据不进入仓库；AI 只提供分析与建议，执行必须经 Action 白名单和本地策略/审批。
-- 安全：`my_vps_infra/scripts/deploy.sh`、`init-certbot.sh`、`ufw-cloudflare.sh`、`upgrade-mihomo.sh` 及 Compose 生产操作会改动主机/容器/防火墙/证书，未经明确授权不要运行。
+- 安全：`../my_vps_infra/scripts/deploy.sh`、`init-certbot.sh`、`ufw-cloudflare.sh`、`upgrade-mihomo.sh` 及 Compose 生产操作会改动主机/容器/防火墙/证书，未经明确授权不要运行。
 
 ## 运行与测试
 

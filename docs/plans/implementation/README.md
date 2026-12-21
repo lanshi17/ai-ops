@@ -52,7 +52,7 @@ SPEC-001
 - 每个实现任务引用这里的稳定 ID，并把测试和证据写回任务记录。
 - 真实主机、密钥、生产数据和副作用部署命令不进入本目录。
 - 计划中的命令标为 `planned`。只有真实运行并记录退出码后才能写 `passed`。
-- 已跟踪的 `my_vps_infra/services/notification-hub/` 是唯一人工接入基线。
+- 已跟踪的 `../my_vps_infra/services/notification-hub/` 是唯一人工接入基线。
 
 ## 实现基线（owner 指令下落地，未改变设计批准状态）
 
@@ -63,7 +63,7 @@ SPEC-001
 | --- | --- | --- |
 | P1 Incident 核心 | `src/aiops/{api,service,models,state_machine,security}.py`、`migrations/postgres/0001_initial.sql` | `tests/test_incident_api.py`、`tests/test_persistence.py` |
 | 事件规范化 | `src/aiops/ingest.py` | `tests/test_ingest.py` |
-| P2 Action Wrapper / 脚本纳管 | `src/aiops/action_wrapper/`、`my_vps_infra/scripts/` 只读引用 | `tests/test_action_wrapper.py` |
+| P2 Action Wrapper / 脚本纳管 | `src/aiops/action_wrapper/`、`../my_vps_infra/scripts/` 只读引用 | `tests/test_action_wrapper.py` |
 | P2 StackStorm Pack | `stackstorm/packs/aiops/` | `tests/test_pack_and_dashboard.py` |
 | P3 OpenClaw Adapter | `src/aiops/ai/`、`stackstorm/packs/ops_ai/` | `tests/test_ai_adapter.py` |
 | P3 notification-hub 人工审批 | `src/aiops/approvals/`、`/api/v1/callbacks/notification-hub` | `tests/test_approval_callback.py` |
