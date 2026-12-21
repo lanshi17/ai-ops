@@ -1,0 +1,48 @@
+---
+name: openclaw_diagnose
+pack: ops_ai
+runner_type: python-script
+description: Call the isolated OpenClaw ops-agent, validate structured output, and re-evaluate risk locally
+enabled: true
+entry_point: openclaw_diagnose.py
+parameters:
+  incident_id:
+    type: string
+    required: true
+  source:
+    type: string
+    required: false
+    default: ""
+  service:
+    type: string
+    required: false
+    default: ""
+  target:
+    type: string
+    required: false
+    default: ""
+  alert:
+    type: object
+    required: false
+    default: {}
+  severity:
+    type: string
+    required: false
+    default: ""
+  logs:
+    type: string
+    required: false
+    default: ""
+  metrics:
+    type: object
+    required: false
+    default: {}
+  remediation_result:
+    type: object
+    required: false
+    default: {}
+  write_to_api:
+    type: boolean
+    required: false
+    default: true
+

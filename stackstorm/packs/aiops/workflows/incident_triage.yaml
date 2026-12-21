@@ -1,0 +1,16 @@
+version: "1.0"
+description: Normalize an incoming monitoring webhook into a deduplicated Incident
+input:
+  - source
+  - payload
+tasks:
+  ingest:
+    action: aiops.ingest_event
+    input:
+      source: <% ctx().source %>
+      payload: <% ctx().payload %>
+    next:
+      - when: <% succeeded() %>
+        do: done
+  done:
+    action: core.noop

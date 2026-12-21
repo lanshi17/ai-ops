@@ -1,0 +1,262 @@
+"""Pydantic request models for the Incident API (contract v1)."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from .security import as_utc, parse_datetime
+
+ALLOWED_SEVERITIES = frozenset({"critical", "high", "medium", "low", "info", "warning"})
+ALLOWED_SOURCE_RE = r"^[a-z][a-z0-9_.-]{0,63}$"
+
+
+def _reject_control_chars(value: str, field_name: str) -> str:
+    if any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise ValueError(f"{field_name} must not contain control characters")
+    return value
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class IncidentCreate(StrictModel):
+    source: str = Field(min_length=1, max_length=64)
+    service: str = Field(min_length=1, max_length=256)
+    target: str = Field(min_length=1, max_length=256)
+    severity: str = Field(min_length=1, max_length=32)
+    fingerprint: str = Field(min_length=1, max_length=256)
+    alert: dict[str, Any] = Field(default_factory=dict)
+    occurred_at: datetime | None = None
+
+    @field_validator("source")
+    @classmethod
+    def validate_source(cls, value: str) -> str:
+        text = value.strip().lower()
+        import re
+
+        if not re.fullmatch(ALLOWED_SOURCE_RE, text):
+            raise ValueError("source must match ^[a-z][a-z0-9_.-]{0,63}$")
+        return text
+
+    @field_validator("service", "target", "fingerprint")
+    @classmethod
+    def validate_text(cls, value: str, info: Any) -> str:
+        text = value.strip()
+        if not text:
+            raise ValueError(f"{info.field_name} must not be empty")
+        return _reject_control_chars(text, info.field_name)
+
+    @field_validator("severity")
+    @classmethod
+    def validate_severity(cls, value: str) -> str:
+        text = value.strip().lower()
+        if text not in ALLOWED_SEVERITIES:
+            raise ValueError(f"severity must be one of {sorted(ALLOWED_SEVERITIES)}")
+        return text
+
+    @field_validator("alert")
+    @classmethod
+    def validate_alert(cls, value: dict[str, Any]) -> dict[str, Any]:
+        try:
+            size = len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("alert must be JSON-serializable") from exc
+        if size > 65536:
+            raise ValueError("alert payload must not exceed 64 KiB")
+        return value
+
+    @field_validator("occurred_at")
+    @classmethod
+    def validate_occurred_at(cls, value: datetime | None) -> datetime | None:
+        return as_utc(value) if value is not None else None
+
+
+class AckRequest(StrictModel):
+    request_id: str = Field(min_length=1, max_length=128)
+    operator: str = Field(min_length=1, max_length=128)
+    note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("request_id", "operator")
+    @classmethod
+    def clean_text(cls, value: str, info: Any) -> str:
+        return _reject_control_chars(value.strip(), info.field_name)
+
+
+class ApproveRequest(StrictModel):
+    approval_id: str = Field(min_length=1, max_length=80)
+    approved_action: str = Field(min_length=1, max_length=128)
+    approved_params_hash: str | None = Field(default=None, max_length=100)
+    approved_params: dict[str, Any] | None = None
+    operator: str | None = Field(default=None, max_length=128)
+    approved_by: str | None = Field(default=None, max_length=128)
+    expires_at: datetime | None = None
+    reason: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("approval_id", "approved_action")
+    @classmethod
+    def clean_text(cls, value: str, info: Any) -> str:
+        return _reject_control_chars(value.strip(), info.field_name)
+
+    @model_validator(mode="after")
+    def validate_binding(self) -> "ApproveRequest":
+        if not (self.operator or self.approved_by):
+            raise ValueError("operator (or approved_by) is required")
+        if not self.approved_params_hash and self.approved_params is None:
+            raise ValueError("approved_params_hash or approved_params is required")
+        if self.expires_at is not None:
+            self.expires_at = as_utc(self.expires_at)
+        return self
+
+    @property
+    def actor(self) -> str:
+        return (self.operator or self.approved_by or "").strip()
+
+
+class RejectRequest(StrictModel):
+    approval_id: str = Field(min_length=1, max_length=80)
+    operator: str | None = Field(default=None, max_length=128)
+    approved_by: str | None = Field(default=None, max_length=128)
+    reason: str | None = Field(default=None, max_length=1000)
+    approved_action: str | None = Field(default=None, max_length=128)
+    approved_params_hash: str | None = Field(default=None, max_length=100)
+
+    @field_validator("approval_id")
+    @classmethod
+    def clean_approval(cls, value: str) -> str:
+        return _reject_control_chars(value.strip(), "approval_id")
+
+    @model_validator(mode="after")
+    def validate_actor(self) -> "RejectRequest":
+        if not (self.operator or self.approved_by):
+            raise ValueError("operator (or approved_by) is required")
+        return self
+
+    @property
+    def actor(self) -> str:
+        return (self.operator or self.approved_by or "").strip()
+
+
+class ResolveRequest(StrictModel):
+    request_id: str = Field(min_length=1, max_length=128)
+    operator: str = Field(min_length=1, max_length=128)
+    resolution: str | dict[str, Any] | None = None
+    health_check: dict[str, Any] | bool | str | None = None
+    manual_close: bool = False
+    note: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("request_id", "operator")
+    @classmethod
+    def clean_text(cls, value: str, info: Any) -> str:
+        return _reject_control_chars(value.strip(), info.field_name)
+
+
+class TransitionRequest(StrictModel):
+    target_status: str
+    operator: str = Field(default="system", max_length=128)
+    request_id: str | None = Field(default=None, max_length=128)
+    details: dict[str, Any] = Field(default_factory=dict)
+    event_type: str | None = Field(default=None, max_length=80)
+    approval_id: str | None = Field(default=None, max_length=80)
+    proposed_action: str | None = Field(default=None, max_length=128)
+    approved_params_hash: str | None = Field(default=None, max_length=100)
+    approved_params: dict[str, Any] | None = None
+    approval_expires_at: datetime | None = None
+    reason: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("target_status")
+    @classmethod
+    def clean_status(cls, value: str) -> str:
+        return value.strip().upper()
+
+    @field_validator("approval_expires_at")
+    @classmethod
+    def clean_expiry(cls, value: datetime | None) -> datetime | None:
+        return as_utc(value) if value is not None else None
+
+
+class ExecutionReport(StrictModel):
+    request_id: str = Field(min_length=1, max_length=128)
+    action: str = Field(min_length=1, max_length=128)
+    target: str = Field(min_length=1, max_length=256)
+    success: bool
+    exit_code: int | None = None
+    result: dict[str, Any] = Field(default_factory=dict)
+    error: dict[str, Any] | str | None = None
+    duration_ms: int | None = Field(default=None, ge=0)
+    operator: str = Field(default="system", max_length=128)
+
+
+class HealthCheckReport(StrictModel):
+    request_id: str = Field(min_length=1, max_length=128)
+    action: str = Field(min_length=1, max_length=128)
+    success: bool
+    result: dict[str, Any] = Field(default_factory=dict)
+    error: dict[str, Any] | str | None = None
+    operator: str = Field(default="system", max_length=128)
+
+
+class ApprovalCreateRequest(StrictModel):
+    approval_id: str | None = Field(default=None, max_length=80)
+    approved_action: str = Field(min_length=1, max_length=128)
+    approved_params_hash: str | None = Field(default=None, max_length=100)
+    approved_params: dict[str, Any] | None = None
+    expires_at: datetime | None = None
+    action_kind: str = Field(default="approval", pattern=r"^[a-z_]{1,32}$")
+
+    @field_validator("approved_action")
+    @classmethod
+    def clean_action(cls, value: str) -> str:
+        return _reject_control_chars(value.strip(), "approved_action")
+
+    @field_validator("expires_at")
+    @classmethod
+    def clean_expiry(cls, value: datetime | None) -> datetime | None:
+        return as_utc(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def validate_binding(self) -> "ApprovalCreateRequest":
+        if not self.approved_params_hash and self.approved_params is None:
+            raise ValueError("approved_params_hash or approved_params is required")
+        return self
+
+
+class BindNotificationActionRequest(StrictModel):
+    approval_id: str = Field(min_length=1, max_length=80)
+    notification_action_id: str = Field(min_length=1, max_length=128)
+
+    @field_validator("approval_id", "notification_action_id")
+    @classmethod
+    def clean_text(cls, value: str, info: Any) -> str:
+        return _reject_control_chars(value.strip(), info.field_name)
+
+
+class CallbackPayload(StrictModel):
+    """Direct signed callback payload (CONTRACT-APPROVAL-CALLBACK v1)."""
+
+    incident_id: str = Field(min_length=1, max_length=64)
+    action_id: str = Field(min_length=1, max_length=128)
+    decision: str = Field(min_length=1, max_length=32)
+    approved_action: str | None = Field(default=None, max_length=128)
+    approved_params_hash: str | None = Field(default=None, max_length=100)
+    operator: str | None = Field(default=None, max_length=128)
+    occurred_at: datetime | None = None
+
+    @field_validator("decision")
+    @classmethod
+    def clean_decision(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("occurred_at")
+    @classmethod
+    def clean_occurred(cls, value: datetime | None) -> datetime | None:
+        return as_utc(value) if value is not None else None
+
+
+def parse_occurred_at(value: str | None) -> datetime:
+    parsed = parse_datetime(value)
+    return parsed or as_utc(datetime.now().astimezone())

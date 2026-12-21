@@ -1,0 +1,75 @@
+version: "1.0"
+description: Run deterministic remediation through the Action Wrapper, then verify health
+input:
+  - incident_id
+  - target
+  - action
+  - params
+  - request_id
+tasks:
+  start_remediation:
+    action: aiops.incident_transition
+    input:
+      incident_id: <% ctx().incident_id %>
+      target_status: REMEDIATING
+      operator: system
+      request_id: <% ctx().request_id %>
+      event_type: deterministic_remediation_started
+    next:
+      - when: <% succeeded() %>
+        do: execute_fix
+      - when: <% failed() %>
+        do: record_failure
+  execute_fix:
+    action: aiops.execute_action
+    input:
+      incident_id: <% ctx().incident_id %>
+      action: <% ctx().action %>
+      target: <% ctx().target %>
+      params: <% ctx().params %>
+    next:
+      - when: <% succeeded() %>
+        do: record_result
+      - when: <% failed() %>
+        do: record_failure
+  record_result:
+    action: aiops.record_execution
+    input:
+      incident_id: <% ctx().incident_id %>
+      request_id: <% ctx().request_id %>
+      action: <% ctx().action %>
+      target: <% ctx().target %>
+      success: true
+      result: <% result().get('result', {}) %>
+      exit_code: 0
+      operator: system
+    next:
+      - when: <% succeeded() %>
+        do: verify
+  verify:
+    action: aiops.verify
+    input:
+      incident_id: <% ctx().incident_id %>
+      request_id: <% ctx().request_id %>
+      action: <% ctx().action %>
+      success: true
+      result: <% result().get('result', {}) %>
+  record_failure:
+    action: aiops.record_execution
+    input:
+      incident_id: <% ctx().incident_id %>
+      request_id: <% ctx().request_id %>
+      action: <% ctx().action %>
+      target: <% ctx().target %>
+      success: false
+      result: {}
+      error: "deterministic remediation failed"
+      operator: system
+    next:
+      - when: <% succeeded() %>
+        do: start_ai_analysis
+  start_ai_analysis:
+    action: aiops.ai_analysis
+    input:
+      incident_id: <% ctx().incident_id %>
+      target: <% ctx().target %>

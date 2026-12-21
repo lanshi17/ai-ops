@@ -1,0 +1,29 @@
+schema_version: 1
+id: CONTRACT-ACTION-WRAPPER
+type: Contract
+name: "Action Wrapper contract v1"
+design_status: approved
+implementation_status: implemented
+verification_status: passed
+version: 1
+schema:
+  title: Action Wrapper v1
+  type: object
+  required:
+    - incident_id
+    - action
+    - target
+    - params
+  properties:
+    incident_id:
+      type: string
+    action:
+      type: string
+    target:
+      type: string
+    params:
+      type: object
+  additionalProperties: false
+extensions:
+  documentation: docs/plans/implementation/03-contracts/action-wrapper.md
+

@@ -1,0 +1,14 @@
+.venv/
+.engineering/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.uv-cache/
+*.egg-info/
+data/
+*.db
+*.sqlite3
+.coverage
+htmlcov/

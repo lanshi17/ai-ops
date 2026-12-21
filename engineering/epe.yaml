@@ -1,0 +1,66 @@
+schema_version: 1
+project_id: PROJ-BTAE
+managed:
+  design_roots:
+  - docs
+  code_roots:
+  - src
+  test_roots:
+  - tests
+  contract_roots:
+  - engineering/contracts
+  module_roots:
+    MOD-INGEST:
+    - src/aiops/ingest.py
+    MOD-CORE:
+    - src/aiops/__init__.py
+    - src/aiops/config.py
+    - src/aiops/db.py
+    - src/aiops/errors.py
+    - src/aiops/metrics.py
+    - src/aiops/migrate.py
+    - src/aiops/models.py
+    - src/aiops/schemas.py
+    - src/aiops/security.py
+    - src/aiops/state_machine.py
+    - src/aiops/validation_samples.py
+    MOD-INCIDENT:
+    - src/aiops/api.py
+    - src/aiops/main.py
+    - src/aiops/service.py
+    MOD-ORCHESTRATION:
+    - src/aiops/action_wrapper
+    MOD-AI:
+    - src/aiops/ai
+    MOD-APPROVAL:
+    - src/aiops/approvals
+    MOD-EXECUTION:
+    - src/aiops/runners
+    MOD-DASHBOARD:
+    - dashboard
+exclude:
+- .git
+- .engineering
+- reports
+- .venv
+- venv
+- __pycache__
+policies:
+  architecture: engineering/policies/architecture.yaml
+  verification: engineering/policies/verification.yaml
+approval_trust:
+  identities:
+    repository-owner:
+      kind: human
+      risk_scope:
+      - low
+      - medium
+      - high
+      public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAffNQYLHVD61CLFT5Z1iLR3wfIvfvndX9lM73rPkl6z aiops-repository-owner"
+storage:
+  derived: .engineering
+  tasks: engineering/tasks
+  changesets: engineering/changesets
+  approvals: engineering/approvals
+  evidence: engineering/evidence
+  audit: engineering/audit/events.jsonl

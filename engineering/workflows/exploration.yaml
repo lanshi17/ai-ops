@@ -1,0 +1,7 @@
+schema_version: 1
+type: exploration
+required:
+- objective
+- acceptance
+- target_entities
+- hypothesis

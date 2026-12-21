@@ -1,0 +1,32 @@
+version: "1.0"
+description: Record health check outcome and close or hand off to AI analysis
+input:
+  - incident_id
+  - request_id
+  - action
+  - success
+  - result
+tasks:
+  report_health:
+    action: aiops.report_health_check
+    input:
+      incident_id: <% ctx().incident_id %>
+      request_id: <% ctx().request_id %>
+      action: <% ctx().action %>
+      success: <% ctx().success %>
+      result: <% ctx().result %>
+      operator: system
+    next:
+      - when: <% succeeded() %>
+        do: done
+      - when: <% failed() %>
+        do: escalate
+  escalate:
+    action: aiops.incident_transition
+    input:
+      incident_id: <% ctx().incident_id %>
+      target_status: ESCALATED
+      operator: system
+      reason: "health check reporting failed"
+  done:
+    action: core.noop

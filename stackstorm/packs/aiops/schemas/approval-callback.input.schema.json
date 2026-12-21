@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.invalid/contracts/approval-callback-input-v1.json",
+  "title": "Signed approval callback payload v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["incident_id", "action_id", "decision", "approved_action", "approved_params_hash", "operator", "occurred_at"],
+  "properties": {
+    "incident_id": {"type": "string", "minLength": 1, "maxLength": 64},
+    "action_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "decision": {"type": "string", "enum": ["approve", "reject", "takeover", "close", "confirm", "cancel"]},
+    "approved_action": {"type": "string", "minLength": 1, "maxLength": 128},
+    "approved_params_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "operator": {"type": "string", "minLength": 1, "maxLength": 128},
+    "occurred_at": {"type": "string", "format": "date-time"}
+  }
+}
+

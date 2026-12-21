@@ -1,0 +1,18 @@
+{
+  "authorization_source": "repository owner explicit instruction in session (2026-12-21): register Markdown designs in EPE graph and generate signed approval records",
+  "decision": "approved",
+  "entity_id": "ADR-001",
+  "id": "APPROVAL-001",
+  "identity": {
+    "id": "repository-owner"
+  },
+  "revision": "79ca9957831b95a2c331f92542c0fb2be11e93ca5b12a9cfe62ddb0f93d17dbd",
+  "risk_scope": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "schema_version": 1,
+  "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgB981BgsdUPrUIsVPlnWItHfB8i\n9++d1f2Uzves+SXrMAAAAMZXBlLWFwcHJvdmFsAAAAAAAAAAZzaGE1MTIAAABTAAAAC3Nz\naC1lZDI1NTE5AAAAQPG0zAMiGcSyP7aLwnMHWn0Vc39RD70CdOyuTfdLaSaeqyp7SWQPQG\nRzysjajg5SQc9/2Wi07C69ceDIVfyYbgA=\n-----END SSH SIGNATURE-----\n",
+  "timestamp": "2026-12-21T09:28:23Z"
+}

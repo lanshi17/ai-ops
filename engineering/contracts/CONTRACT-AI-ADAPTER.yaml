@@ -1,0 +1,44 @@
+schema_version: 1
+id: CONTRACT-AI-ADAPTER
+type: Contract
+name: "OpenClaw AI adapter contract v1"
+design_status: approved
+implementation_status: implemented
+verification_status: passed
+version: 1
+schema:
+  title: OpenClaw Adapter output v1
+  type: object
+  required:
+    - incident_id
+    - diagnosis
+    - confidence
+    - recommendation
+    - proposed_action
+    - risk_level
+    - require_human
+    - evidence
+    - reasoning_summary
+  properties:
+    incident_id:
+      type: string
+    diagnosis:
+      type: string
+    confidence:
+      type: number
+    recommendation:
+      type: string
+    proposed_action:
+      type: string
+    risk_level:
+      type: string
+    require_human:
+      type: boolean
+    evidence:
+      type: array
+    reasoning_summary:
+      type: string
+  additionalProperties: false
+extensions:
+  documentation: docs/plans/implementation/03-contracts/ai-adapter.md
+

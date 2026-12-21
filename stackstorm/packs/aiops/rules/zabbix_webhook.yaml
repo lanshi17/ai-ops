@@ -1,0 +1,16 @@
+---
+name: zabbix_webhook
+pack: aiops
+enabled: true
+description: Route Zabbix webhook events into incident normalization
+trigger:
+  type: core.st2.webhook
+  parameters:
+    url: zabbix
+criteria: {}
+action:
+  ref: aiops.ingest_event
+  parameters:
+    source: zabbix
+    payload: "{{ trigger.body }}"
+

@@ -1,0 +1,103 @@
+schema_version: 1
+id: EVIDENCE-004
+run_id: RUN-004
+task_id: TASK-003
+changeset_id: CHANGE-003
+target_entities:
+- ARCH-001
+- CONTRACT-INCIDENT-API
+- CONTRACT-ACTION-WRAPPER
+- CONTRACT-AI-ADAPTER
+- CONTRACT-APPROVAL-CALLBACK
+- COMP-INCIDENT-API
+- COMP-STACKSTORM-PACK
+- COMP-OPENCLAW-ADAPTER
+- COMP-NOTIFICATION-APPROVAL
+- COMP-EXECUTION-RUNNERS
+- COMP-INCIDENT-DASHBOARD
+checker: check-docs-links.py
+checker_version: python3 3.14.4
+command:
+- python3
+- /home/lanshi/.agents/skills/btae-coding-agent/scripts/check-docs-links.py
+- --root
+- .
+- README.md
+- docs/operations.md
+- docs/plans/TASK-003-aiops-implementation.md
+- docs/plans/implementation
+- migrations/README.md
+- deploy/stackstorm/README.md
+- stackstorm/packs/aiops/sensors/README.md
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-21T08:33:56Z'
+finished_at: '2026-12-21T08:33:56Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 1d799249b2431522afbd5184918b5504639aa0d6df8e2f875c7329ba76f821d9
+  - path: deploy/stackstorm/README.md
+    sha256: c1dc52dd630ec45a800629616be58969aa0db8a47fc65c460c90b53407b01f8f
+  - path: docs/operations.md
+    sha256: fdcc32b07b27e96463c2e543912322977247f7fb2c09271e78a8a805a76c4f8f
+  - path: docs/plans/implementation/01-scope-and-governance.md
+    sha256: ebd6806b729ef07af17a4c35242c6b810aef4ee305b99be2c7df2b44b8d99bd7
+  - path: docs/plans/implementation/02-target-architecture.md
+    sha256: c26ec33f9d1df81f0d78696959a1fc7315e685e5382106cf2b0929acc0d5a043
+  - path: docs/plans/implementation/03-contracts/README.md
+    sha256: 5e2b54ee626715e62b9f3777870fb0db20571e4f1c451b1e8df4787759381ee3
+  - path: docs/plans/implementation/03-contracts/action-wrapper.md
+    sha256: 7ee710f7d14ea9ffd0b4c0d6b78f70a6480fcbccdf1d834e7c35fe536c19d1da
+  - path: docs/plans/implementation/03-contracts/ai-adapter.md
+    sha256: b96e1152c205c17287e22182cf753a871ad34c6b94a0f2ff237817229e1f0e23
+  - path: docs/plans/implementation/03-contracts/approval-callback.md
+    sha256: 5c0eb50ee73b960246be93bd29e6c7ca2f54823291c30ff88927cb04ef67a60b
+  - path: docs/plans/implementation/03-contracts/incident-api.md
+    sha256: 611657108637ed5a9fe1e0044316eb2a14bdc362df3b1a261203f67b2a58648b
+  - path: docs/plans/implementation/04-components/README.md
+    sha256: 0e2bdfb344eb3227487aa034f90ccbfc9d9f38eb44013f710bc52b3f44b54c12
+  - path: docs/plans/implementation/04-components/dashboard.md
+    sha256: abb340779d5635c807a3ac8d0bd29173748df1bfb4710dac87afe63a0229f345
+  - path: docs/plans/implementation/04-components/execution-runners.md
+    sha256: 0bddee700fbfe5a3ecf9fc733452c6b2a41695f5342e239015948ae6c9b81411
+  - path: docs/plans/implementation/04-components/incident-api.md
+    sha256: 077bdb9419f8c9ed48f726e2d3d32582aa1448829a2926a8baab6c6e5c008058
+  - path: docs/plans/implementation/04-components/notification-approval.md
+    sha256: 3b124485b9d915350a50fb824bd57abbf609927c06256b9eed090d851df3a606
+  - path: docs/plans/implementation/04-components/openclaw-adapter.md
+    sha256: 5f38d6ec0f21222dc63c213537869316ac271cead7905e349017ea48e9977ca4
+  - path: docs/plans/implementation/04-components/stackstorm-pack.md
+    sha256: 6d34010e6c3b86195872bf1f7f38e661c29e5f79a6cf74f429faa7ff11621bac
+  - path: docs/plans/implementation/05-delivery-phases.md
+    sha256: d37b38e72c928c94987cfbcb7c674213d3951f5ab7bb460f45380edc97848ec2
+  - path: docs/plans/implementation/06-verification-and-rollout.md
+    sha256: 9b6abce49a78a68471e0843f2203700a0e4d5e4f74bd6042d91b0cec12f6e457
+  - path: docs/plans/implementation/07-operations-and-governance.md
+    sha256: 817870d16b730e0c9ff7bbbdb6e5422385e8af5d76bc0b1dc4d124c8d9f3d250
+  - path: docs/plans/implementation/08-decisions/ADR-001-platform-boundaries.md
+    sha256: 7b1e461eac7fe9cdf2f682a45aa0d3ca7e4e825bff6a987517d86313b8b98260
+  - path: docs/plans/implementation/08-decisions/README.md
+    sha256: 0343a76b1dcab5d214d9c813f1f95dbc29fd385f4b12e7521301ee16c1773bad
+  - path: docs/plans/implementation/README.md
+    sha256: 9e5703c76fb43b3fc2d92dda60b084ce05fdf88e672eee1fe5de8d5ddc367000
+  - path: migrations/README.md
+    sha256: 199fe3410b4f59271ac6dc5f03a2d0bba6b5c98cc051134511d3600a853e2042
+  - path: stackstorm/packs/aiops/sensors/README.md
+    sha256: 0232e80b9badf8b595ad56061b20658a389a9961fd58dc83b248ae4795b5c064
+  digest: f982e022345116766a8819c57fd4415c1cd221b82c60fb2a0a7ba7c9edf43574
+artifacts: []
+environment:
+  os: linux
+  arch: x86_64
+  python: 3.14.4
+  checked_files: 26
+provenance:
+  commit: null
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

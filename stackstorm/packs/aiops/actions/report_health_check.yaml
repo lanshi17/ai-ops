@@ -1,0 +1,32 @@
+---
+name: report_health_check
+pack: aiops
+runner_type: python-script
+description: Record a health-check result and close or escalate the Incident
+enabled: true
+entry_point: report_health_check.py
+parameters:
+  incident_id:
+    type: string
+    required: true
+  request_id:
+    type: string
+    required: true
+  action:
+    type: string
+    required: true
+  success:
+    type: boolean
+    required: true
+  result:
+    type: object
+    required: false
+    default: {}
+  error:
+    type: any
+    required: false
+  operator:
+    type: string
+    required: false
+    default: system
+

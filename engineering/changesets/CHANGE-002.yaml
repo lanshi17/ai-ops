@@ -1,0 +1,44 @@
+schema_version: 1
+id: CHANGE-002
+task: TASK-002
+owner: "codex"
+affected_entities:
+  - SPEC-001
+  - ARCH-001
+  - TASK-002
+  - MOD-INCIDENT
+  - MOD-ORCHESTRATION
+  - MOD-AI
+  - MOD-APPROVAL
+  - MOD-EXECUTION
+  - CONTRACT-INCIDENT-API
+  - CONTRACT-ACTION-WRAPPER
+  - CONTRACT-AI-ADAPTER
+  - CONTRACT-APPROVAL-CALLBACK
+write_scope:
+  - docs/plans/implementation/**
+  - docs/plans/TASK-002-aiops-implementation-plan.md
+  - engineering/tasks/TASK-002.yaml
+  - engineering/tasks/TASK-002.json
+  - engineering/changesets/CHANGE-002.yaml
+  - engineering/evidence/EVIDENCE-002.yaml
+protected:
+  - linxi-chat-secrets.env
+  - notification-callback-secret.txt
+  - "**/.env"
+  - "**/config/channels.yaml"
+  - "**/data/**"
+  - "**/certs/**"
+  - "**/nginx/ssl/**"
+  - my_vps_infra/.secrets-scan-ignore
+  - my_vps_infra/services/tempmail/
+dependencies:
+  - entity: SPEC-001
+    version: draft
+  - entity: AGENTS.md
+    version: current
+  - entity: docs/plans/task-record.md
+    version: v2
+  - entity: engineering/epe.yaml
+    version: schema-1
+status: planned

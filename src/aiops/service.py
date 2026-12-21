@@ -1,0 +1,1720 @@
+"""Incident API domain service: state machine, dedup, approvals, audit."""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+import uuid
+from datetime import datetime, timedelta
+from typing import Any
+
+import httpx
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .action_wrapper.registry import ActionRegistry, build_default_registry
+from .ai.policy import PolicyResult, review_ai_output
+from .approvals.callback import CallbackEnvelope
+from .config import Settings
+from .errors import ApiError
+from .metrics import Metrics
+from .models import (
+    CallbackDelivery,
+    IdempotencyRecord,
+    Incident,
+    IncidentApproval,
+    IncidentEvent,
+)
+from .schemas import (
+    AckRequest,
+    ApprovalCreateRequest,
+    ApproveRequest,
+    BindNotificationActionRequest,
+    ExecutionReport,
+    HealthCheckReport,
+    IncidentCreate,
+    RejectRequest,
+    ResolveRequest,
+    TransitionRequest,
+)
+from .security import (
+    as_utc,
+    canonical_json,
+    isoformat_z,
+    normalize_params_hash,
+    params_hash,
+    redact_data,
+    utcnow,
+)
+from .state_machine import (
+    AI_ANALYZING,
+    AWAITING_HUMAN,
+    CLOSED,
+    ESCALATED,
+    FAILED,
+    RECEIVED,
+    REMEDIATING,
+    SUPPRESSED,
+    VERIFYING,
+    is_terminal,
+    validate_transition,
+)
+
+UNBOUND_PARAMS_HASH = "sha256:unbound"
+DEFAULT_APPROVAL_TTL = timedelta(minutes=15)
+
+STAGE_BY_STATUS = {
+    RECEIVED: "intake",
+    REMEDIATING: "remediation",
+    VERIFYING: "verification",
+    AI_ANALYZING: "ai",
+    AWAITING_HUMAN: "approval",
+    CLOSED: "resolution",
+    ESCALATED: "escalation",
+    FAILED: "failure",
+    SUPPRESSED: "suppression",
+}
+
+
+def _json_safe(value: Any) -> Any:
+    if isinstance(value, datetime):
+        return isoformat_z(value)
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+class IncidentService:
+    def __init__(
+        self,
+        session: Session,
+        settings: Settings,
+        *,
+        metrics: Metrics | None = None,
+        registry: ActionRegistry | None = None,
+        stackstorm_transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.session = session
+        self.settings = settings
+        self.metrics = metrics or Metrics()
+        self.registry = registry
+        self.stackstorm_transport = stackstorm_transport
+
+    # ------------------------------------------------------------------ serialization
+
+    @staticmethod
+    def incident_to_dict(incident: Incident) -> dict[str, Any]:
+        dedup = int(incident.dedup_count or 0)
+        return {
+            "incident_id": incident.incident_id,
+            "source": incident.source,
+            "service": incident.service,
+            "target": incident.target,
+            "severity": incident.severity,
+            "status": incident.status,
+            "fingerprint": incident.fingerprint,
+            "alert": incident.alert,
+            "ai_diagnosis": incident.ai_diagnosis,
+            "resolution": incident.resolution,
+            "occurred_at": isoformat_z(incident.occurred_at),
+            "created_at": isoformat_z(incident.created_at),
+            "updated_at": isoformat_z(incident.updated_at),
+            "closed_at": isoformat_z(incident.closed_at),
+            "duplicate_count": dedup,
+            "dedup_count": dedup,
+        }
+
+    @staticmethod
+    def event_to_dict(event: IncidentEvent) -> dict[str, Any]:
+        return {
+            "id": event.id,
+            "incident_id": event.incident_id,
+            "event_type": event.event_type,
+            "stage": event.stage,
+            "input": event.input,
+            "output": event.output,
+            "operator": event.operator,
+            "request_id": event.request_id,
+            "created_at": isoformat_z(event.created_at),
+        }
+
+    @staticmethod
+    def approval_to_dict(approval: IncidentApproval) -> dict[str, Any]:
+        return {
+            "approval_id": approval.approval_id,
+            "incident_id": approval.incident_id,
+            "action_kind": approval.action_kind,
+            "approved_action": approval.approved_action,
+            "approved_params_hash": approval.approved_params_hash,
+            "approved_by": approval.approved_by,
+            "decision": approval.decision,
+            "expires_at": isoformat_z(approval.expires_at),
+            "created_at": isoformat_z(approval.created_at),
+            "decided_at": isoformat_z(approval.decided_at),
+            "reason": approval.reason,
+            "notification_action_id": approval.notification_action_id,
+        }
+
+    # ------------------------------------------------------------------ helpers
+
+    def _get_incident(self, incident_id: str) -> Incident:
+        incident = self.session.scalar(
+            select(Incident).where(Incident.incident_id == incident_id)
+        )
+        if incident is None:
+            raise ApiError(
+                "INCIDENT_NOT_FOUND", f"Incident not found: {incident_id}"
+            )
+        return incident
+
+    def _add_event(
+        self,
+        incident: Incident,
+        event_type: str,
+        *,
+        stage: str | None = None,
+        input_data: Any = None,
+        output_data: Any = None,
+        operator: str = "system",
+        request_id: str | None = None,
+        created_at: datetime | None = None,
+    ) -> IncidentEvent:
+        event = IncidentEvent(
+            incident_id=incident.incident_id,
+            event_type=event_type,
+            stage=stage or STAGE_BY_STATUS.get(incident.status, "system"),
+            input=redact_data(input_data) if input_data is not None else None,
+            output=redact_data(output_data) if output_data is not None else None,
+            operator=operator or "system",
+            request_id=request_id,
+            created_at=created_at or utcnow(),
+        )
+        self.session.add(event)
+        self.session.flush()
+        return event
+
+    def _apply_transition(
+        self,
+        incident: Incident,
+        target: str,
+        *,
+        operator: str = "system",
+        request_id: str | None = None,
+        details: dict[str, Any] | None = None,
+        output: dict[str, Any] | None = None,
+        event_type: str = "status_transition",
+    ) -> IncidentEvent:
+        previous = incident.status
+        validate_transition(previous, target)
+        now = utcnow()
+        incident.status = target
+        incident.updated_at = now
+        if target == CLOSED:
+            incident.closed_at = now
+        event = self._add_event(
+            incident,
+            event_type,
+            stage=STAGE_BY_STATUS.get(target, "system"),
+            input_data={"from": previous, "to": target, **(details or {})},
+            output_data={"status": target, **(output or {})},
+            operator=operator,
+            request_id=request_id,
+            created_at=now,
+        )
+        self.metrics.inc(
+            "aiops_incident_transitions_total",
+            **{"from": previous, "to": target},
+        )
+        return event
+
+    @staticmethod
+    def _idempotency_full_key(scope: str, key: str) -> str:
+        return f"{scope}:{key}"
+
+    @staticmethod
+    def _payload_hash(payload: Any) -> str:
+        return hashlib.sha256(canonical_json(_json_safe(payload)).encode("utf-8")).hexdigest()
+
+    def _read_idempotency(
+        self, scope: str, key: str, payload: Any
+    ) -> tuple[dict[str, Any], int] | None:
+        full_key = self._idempotency_full_key(scope, key)
+        record = self.session.get(IdempotencyRecord, full_key)
+        if record is None:
+            return None
+        request_hash = self._payload_hash(payload)
+        if record.request_hash != request_hash:
+            raise ApiError(
+                "IDEMPOTENCY_CONFLICT",
+                "The idempotency key was already used with a different request payload",
+                details={"scope": scope},
+            )
+        response = dict(record.response_json or {})
+        response["idempotent"] = True
+        return response, int(record.status_code)
+
+    def _write_idempotency(
+        self,
+        scope: str,
+        key: str,
+        payload: Any,
+        response: dict[str, Any],
+        status_code: int,
+    ) -> None:
+        full_key = self._idempotency_full_key(scope, key)
+        existing = self.session.get(IdempotencyRecord, full_key)
+        if existing is None:
+            self.session.add(
+                IdempotencyRecord(
+                    key=full_key,
+                    scope=scope,
+                    request_hash=self._payload_hash(payload),
+                    status_code=int(status_code),
+                    response_json=_json_safe(response),
+                    created_at=utcnow(),
+                )
+            )
+            try:
+                self.session.flush()
+            except IntegrityError:
+                self.session.rollback()
+                raise ApiError(
+                    "IDEMPOTENCY_CONFLICT",
+                    "Concurrent request with the same idempotency key",
+                )
+
+    def _require_not_closed(self, incident: Incident) -> None:
+        if incident.status == CLOSED:
+            raise ApiError("INCIDENT_ALREADY_CLOSED", "Incident is already closed")
+        if incident.status == SUPPRESSED:
+            raise ApiError(
+                "INVALID_STATE_TRANSITION", "Cannot modify a suppressed incident"
+            )
+
+    def _normalize_binding(
+        self,
+        *,
+        approved_action: str | None,
+        supplied_hash: str | None,
+        supplied_params: dict[str, Any] | None,
+    ) -> tuple[str | None, str, dict[str, Any] | None]:
+        computed = None
+        if supplied_params is not None:
+            computed = params_hash(supplied_params)
+        normalized = None
+        if supplied_hash:
+            try:
+                normalized = normalize_params_hash(supplied_hash)
+            except ValueError as exc:
+                raise ApiError("VALIDATION_ERROR", str(exc)) from exc
+        if computed is not None and normalized is not None and computed != normalized:
+            raise ApiError(
+                "APPROVAL_BINDING_MISMATCH",
+                "approved_params_hash does not match approved_params",
+            )
+        final_hash = normalized or computed
+        return approved_action, final_hash or "", supplied_params
+
+    # ------------------------------------------------------------------ incidents
+
+    def create_incident(
+        self, data: IncidentCreate, *, request_id: str | None = None
+    ) -> tuple[dict[str, Any], int]:
+        existing = self.session.scalar(
+            select(Incident).where(
+                Incident.source == data.source,
+                Incident.fingerprint == data.fingerprint,
+            )
+        )
+        if existing is not None:
+            response = self._deduplicate(existing, data, request_id=request_id)
+            self.session.commit()
+            return response, 200
+        now = utcnow()
+        incident = Incident(
+            incident_id=f"INC-{now.year}-{uuid.uuid4().hex[:10].upper()}",
+            source=data.source,
+            fingerprint=data.fingerprint,
+            service=data.service,
+            target=data.target,
+            severity=data.severity,
+            status=RECEIVED,
+            alert=data.alert,
+            occurred_at=data.occurred_at or now,
+            created_at=now,
+            updated_at=now,
+            dedup_count=0,
+        )
+        self.session.add(incident)
+        try:
+            self.session.flush()
+        except IntegrityError:
+            self.session.rollback()
+            existing = self.session.scalar(
+                select(Incident).where(
+                    Incident.source == data.source,
+                    Incident.fingerprint == data.fingerprint,
+                )
+            )
+            if existing is None:
+                raise
+            response = self._deduplicate(existing, data, request_id=request_id)
+            self.session.commit()
+            return response, 200
+        self._add_event(
+            incident,
+            "incident_created",
+            stage="intake",
+            input_data={"source": data.source, "fingerprint": data.fingerprint},
+            output_data={"status": RECEIVED},
+            operator="system",
+            request_id=request_id,
+            created_at=now,
+        )
+        response = self.incident_to_dict(incident)
+        response.update({"duplicate": False, "deduplicated": False, "idempotent": False})
+        self.metrics.inc("aiops_incidents_received_total", source=data.source)
+        self.session.commit()
+        return response, 201
+
+    def _deduplicate(
+        self, incident: Incident, data: IncidentCreate, *, request_id: str | None
+    ) -> dict[str, Any]:
+        now = utcnow()
+        self.session.execute(
+            update(Incident)
+            .where(Incident.incident_id == incident.incident_id)
+            .values(
+                dedup_count=Incident.dedup_count + 1,
+                updated_at=now,
+            )
+        )
+        self.session.flush()
+        self.session.refresh(incident)
+        self._add_event(
+            incident,
+            "duplicate_received",
+            stage="dedup",
+            input_data={
+                "source": data.source,
+                "fingerprint": data.fingerprint,
+                "occurred_at": isoformat_z(data.occurred_at),
+            },
+            output_data={
+                "duplicate_count": incident.dedup_count,
+                "status": incident.status,
+                "dangerous_action_executed": False,
+            },
+            operator="system",
+            request_id=request_id,
+            created_at=now,
+        )
+        response = self.incident_to_dict(incident)
+        response.update({"duplicate": True, "deduplicated": True, "idempotent": False})
+        self.metrics.inc("aiops_incidents_deduplicated_total", source=data.source)
+        return response
+
+    def list_incidents(
+        self,
+        *,
+        service: str | None = None,
+        severity: str | None = None,
+        status: str | None = None,
+        fingerprint: str | None = None,
+        source: str | None = None,
+        from_time: datetime | None = None,
+        to_time: datetime | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        limit = max(1, min(int(limit), 200))
+        offset = max(0, int(offset))
+        statement = select(Incident)
+        count_stmt = select(func.count()).select_from(Incident)
+        conditions = []
+        if service:
+            conditions.append(Incident.service == service)
+        if severity:
+            conditions.append(Incident.severity == severity.lower())
+        if status:
+            conditions.append(Incident.status == status.upper())
+        if fingerprint:
+            conditions.append(Incident.fingerprint == fingerprint)
+        if source:
+            conditions.append(Incident.source == source.lower())
+        if from_time:
+            conditions.append(Incident.created_at >= as_utc(from_time))
+        if to_time:
+            conditions.append(Incident.created_at <= as_utc(to_time))
+        if conditions:
+            statement = statement.where(*conditions)
+            count_stmt = count_stmt.where(*conditions)
+        total = int(self.session.scalar(count_stmt) or 0)
+        rows = self.session.scalars(
+            statement.order_by(Incident.created_at.desc(), Incident.id.desc())
+            .offset(offset)
+            .limit(limit)
+        ).all()
+        items = [self.incident_to_dict(item) for item in rows]
+        return {
+            "items": items,
+            "incidents": items,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        }
+
+    def get_incident(self, incident_id: str) -> dict[str, Any]:
+        return self.incident_to_dict(self._get_incident(incident_id))
+
+    def get_timeline(self, incident_id: str) -> dict[str, Any]:
+        self._get_incident(incident_id)
+        events = self.session.scalars(
+            select(IncidentEvent)
+            .where(IncidentEvent.incident_id == incident_id)
+            .order_by(IncidentEvent.created_at.asc(), IncidentEvent.id.asc())
+        ).all()
+        items = [self.event_to_dict(event) for event in events]
+        return {
+            "incident_id": incident_id,
+            "events": items,
+            "items": items,
+            "total": len(items),
+        }
+
+    def get_approvals(self, incident_id: str) -> dict[str, Any]:
+        self._get_incident(incident_id)
+        approvals = self.session.scalars(
+            select(IncidentApproval)
+            .where(IncidentApproval.incident_id == incident_id)
+            .order_by(IncidentApproval.created_at.asc(), IncidentApproval.id.asc())
+        ).all()
+        items = [self.approval_to_dict(approval) for approval in approvals]
+        return {
+            "incident_id": incident_id,
+            "approvals": items,
+            "items": items,
+            "total": len(items),
+        }
+
+    def list_audit(
+        self,
+        *,
+        incident_id: str | None = None,
+        operator: str | None = None,
+        event_type: str | None = None,
+        stage: str | None = None,
+        from_time: datetime | None = None,
+        to_time: datetime | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        limit = max(1, min(int(limit), 500))
+        offset = max(0, int(offset))
+        conditions = []
+        if incident_id:
+            conditions.append(IncidentEvent.incident_id == incident_id)
+        if operator:
+            conditions.append(IncidentEvent.operator == operator)
+        if event_type:
+            conditions.append(IncidentEvent.event_type == event_type)
+        if stage:
+            conditions.append(IncidentEvent.stage == stage)
+        if from_time:
+            conditions.append(IncidentEvent.created_at >= as_utc(from_time))
+        if to_time:
+            conditions.append(IncidentEvent.created_at <= as_utc(to_time))
+        statement = select(IncidentEvent)
+        count_stmt = select(func.count()).select_from(IncidentEvent)
+        if conditions:
+            statement = statement.where(*conditions)
+            count_stmt = count_stmt.where(*conditions)
+        total = int(self.session.scalar(count_stmt) or 0)
+        rows = self.session.scalars(
+            statement.order_by(IncidentEvent.created_at.desc(), IncidentEvent.id.desc())
+            .offset(offset)
+            .limit(limit)
+        ).all()
+        items = [self.event_to_dict(row) for row in rows]
+        return {
+            "items": items,
+            "events": items,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        }
+
+    # ------------------------------------------------------------------ ack
+
+    def ack_incident(
+        self, incident_id: str, request: AckRequest
+    ) -> dict[str, Any]:
+        payload = request.model_dump(mode="json")
+        replay = self._read_idempotency("ack", request.request_id, payload)
+        if replay is not None:
+            return replay[0]
+        incident = self._get_incident(incident_id)
+        self._require_not_closed(incident)
+        now = utcnow()
+        incident.updated_at = now
+        event = self._add_event(
+            incident,
+            "alert_acknowledged",
+            stage="ack",
+            input_data={"note": request.note},
+            output_data={"status": incident.status},
+            operator=request.operator,
+            request_id=request.request_id,
+            created_at=now,
+        )
+        response = self.incident_to_dict(incident)
+        response.update(
+            {
+                "acknowledged": True,
+                "event": self.event_to_dict(event),
+                "idempotent": False,
+            }
+        )
+        self._write_idempotency("ack", request.request_id, payload, response, 200)
+        self.session.commit()
+        return response
+
+    # ------------------------------------------------------------------ approvals
+
+    def _next_approval_id(self) -> str:
+        return f"apr-{uuid.uuid4().hex[:16]}"
+
+    def _find_approval(self, approval_id: str) -> IncidentApproval | None:
+        return self.session.scalar(
+            select(IncidentApproval).where(IncidentApproval.approval_id == approval_id)
+        )
+
+    def _find_approval_by_action_id(self, action_id: str) -> IncidentApproval | None:
+        return self.session.scalar(
+            select(IncidentApproval).where(
+                (IncidentApproval.notification_action_id == action_id)
+                | (IncidentApproval.approval_id == action_id)
+            )
+        )
+
+    def _create_pending_approval(
+        self,
+        incident: Incident,
+        *,
+        approval_id: str | None,
+        approved_action: str,
+        approved_params_hash: str,
+        approved_params: dict[str, Any] | None,
+        expires_at: datetime | None,
+        action_kind: str = "approval",
+    ) -> IncidentApproval:
+        now = utcnow()
+        expiry = as_utc(expires_at) if expires_at is not None else now + DEFAULT_APPROVAL_TTL
+        if expiry <= now:
+            raise ApiError("APPROVAL_EXPIRED", "Approval expiration must be in the future")
+        approval = IncidentApproval(
+            approval_id=approval_id or self._next_approval_id(),
+            incident_id=incident.incident_id,
+            action_kind=action_kind,
+            approved_action=approved_action,
+            approved_params_hash=approved_params_hash or UNBOUND_PARAMS_HASH,
+            approved_params=approved_params,
+            approved_by=None,
+            decision="pending",
+            expires_at=expiry,
+            created_at=now,
+        )
+        self.session.add(approval)
+        self.session.flush()
+        return approval
+
+    def create_approval_request(
+        self, incident_id: str, request: ApprovalCreateRequest
+    ) -> dict[str, Any]:
+        incident = self._get_incident(incident_id)
+        self._require_not_closed(incident)
+        action, final_hash, supplied_params = self._normalize_binding(
+            approved_action=request.approved_action,
+            supplied_hash=request.approved_params_hash,
+            supplied_params=request.approved_params,
+        )
+        if not final_hash:
+            raise ApiError(
+                "VALIDATION_ERROR",
+                "approved_params_hash or approved_params is required",
+            )
+        existing = self._find_approval(request.approval_id) if request.approval_id else None
+        if existing is not None:
+            if (
+                existing.incident_id == incident_id
+                and existing.approved_action == action
+                and existing.approved_params_hash == final_hash
+                and existing.decision == "pending"
+            ):
+                approval_dict = self.approval_to_dict(existing)
+                data = dict(approval_dict)
+                data.update({"approval": approval_dict, "idempotent": True})
+                return data
+            raise ApiError(
+                "CONFLICT", "Approval id already exists with a different binding"
+            )
+        approval = self._create_pending_approval(
+            incident,
+            approval_id=request.approval_id,
+            approved_action=action or "",
+            approved_params_hash=final_hash,
+            approved_params=supplied_params,
+            expires_at=request.expires_at,
+            action_kind=request.action_kind,
+        )
+        event = self._add_event(
+            incident,
+            "approval_requested",
+            stage="approval",
+            input_data={
+                "approval_id": approval.approval_id,
+                "approved_action": approval.approved_action,
+                "approved_params_hash": approval.approved_params_hash,
+                "action_kind": approval.action_kind,
+            },
+            output_data={"expires_at": isoformat_z(approval.expires_at)},
+            operator="system",
+        )
+        self.session.commit()
+        data = self.approval_to_dict(approval)
+        data.update(
+            {
+                "incident_id": incident.incident_id,
+                "approval": self.approval_to_dict(approval),
+                "event": self.event_to_dict(event),
+                "idempotent": False,
+            }
+        )
+        return data
+
+    def bind_notification_action(
+        self, incident_id: str, request: BindNotificationActionRequest
+    ) -> dict[str, Any]:
+        incident = self._get_incident(incident_id)
+        approval = self._find_approval(request.approval_id)
+        if approval is None or approval.incident_id != incident.incident_id:
+            raise ApiError("NOT_FOUND", "Approval not found for incident")
+        if approval.notification_action_id == request.notification_action_id:
+            data = self.approval_to_dict(approval)
+            data["bound"] = True
+            data["idempotent"] = True
+            return data
+        if approval.notification_action_id is not None:
+            raise ApiError(
+                "CONFLICT", "Approval is already bound to another notification action"
+            )
+        conflict = self.session.scalar(
+            select(IncidentApproval).where(
+                IncidentApproval.notification_action_id
+                == request.notification_action_id
+            )
+        )
+        if conflict is not None:
+            raise ApiError(
+                "CONFLICT",
+                "notification_action_id is already bound to another approval",
+            )
+        approval.notification_action_id = request.notification_action_id
+        event = self._add_event(
+            incident,
+            "notification_action_bound",
+            stage="approval",
+            input_data={
+                "approval_id": approval.approval_id,
+                "notification_action_id": request.notification_action_id,
+            },
+            output_data={"bound": True},
+            operator="system",
+        )
+        self.session.commit()
+        data = self.approval_to_dict(approval)
+        data.update(
+            {
+                "bound": True,
+                "event": self.event_to_dict(event),
+                "idempotent": False,
+            }
+        )
+        return data
+
+    def _validate_pending_approval(
+        self,
+        approval: IncidentApproval,
+        *,
+        incident: Incident,
+        action: str | None,
+        final_hash: str | None,
+        params: dict[str, Any] | None,
+    ) -> None:
+        if approval.incident_id != incident.incident_id:
+            raise ApiError(
+                "APPROVAL_BINDING_MISMATCH",
+                "Approval is bound to a different incident",
+            )
+        if approval.decision != "pending":
+            raise ApiError(
+                "APPROVAL_ALREADY_DECIDED",
+                f"Approval decision is already {approval.decision}",
+            )
+        if as_utc(approval.expires_at) <= utcnow():
+            raise ApiError("APPROVAL_EXPIRED", "Approval has expired")
+        if action is not None and approval.approved_action != action:
+            raise ApiError(
+                "APPROVAL_BINDING_MISMATCH",
+                "Approved action does not match the pending approval",
+                details={"expected_action": approval.approved_action},
+            )
+        if approval.approved_params_hash != UNBOUND_PARAMS_HASH:
+            if final_hash and approval.approved_params_hash != final_hash:
+                raise ApiError(
+                    "APPROVAL_BINDING_MISMATCH",
+                    "Approved parameters hash does not match the pending approval",
+                )
+        else:
+            if final_hash:
+                approval.approved_params_hash = final_hash
+            if params is not None:
+                approval.approved_params = params
+
+    def _trigger_recovery_workflow(self, payload: dict[str, Any]) -> dict[str, Any]:
+        url = self.settings.stackstorm_recovery_webhook_url
+        if not url:
+            self.metrics.inc("aiops_workflow_triggers_total", outcome="not_configured")
+            return {"triggered": False, "reason": "not_configured"}
+        headers = {"Content-Type": "application/json", "User-Agent": "aiops-incident-api/0.1"}
+        if self.settings.api_token:
+            headers["X-AIOPS-Webhook-Token"] = self.settings.api_token
+        try:
+            with httpx.Client(
+                transport=self.stackstorm_transport, timeout=5.0, trust_env=False
+            ) as client:
+                response = client.post(
+                    url,
+                    json={"workflow": "approval_recovery", "payload": payload},
+                    headers=headers,
+                )
+            if response.status_code >= 400:
+                self.metrics.inc("aiops_workflow_triggers_total", outcome="failed")
+                return {
+                    "triggered": False,
+                    "reason": "upstream_error",
+                    "status_code": response.status_code,
+                }
+            self.metrics.inc("aiops_workflow_triggers_total", outcome="triggered")
+            return {
+                "triggered": True,
+                "status_code": response.status_code,
+                "workflow": "approval_recovery",
+            }
+        except httpx.HTTPError as exc:
+            self.metrics.inc("aiops_workflow_triggers_total", outcome="failed")
+            return {
+                "triggered": False,
+                "reason": "request_failed",
+                "error_type": type(exc).__name__,
+            }
+
+    def approve_incident(
+        self, incident_id: str, request: ApproveRequest
+    ) -> dict[str, Any]:
+        payload = request.model_dump(mode="json")
+        replay = self._read_idempotency("approve", request.approval_id, payload)
+        if replay is not None:
+            return replay[0]
+        if request.expires_at is not None and as_utc(request.expires_at) <= utcnow():
+            raise ApiError("APPROVAL_EXPIRED", "Approval expiration must be in the future")
+        incident = self._get_incident(incident_id)
+        action, final_hash, supplied_params = self._normalize_binding(
+            approved_action=request.approved_action,
+            supplied_hash=request.approved_params_hash,
+            supplied_params=request.approved_params,
+        )
+        if not final_hash:
+            raise ApiError(
+                "APPROVAL_BINDING_MISMATCH",
+                "approved_params_hash or approved_params is required to approve",
+            )
+        if incident.status != AWAITING_HUMAN:
+            raise ApiError(
+                "INVALID_STATE_TRANSITION",
+                f"Incident must be AWAITING_HUMAN to approve, current status is {incident.status}",
+                details={"current": incident.status, "target": REMEDIATING},
+            )
+        approval = self._find_approval(request.approval_id)
+        if approval is not None:
+            self._validate_pending_approval(
+                approval,
+                incident=incident,
+                action=action,
+                final_hash=final_hash,
+                params=supplied_params,
+            )
+        else:
+            diagnosis = incident.ai_diagnosis if isinstance(incident.ai_diagnosis, dict) else {}
+            proposed = diagnosis.get("proposed_action")
+            if proposed and proposed != action:
+                raise ApiError(
+                    "APPROVAL_BINDING_MISMATCH",
+                    "Approved action does not match the AI proposal",
+                    details={"expected_action": proposed},
+                )
+            approval = self._create_pending_approval(
+                incident,
+                approval_id=request.approval_id,
+                approved_action=action or "",
+                approved_params_hash=final_hash,
+                approved_params=supplied_params,
+                expires_at=request.expires_at,
+                action_kind="approval",
+            )
+        now = utcnow()
+        approval.decision = "approved"
+        approval.approved_by = request.actor
+        approval.decided_at = now
+        approval.reason = request.reason
+        if supplied_params is not None:
+            approval.approved_params = supplied_params
+        if not approval.approved_params_hash or approval.approved_params_hash == UNBOUND_PARAMS_HASH:
+            approval.approved_params_hash = final_hash
+        event = self._apply_transition(
+            incident,
+            REMEDIATING,
+            operator=request.actor,
+            request_id=request.approval_id,
+            details={
+                "approval_id": approval.approval_id,
+                "approved_action": approval.approved_action,
+                "approved_params_hash": approval.approved_params_hash,
+            },
+            output={"approval_decision": "approved"},
+            event_type="approval_approved",
+        )
+        wait_seconds = max(0.0, (now - as_utc(approval.created_at)).total_seconds())
+        self.metrics.inc("aiops_approval_wait_seconds_count")
+        self.metrics.inc("aiops_approval_wait_seconds_sum", wait_seconds)
+        self.metrics.inc("aiops_approvals_total", decision="approved")
+        workflow_payload = {
+            "incident_id": incident.incident_id,
+            "approval_id": approval.approval_id,
+            "approved_action": approval.approved_action,
+            "approved_params": approval.approved_params or {},
+            "approved_params_hash": approval.approved_params_hash,
+            "operator": request.actor,
+            "target": incident.target,
+            "requested_at": isoformat_z(now),
+        }
+        trigger = self._trigger_recovery_workflow(workflow_payload)
+        workflow_event = self._add_event(
+            incident,
+            "recovery_workflow_requested",
+            stage="approval",
+            input_data={
+                "approval_id": approval.approval_id,
+                "approved_action": approval.approved_action,
+                "approved_params_hash": approval.approved_params_hash,
+            },
+            output_data=trigger,
+            operator="system",
+            request_id=request.approval_id,
+        )
+        response = self.incident_to_dict(incident)
+        response.update(
+            {
+                "approval": self.approval_to_dict(approval),
+                "event": self.event_to_dict(event),
+                "recovery_workflow": trigger,
+                "workflow_event": self.event_to_dict(workflow_event),
+                "idempotent": False,
+            }
+        )
+        self._write_idempotency(
+            "approve", request.approval_id, payload, response, 200
+        )
+        self.session.commit()
+        return response
+
+    def reject_incident(
+        self, incident_id: str, request: RejectRequest
+    ) -> dict[str, Any]:
+        payload = request.model_dump(mode="json")
+        replay = self._read_idempotency("reject", request.approval_id, payload)
+        if replay is not None:
+            return replay[0]
+        incident = self._get_incident(incident_id)
+        if incident.status != AWAITING_HUMAN:
+            raise ApiError(
+                "INVALID_STATE_TRANSITION",
+                f"Incident must be AWAITING_HUMAN to reject, current status is {incident.status}",
+            )
+        action, final_hash, supplied_params = self._normalize_binding(
+            approved_action=request.approved_action,
+            supplied_hash=request.approved_params_hash,
+            supplied_params=None,
+        )
+        approval = self._find_approval(request.approval_id)
+        if approval is not None:
+            self._validate_pending_approval(
+                approval,
+                incident=incident,
+                action=action,
+                final_hash=final_hash,
+                params=supplied_params,
+            )
+        else:
+            diagnosis = incident.ai_diagnosis if isinstance(incident.ai_diagnosis, dict) else {}
+            proposed = action or diagnosis.get("proposed_action") or "unspecified"
+            if action and diagnosis.get("proposed_action") and proposed != diagnosis.get("proposed_action"):
+                raise ApiError(
+                    "APPROVAL_BINDING_MISMATCH",
+                    "Action does not match the AI proposal",
+                )
+            approval = self._create_pending_approval(
+                incident,
+                approval_id=request.approval_id,
+                approved_action=proposed,
+                approved_params_hash=final_hash or UNBOUND_PARAMS_HASH,
+                approved_params=None,
+                expires_at=utcnow() + DEFAULT_APPROVAL_TTL,
+                action_kind="approval",
+            )
+        now = utcnow()
+        approval.decision = "rejected"
+        approval.approved_by = request.actor
+        approval.decided_at = now
+        approval.reason = request.reason
+        event = self._apply_transition(
+            incident,
+            ESCALATED,
+            operator=request.actor,
+            request_id=request.approval_id,
+            details={
+                "approval_id": approval.approval_id,
+                "approved_action": approval.approved_action,
+                "reason": request.reason,
+            },
+            output={"approval_decision": "rejected"},
+            event_type="approval_rejected",
+        )
+        self.metrics.inc("aiops_approvals_total", decision="rejected")
+        response = self.incident_to_dict(incident)
+        response.update(
+            {
+                "approval": self.approval_to_dict(approval),
+                "event": self.event_to_dict(event),
+                "idempotent": False,
+            }
+        )
+        self._write_idempotency(
+            "reject", request.approval_id, payload, response, 200
+        )
+        self.session.commit()
+        return response
+
+    # ------------------------------------------------------------------ resolve
+
+    @staticmethod
+    def _health_check_passed(
+        health_check: dict[str, Any] | bool | str | None,
+    ) -> tuple[bool, Any]:
+        if health_check is None:
+            return False, None
+        if isinstance(health_check, bool):
+            return health_check, {"passed": health_check}
+        if isinstance(health_check, str):
+            return (
+                health_check.strip().lower() in {"passed", "success", "ok", "healthy"},
+                {"status": health_check},
+            )
+        if isinstance(health_check, dict):
+            for key in ("success", "passed", "ok"):
+                if isinstance(health_check.get(key), bool):
+                    return health_check[key], health_check
+            status_value = health_check.get("status")
+            if isinstance(status_value, str):
+                return status_value.lower() in {"passed", "success", "ok", "healthy"}, health_check
+            return False, health_check
+        return False, {"raw": health_check}
+
+    def resolve_incident(
+        self, incident_id: str, request: ResolveRequest
+    ) -> dict[str, Any]:
+        payload = request.model_dump(mode="json")
+        replay = self._read_idempotency("resolve", request.request_id, payload)
+        if replay is not None:
+            return replay[0]
+        incident = self._get_incident(incident_id)
+        self._require_not_closed(incident)
+        health_ok, health_payload = self._health_check_passed(request.health_check)
+        if not request.manual_close and request.health_check is None:
+            raise ApiError(
+                "RESOLUTION_EVIDENCE_REQUIRED",
+                "Resolving an incident requires a passed health check or explicit manual_close",
+            )
+        now = utcnow()
+        if request.health_check is not None and not health_ok:
+            event = self._add_event(
+                incident,
+                "health_check_failed",
+                stage="verification",
+                input_data={"health_check": health_payload},
+                output_data={"passed": False, "status": incident.status},
+                operator=request.operator,
+                request_id=request.request_id,
+                created_at=now,
+            )
+            self.session.commit()
+            raise ApiError(
+                "HEALTH_CHECK_FAILED",
+                "Health check did not pass; incident was not closed",
+                details={"event_id": event.id},
+            )
+        resolution_data: dict[str, Any] = {
+            "summary": request.resolution,
+            "manual_close": bool(request.manual_close),
+            "operator": request.operator,
+            "note": request.note,
+            "health_check": health_payload,
+            "request_id": request.request_id,
+            "resolved_at": isoformat_z(now),
+        }
+        if request.manual_close:
+            validate_transition(incident.status, CLOSED)
+            event_type = "incident_closed_manually"
+        else:
+            validate_transition(incident.status, CLOSED)
+            if request.health_check is not None:
+                self._add_event(
+                    incident,
+                    "health_check_passed",
+                    stage="verification",
+                    input_data={"health_check": health_payload},
+                    output_data={"passed": True},
+                    operator=request.operator,
+                    request_id=request.request_id,
+                    created_at=now,
+                )
+            event_type = "incident_resolved"
+        incident.resolution = resolution_data
+        event = self._apply_transition(
+            incident,
+            CLOSED,
+            operator=request.operator,
+            request_id=request.request_id,
+            details={"manual_close": request.manual_close, "resolution_recorded": True},
+            output={"resolution": resolution_data},
+            event_type=event_type,
+        )
+        response = self.incident_to_dict(incident)
+        response.update(
+            {
+                "event": self.event_to_dict(event),
+                "idempotent": False,
+            }
+        )
+        self._write_idempotency(
+            "resolve", request.request_id, payload, response, 200
+        )
+        self.session.commit()
+        return response
+
+    # ------------------------------------------------------------------ workflow reports
+
+    def transition_incident(
+        self, incident_id: str, request: TransitionRequest
+    ) -> dict[str, Any]:
+        payload = request.model_dump(mode="json")
+        if request.request_id:
+            replay = self._read_idempotency("transition", request.request_id, payload)
+            if replay is not None:
+                return replay[0]
+        incident = self._get_incident(incident_id)
+        target = request.target_status
+        if target == CLOSED:
+            raise ApiError(
+                "BAD_REQUEST",
+                "Use /resolve with health check or explicit manual_close to close an incident",
+            )
+        validate_transition(incident.status, target)
+        approval: IncidentApproval | None = None
+        if target == AWAITING_HUMAN:
+            action = request.proposed_action
+            if not action and isinstance(incident.ai_diagnosis, dict):
+                action = incident.ai_diagnosis.get("proposed_action")
+            if not action:
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "proposed_action is required when entering AWAITING_HUMAN",
+                )
+            _, final_hash, supplied_params = self._normalize_binding(
+                approved_action=action,
+                supplied_hash=request.approved_params_hash,
+                supplied_params=request.approved_params,
+            )
+            if request.approval_id:
+                existing = self._find_approval(request.approval_id)
+                if existing is not None:
+                    if existing.incident_id != incident.incident_id:
+                        raise ApiError(
+                            "APPROVAL_BINDING_MISMATCH",
+                            "Approval is bound to a different incident",
+                        )
+                    approval = existing
+                else:
+                    approval = self._create_pending_approval(
+                        incident,
+                        approval_id=request.approval_id,
+                        approved_action=action,
+                        approved_params_hash=final_hash or UNBOUND_PARAMS_HASH,
+                        approved_params=supplied_params,
+                        expires_at=request.approval_expires_at,
+                    )
+            else:
+                approval = self._create_pending_approval(
+                    incident,
+                    approval_id=None,
+                    approved_action=action,
+                    approved_params_hash=final_hash or UNBOUND_PARAMS_HASH,
+                    approved_params=supplied_params,
+                    expires_at=request.approval_expires_at,
+                )
+        if incident.status == AWAITING_HUMAN and target == REMEDIATING:
+            if not request.approval_id:
+                raise ApiError(
+                    "APPROVAL_BINDING_MISMATCH",
+                    "A valid approval is required to leave AWAITING_HUMAN",
+                )
+            bound = self._find_approval(request.approval_id)
+            if bound is None or bound.decision != "approved":
+                raise ApiError(
+                    "APPROVAL_BINDING_MISMATCH",
+                    "Approval must be approved before starting remediation",
+                )
+            if as_utc(bound.expires_at) <= utcnow():
+                raise ApiError("APPROVAL_EXPIRED", "Approval has expired")
+            if bound.incident_id != incident.incident_id:
+                raise ApiError(
+                    "APPROVAL_BINDING_MISMATCH",
+                    "Approval is bound to a different incident",
+                )
+            if request.proposed_action and request.proposed_action != bound.approved_action:
+                raise ApiError(
+                    "APPROVAL_BINDING_MISMATCH",
+                    "Action does not match the approved action",
+                )
+            if request.approved_params_hash:
+                normalized = normalize_params_hash(request.approved_params_hash)
+                if bound.approved_params_hash != normalized:
+                    raise ApiError(
+                        "APPROVAL_BINDING_MISMATCH",
+                        "Approved parameters hash does not match",
+                    )
+        details = dict(request.details or {})
+        if request.approval_id:
+            details.setdefault("approval_id", request.approval_id)
+        if request.reason:
+            details.setdefault("reason", request.reason)
+        event = self._apply_transition(
+            incident,
+            target,
+            operator=request.operator,
+            request_id=request.request_id,
+            details=details,
+            output={"approval": self.approval_to_dict(approval)} if approval else None,
+            event_type=request.event_type or "status_transition",
+        )
+        response = self.incident_to_dict(incident)
+        response.update(
+            {
+                "event": self.event_to_dict(event),
+                "approval": self.approval_to_dict(approval) if approval else None,
+                "idempotent": False,
+            }
+        )
+        if request.request_id:
+            self._write_idempotency(
+                "transition", request.request_id, payload, response, 200
+            )
+        self.session.commit()
+        return response
+
+    def record_execution(
+        self, incident_id: str, request: ExecutionReport
+    ) -> dict[str, Any]:
+        payload = request.model_dump(mode="json")
+        replay = self._read_idempotency("execution", request.request_id, payload)
+        if replay is not None:
+            return replay[0]
+        incident = self._get_incident(incident_id)
+        if incident.status != REMEDIATING:
+            raise ApiError(
+                "INVALID_STATE_TRANSITION",
+                f"Incident must be REMEDIATING to record execution, current status is {incident.status}",
+            )
+        now = utcnow()
+        event = self._add_event(
+            incident,
+            "action_executed",
+            stage="remediation",
+            input_data={
+                "action": request.action,
+                "target": request.target,
+                "exit_code": request.exit_code,
+                "duration_ms": request.duration_ms,
+            },
+            output_data={
+                "success": request.success,
+                "result": request.result,
+                "error": request.error,
+            },
+            operator=request.operator,
+            request_id=request.request_id,
+            created_at=now,
+        )
+        self.metrics.inc(
+            "aiops_actions_reported_total",
+            outcome="success" if request.success else "failure",
+        )
+        target = VERIFYING if request.success else AI_ANALYZING
+        transition_event = self._apply_transition(
+            incident,
+            target,
+            operator=request.operator,
+            request_id=request.request_id,
+            details={"action": request.action, "success": request.success},
+            event_type="status_transition",
+        )
+        response = self.incident_to_dict(incident)
+        response.update(
+            {
+                "event": self.event_to_dict(event),
+                "transition_event": self.event_to_dict(transition_event),
+                "idempotent": False,
+            }
+        )
+        self._write_idempotency(
+            "execution", request.request_id, payload, response, 200
+        )
+        self.session.commit()
+        return response
+
+    def record_health_check(
+        self, incident_id: str, request: HealthCheckReport
+    ) -> dict[str, Any]:
+        payload = request.model_dump(mode="json")
+        replay = self._read_idempotency("health_check", request.request_id, payload)
+        if replay is not None:
+            return replay[0]
+        incident = self._get_incident(incident_id)
+        self._require_not_closed(incident)
+        now = utcnow()
+        event = self._add_event(
+            incident,
+            "health_check_reported",
+            stage="verification",
+            input_data={"action": request.action},
+            output_data={
+                "success": request.success,
+                "result": request.result,
+                "error": request.error,
+            },
+            operator=request.operator,
+            request_id=request.request_id,
+            created_at=now,
+        )
+        if request.success:
+            validate_transition(incident.status, CLOSED)
+            resolution = {
+                "summary": "health check passed",
+                "manual_close": False,
+                "operator": request.operator,
+                "health_check": {
+                    "action": request.action,
+                    "success": True,
+                    "result": request.result,
+                },
+                "request_id": request.request_id,
+                "resolved_at": isoformat_z(now),
+            }
+            incident.resolution = resolution
+            transition_event = self._apply_transition(
+                incident,
+                CLOSED,
+                operator=request.operator,
+                request_id=request.request_id,
+                details={"action": request.action, "health_check": True},
+                output={"resolution": resolution},
+                event_type="incident_resolved",
+            )
+        else:
+            transition_event = self._apply_transition(
+                incident,
+                AI_ANALYZING,
+                operator=request.operator,
+                request_id=request.request_id,
+                details={"action": request.action, "health_check": False},
+                event_type="status_transition",
+            )
+        response = self.incident_to_dict(incident)
+        response.update(
+            {
+                "event": self.event_to_dict(event),
+                "transition_event": self.event_to_dict(transition_event),
+                "idempotent": False,
+            }
+        )
+        self._write_idempotency(
+            "health_check", request.request_id, payload, response, 200
+        )
+        self.session.commit()
+        return response
+
+    def record_ai_diagnosis(
+        self, incident_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        incident = self._get_incident(incident_id)
+        if incident.status != AI_ANALYZING:
+            raise ApiError(
+                "INVALID_STATE_TRANSITION",
+                f"Incident must be AI_ANALYZING to record AI diagnosis, current status is {incident.status}",
+            )
+        policy: PolicyResult = review_ai_output(
+            payload,
+            registry=self.registry or build_default_registry(self.settings),
+            settings=self.settings,
+            expected_incident_id=incident.incident_id,
+        )
+        now = utcnow()
+        incident.ai_diagnosis = policy.output
+        incident.updated_at = now
+        diagnosis_event = self._add_event(
+            incident,
+            "ai_diagnosis_received",
+            stage="ai",
+            input_data={"provider": "openclaw", "agent_id": self.settings.openclaw_agent_id},
+            output_data={
+                "proposed_action": policy.output["proposed_action"],
+                "risk_level": policy.risk_level,
+                "require_human": policy.require_human,
+                "auto_executable": policy.auto_executable,
+                "confidence": policy.output["confidence"],
+            },
+            operator="system",
+            created_at=now,
+        )
+        self.metrics.inc("aiops_ai_diagnoses_total", outcome="valid")
+        approval: IncidentApproval | None = None
+        if policy.auto_executable:
+            transition_event = self._apply_transition(
+                incident,
+                REMEDIATING,
+                operator="system",
+                details={"risk_level": policy.risk_level, "auto_executable": True},
+                event_type="status_transition",
+            )
+            next_status = REMEDIATING
+        else:
+            transition_event = self._apply_transition(
+                incident,
+                AWAITING_HUMAN,
+                operator="system",
+                details={
+                    "risk_level": policy.risk_level,
+                    "require_human": True,
+                    "proposed_action": policy.output["proposed_action"],
+                },
+                event_type="status_transition",
+            )
+            approval = self._create_pending_approval(
+                incident,
+                approval_id=None,
+                approved_action=policy.output["proposed_action"],
+                approved_params_hash=UNBOUND_PARAMS_HASH,
+                approved_params=None,
+                expires_at=now + DEFAULT_APPROVAL_TTL,
+            )
+            next_status = AWAITING_HUMAN
+        response = self.incident_to_dict(incident)
+        response.update(
+            {
+                "event": self.event_to_dict(diagnosis_event),
+                "transition_event": self.event_to_dict(transition_event),
+                "approval": self.approval_to_dict(approval) if approval else None,
+                "policy": policy.metadata(),
+                "next_status": next_status,
+                "idempotent": False,
+            }
+        )
+        self.session.commit()
+        return response
+
+    # ------------------------------------------------------------------ notification callbacks
+
+    def process_callback(self, envelope: CallbackEnvelope) -> dict[str, Any]:
+        approval = self._find_approval_by_action_id(envelope.action_id)
+        if approval is None:
+            raise ApiError(
+                "UNKNOWN_ACTION_ID",
+                "Callback action_id does not match any approval action",
+            )
+        incident = self._get_incident(approval.incident_id)
+        if envelope.incident_id and envelope.incident_id != incident.incident_id:
+            raise ApiError(
+                "APPROVAL_BINDING_MISMATCH",
+                "Callback incident_id does not match the approval context",
+            )
+        existing_deliveries = self.session.scalars(
+            select(CallbackDelivery).where(
+                CallbackDelivery.action_id == envelope.action_id
+            )
+        ).all()
+        for delivery in existing_deliveries:
+            if delivery.decision == envelope.decision:
+                result = dict(delivery.result_json or {})
+                result["idempotent"] = True
+                return result
+            raise ApiError(
+                "ACTION_ALREADY_DECIDED",
+                "A different decision was already processed for this action",
+            )
+        now = utcnow()
+        if approval.decision != "pending":
+            expected = {
+                "approved": "approve",
+                "rejected": "reject",
+                "takeover": "takeover",
+                "closed": "close",
+            }.get(approval.decision)
+            if expected == envelope.decision:
+                result = self._callback_result_dict(
+                    incident,
+                    approval,
+                    decision=envelope.decision,
+                    operator=envelope.operator,
+                    event=None,
+                    workflow=None,
+                )
+                result["idempotent"] = True
+                return result
+            raise ApiError(
+                "ACTION_ALREADY_DECIDED",
+                f"Approval has already been decided as {approval.decision}",
+            )
+        if as_utc(approval.expires_at) <= now:
+            self._add_event(
+                incident,
+                "approval_expired",
+                stage="approval",
+                input_data={
+                    "approval_id": approval.approval_id,
+                    "action_id": envelope.action_id,
+                },
+                output_data={"expired_at": isoformat_z(approval.expires_at)},
+                operator=envelope.operator,
+            )
+            self.session.commit()
+            raise ApiError("APPROVAL_EXPIRED", "Approval action has expired")
+        if envelope.approved_action and envelope.approved_action != approval.approved_action:
+            raise ApiError(
+                "APPROVAL_BINDING_MISMATCH",
+                "Callback approved_action does not match the bound approval",
+            )
+        bound_hash = approval.approved_params_hash
+        if envelope.approved_params_hash:
+            try:
+                supplied_hash = normalize_params_hash(envelope.approved_params_hash)
+            except ValueError as exc:
+                raise ApiError("VALIDATION_ERROR", str(exc)) from exc
+            if bound_hash != UNBOUND_PARAMS_HASH and bound_hash != supplied_hash:
+                raise ApiError(
+                    "APPROVAL_BINDING_MISMATCH",
+                    "Callback approved_params_hash does not match the bound approval",
+                )
+            if bound_hash == UNBOUND_PARAMS_HASH:
+                approval.approved_params_hash = supplied_hash
+        elif bound_hash == UNBOUND_PARAMS_HASH:
+            approval.approved_params_hash = params_hash(approval.approved_params or {})
+
+        workflow: dict[str, Any] | None = None
+        event: IncidentEvent
+        if envelope.decision == "approve":
+            if incident.status != AWAITING_HUMAN:
+                raise ApiError(
+                    "INVALID_STATE_TRANSITION",
+                    f"Incident must be AWAITING_HUMAN to approve, current status is {incident.status}",
+                )
+            approval.decision = "approved"
+            approval.approved_by = envelope.operator
+            approval.decided_at = now
+            event = self._apply_transition(
+                incident,
+                REMEDIATING,
+                operator=envelope.operator,
+                request_id=envelope.action_id,
+                details={
+                    "approval_id": approval.approval_id,
+                    "approved_action": approval.approved_action,
+                    "approved_params_hash": approval.approved_params_hash,
+                    "source": envelope.source,
+                },
+                output={"approval_decision": "approved"},
+                event_type="approval_approved",
+            )
+            workflow_payload = {
+                "incident_id": incident.incident_id,
+                "approval_id": approval.approval_id,
+                "approved_action": approval.approved_action,
+                "approved_params": approval.approved_params or {},
+                "approved_params_hash": approval.approved_params_hash,
+                "operator": envelope.operator,
+                "target": incident.target,
+                "requested_at": isoformat_z(now),
+            }
+            workflow = self._trigger_recovery_workflow(workflow_payload)
+            self._add_event(
+                incident,
+                "recovery_workflow_requested",
+                stage="approval",
+                input_data={
+                    "approval_id": approval.approval_id,
+                    "approved_action": approval.approved_action,
+                    "approved_params_hash": approval.approved_params_hash,
+                },
+                output_data=workflow,
+                operator="system",
+                request_id=envelope.action_id,
+            )
+            self.metrics.inc("aiops_callbacks_total", outcome="processed", decision="approve")
+        elif envelope.decision == "reject":
+            if incident.status != AWAITING_HUMAN:
+                raise ApiError(
+                    "INVALID_STATE_TRANSITION",
+                    f"Incident must be AWAITING_HUMAN to reject, current status is {incident.status}",
+                )
+            approval.decision = "rejected"
+            approval.approved_by = envelope.operator
+            approval.decided_at = now
+            event = self._apply_transition(
+                incident,
+                ESCALATED,
+                operator=envelope.operator,
+                request_id=envelope.action_id,
+                details={
+                    "approval_id": approval.approval_id,
+                    "reason": "rejected via callback",
+                    "source": envelope.source,
+                },
+                output={"approval_decision": "rejected"},
+                event_type="approval_rejected",
+            )
+            self.metrics.inc("aiops_callbacks_total", outcome="processed", decision="reject")
+        elif envelope.decision == "takeover":
+            self._require_not_closed(incident)
+            approval.decision = "takeover"
+            approval.approved_by = envelope.operator
+            approval.decided_at = now
+            event = self._add_event(
+                incident,
+                "human_takeover",
+                stage="approval",
+                input_data={
+                    "approval_id": approval.approval_id,
+                    "action_id": envelope.action_id,
+                    "source": envelope.source,
+                },
+                output_data={"operator": envelope.operator, "status": incident.status},
+                operator=envelope.operator,
+                request_id=envelope.action_id,
+                created_at=now,
+            )
+            incident.updated_at = now
+            self.metrics.inc("aiops_human_takeovers_total")
+            self.metrics.inc("aiops_callbacks_total", outcome="processed", decision="takeover")
+        elif envelope.decision == "close":
+            self._require_not_closed(incident)
+            approval.decision = "closed"
+            approval.approved_by = envelope.operator
+            approval.decided_at = now
+            resolution = {
+                "summary": "manual close via signed callback",
+                "manual_close": True,
+                "operator": envelope.operator,
+                "health_check": None,
+                "request_id": envelope.action_id,
+                "resolved_at": isoformat_z(now),
+            }
+            incident.resolution = resolution
+            event = self._apply_transition(
+                incident,
+                CLOSED,
+                operator=envelope.operator,
+                request_id=envelope.action_id,
+                details={"manual_close": True, "source": envelope.source},
+                output={"resolution": resolution},
+                event_type="incident_closed_manually",
+            )
+            self.metrics.inc("aiops_callbacks_total", outcome="processed", decision="close")
+        else:
+            raise ApiError(
+                "UNSUPPORTED_DECISION", f"Unsupported decision: {envelope.decision}"
+            )
+        response = self._callback_result_dict(
+            incident,
+            approval,
+            decision=envelope.decision,
+            operator=envelope.operator,
+            event=event,
+            workflow=workflow,
+        )
+        self.session.add(
+            CallbackDelivery(
+                action_id=envelope.action_id,
+                decision=envelope.decision,
+                incident_id=incident.incident_id,
+                request_hash=self._payload_hash(_json_safe(response)),
+                result_json=_json_safe(response),
+                created_at=now,
+                processed_at=now,
+            )
+        )
+        try:
+            self.session.flush()
+        except IntegrityError:
+            self.session.rollback()
+            raise ApiError(
+                "ACTION_ALREADY_DECIDED", "Callback was processed concurrently"
+            )
+        self.session.commit()
+        return response
+
+    def _callback_result_dict(
+        self,
+        incident: Incident,
+        approval: IncidentApproval,
+        *,
+        decision: str,
+        operator: str,
+        event: IncidentEvent | None,
+        workflow: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        response = self.incident_to_dict(incident)
+        response.update(
+            {
+                "approval": self.approval_to_dict(approval),
+                "operator": operator,
+                "decision": decision,
+                "idempotent": False,
+            }
+        )
+        if event is not None:
+            response["event"] = self.event_to_dict(event)
+        if workflow is not None:
+            response["recovery_workflow"] = workflow
+        return response

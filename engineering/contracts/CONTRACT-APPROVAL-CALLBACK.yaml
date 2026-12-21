@@ -1,0 +1,37 @@
+schema_version: 1
+id: CONTRACT-APPROVAL-CALLBACK
+type: Contract
+name: "Approval callback contract v1"
+design_status: approved
+implementation_status: implemented
+verification_status: passed
+version: 1
+schema:
+  title: Approval callback input v1
+  type: object
+  required:
+    - incident_id
+    - action_id
+    - decision
+    - approved_action
+    - approved_params_hash
+    - operator
+    - occurred_at
+  properties:
+    incident_id:
+      type: string
+    action_id:
+      type: string
+    decision:
+      type: string
+    approved_action:
+      type: string
+    approved_params_hash:
+      type: string
+    operator:
+      type: string
+    occurred_at:
+      type: string
+  additionalProperties: false
+extensions:
+  documentation: docs/plans/implementation/03-contracts/approval-callback.md

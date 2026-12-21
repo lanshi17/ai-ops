@@ -1,0 +1,55 @@
+version: "1.0"
+description: Resume an approved Incident in a new workflow after the human wait ends
+input:
+  - incident_id
+  - approval_id
+  - approved_action
+  - approved_params
+  - approved_params_hash
+  - target
+  - operator
+tasks:
+  execute_approved:
+    action: aiops.execute_action
+    input:
+      incident_id: <% ctx().incident_id %>
+      action: <% ctx().approved_action %>
+      target: <% ctx().target %>
+      params: <% ctx().approved_params %>
+    next:
+      - when: <% succeeded() %>
+        do: record_success
+      - when: <% failed() %>
+        do: record_failure
+  record_success:
+    action: aiops.record_execution
+    input:
+      incident_id: <% ctx().incident_id %>
+      request_id: <% ctx().approval_id %>
+      action: <% ctx().approved_action %>
+      target: <% ctx().target %>
+      success: true
+      result: <% result().get('result', {}) %>
+      operator: <% ctx().operator %>
+    next:
+      - when: <% succeeded() %>
+        do: verify
+  verify:
+    action: aiops.verify
+    input:
+      incident_id: <% ctx().incident_id %>
+      request_id: <% ctx().approval_id %>
+      action: <% ctx().approved_action %>
+      success: true
+      result: <% result().get('result', {}) %>
+  record_failure:
+    action: aiops.record_execution
+    input:
+      incident_id: <% ctx().incident_id %>
+      request_id: <% ctx().approval_id %>
+      action: <% ctx().approved_action %>
+      target: <% ctx().target %>
+      success: false
+      result: {}
+      error: "approved action failed"
+      operator: <% ctx().operator %>

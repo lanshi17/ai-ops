@@ -1,0 +1,20 @@
+version: "1.0"
+description: Send a human approval notification and bind its action id
+input:
+  - incident_id
+  - approval_id
+  - channel
+  - callback_url
+tasks:
+  notify:
+    action: aiops.notify_approval
+    input:
+      incident_id: <% ctx().incident_id %>
+      approval_id: <% ctx().approval_id %>
+      channel: <% ctx().channel %>
+      callback_url: <% ctx().callback_url %>
+    next:
+      - when: <% succeeded() %>
+        do: done
+  done:
+    action: core.noop

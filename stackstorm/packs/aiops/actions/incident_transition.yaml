@@ -1,0 +1,47 @@
+---
+name: incident_transition
+pack: aiops
+runner_type: python-script
+description: Apply a validated Incident state transition through the Incident API
+enabled: true
+entry_point: incident_transition.py
+parameters:
+  incident_id:
+    type: string
+    required: true
+  target_status:
+    type: string
+    required: true
+  operator:
+    type: string
+    required: false
+    default: system
+  request_id:
+    type: string
+    required: false
+  details:
+    type: object
+    required: false
+    default: {}
+  event_type:
+    type: string
+    required: false
+  approval_id:
+    type: string
+    required: false
+  proposed_action:
+    type: string
+    required: false
+  approved_params_hash:
+    type: string
+    required: false
+  approved_params:
+    type: object
+    required: false
+  approval_expires_at:
+    type: string
+    required: false
+  reason:
+    type: string
+    required: false
+

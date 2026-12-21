@@ -1,0 +1,16 @@
+---
+name: alertmanager_webhook
+pack: aiops
+enabled: true
+description: Route Alertmanager webhook events into incident normalization
+trigger:
+  type: core.st2.webhook
+  parameters:
+    url: alertmanager
+criteria: {}
+action:
+  ref: aiops.ingest_event
+  parameters:
+    source: alertmanager
+    payload: "{{ trigger.body }}"
+

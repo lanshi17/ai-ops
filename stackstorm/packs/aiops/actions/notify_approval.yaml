@@ -1,0 +1,28 @@
+---
+name: notify_approval
+pack: aiops
+runner_type: python-script
+description: Send an approval notification through the existing notification-hub and bind its action id
+enabled: true
+entry_point: notify_approval.py
+parameters:
+  incident_id:
+    type: string
+    required: true
+  approval_id:
+    type: string
+    required: true
+  channel:
+    type: string
+    required: false
+  callback_url:
+    type: string
+    required: false
+  action_ttl_seconds:
+    type: integer
+    required: false
+    default: 3600
+  remediation_result:
+    type: any
+    required: false
+

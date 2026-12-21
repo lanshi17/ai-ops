@@ -1,0 +1,9 @@
+schema_version: 1
+checks:
+  - id: pytest-suite
+    kind: command
+    command:
+      - .venv/bin/pytest
+      - -q
+    timeout: 300
+    version: "1"

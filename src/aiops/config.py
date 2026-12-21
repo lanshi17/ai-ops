@@ -1,0 +1,145 @@
+"""Runtime configuration.
+
+Only environment variable *names* are documented; values are supplied by the
+deployment environment or a secret manager. The code never reads workspace
+secret files such as linxi-chat-secrets.env or notification-callback-secret.txt.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_tuple(name: str, default: tuple[str, ...]) -> tuple[str, ...]:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    values = tuple(item.strip() for item in raw.split(",") if item.strip())
+    return values
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+@dataclass
+class Settings:
+    """Settings for all platform components.
+
+    Values are plain strings for Secret references; no real credentials are
+    stored in the repository.
+    """
+
+    database_url: str = "sqlite:///./data/aiops.db"
+    api_token: str | None = None
+    webhook_token: str | None = None
+    callback_secret: str | None = None
+    callback_tolerance_seconds: int = 300
+    dashboard_url: str = "http://127.0.0.1:8080/dashboard/"
+    stackstorm_ui_url: str = ""
+    stackstorm_recovery_webhook_url: str | None = None
+    allowed_targets: tuple[str, ...] = ("localhost", "local")
+    linux_allowed_hosts: tuple[str, ...] = ("localhost", "local")
+    docker_allowed_containers: tuple[str, ...] = ()
+    k8s_allowed_namespaces: tuple[str, ...] = ()
+    action_state_db_path: str = "data/action_state.db"
+    prod_scripts_enabled: bool = True
+    repository_root: str = str(REPO_ROOT)
+    notification_hub_url: str = "http://127.0.0.1:8788"
+    notification_hub_token: str | None = None
+    notification_channel: str | None = None
+    openclaw_base_url: str = "http://127.0.0.1:3000"
+    openclaw_api_key: str | None = None
+    openclaw_agent_id: str = "ops-agent"
+    openclaw_responses_path: str = "/v1/responses"
+    openclaw_timeout_seconds: float = 15.0
+    openclaw_max_response_bytes: int = 65536
+    max_request_bytes: int = 1_048_576
+    extra: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def effective_webhook_token(self) -> str | None:
+        return self.webhook_token or self.api_token
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        return cls(
+            database_url=os.environ.get("AIOPS_DATABASE_URL", "sqlite:///./data/aiops.db"),
+            api_token=os.environ.get("AIOPS_API_TOKEN") or None,
+            webhook_token=os.environ.get("AIOPS_WEBHOOK_TOKEN") or None,
+            callback_secret=os.environ.get("AIOPS_CALLBACK_SECRET") or None,
+            callback_tolerance_seconds=_env_int("AIOPS_CALLBACK_TOLERANCE_SECONDS", 300),
+            dashboard_url=os.environ.get(
+                "AIOPS_DASHBOARD_URL", "http://127.0.0.1:8080/dashboard/"
+            ),
+            stackstorm_ui_url=os.environ.get("AIOPS_STACKSTORM_UI_URL", ""),
+            stackstorm_recovery_webhook_url=os.environ.get(
+                "AIOPS_STACKSTORM_RECOVERY_WEBHOOK_URL"
+            )
+            or None,
+            allowed_targets=_env_tuple(
+                "AIOPS_ALLOWED_TARGETS", ("localhost", "local")
+            ),
+            linux_allowed_hosts=_env_tuple(
+                "AIOPS_LINUX_ALLOWED_HOSTS", ("localhost", "local")
+            ),
+            docker_allowed_containers=_env_tuple(
+                "AIOPS_DOCKER_ALLOWED_CONTAINERS", ()
+            ),
+            k8s_allowed_namespaces=_env_tuple(
+                "AIOPS_K8S_ALLOWED_NAMESPACES", ()
+            ),
+            action_state_db_path=os.environ.get(
+                "AIOPS_ACTION_STATE_DB", "data/action_state.db"
+            ),
+            prod_scripts_enabled=_env_bool("AIOPS_PROD_SCRIPTS_ENABLED", True),
+            repository_root=os.environ.get("AIOPS_REPOSITORY_ROOT", str(REPO_ROOT)),
+            notification_hub_url=os.environ.get(
+                "AIOPS_NOTIFICATION_HUB_URL", "http://127.0.0.1:8788"
+            ),
+            notification_hub_token=os.environ.get("AIOPS_NOTIFICATION_HUB_TOKEN")
+            or None,
+            notification_channel=os.environ.get("AIOPS_NOTIFICATION_CHANNEL") or None,
+            openclaw_base_url=os.environ.get(
+                "AIOPS_OPENCLAW_BASE_URL", "http://127.0.0.1:3000"
+            ),
+            openclaw_api_key=os.environ.get("AIOPS_OPENCLAW_API_KEY") or None,
+            openclaw_agent_id=os.environ.get("AIOPS_OPENCLAW_AGENT_ID", "ops-agent"),
+            openclaw_responses_path=os.environ.get(
+                "AIOPS_OPENCLAW_RESPONSES_PATH", "/v1/responses"
+            ),
+            openclaw_timeout_seconds=_env_float("AIOPS_OPENCLAW_TIMEOUT_SECONDS", 15.0),
+            openclaw_max_response_bytes=_env_int(
+                "AIOPS_OPENCLAW_MAX_RESPONSE_BYTES", 65536
+            ),
+            max_request_bytes=_env_int("AIOPS_MAX_REQUEST_BYTES", 1_048_576),
+        )
+

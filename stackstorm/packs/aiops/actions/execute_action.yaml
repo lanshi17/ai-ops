@@ -1,0 +1,22 @@
+---
+name: execute_action
+pack: aiops
+runner_type: python-script
+description: Execute a registered Action Wrapper operation with a structured JSON contract
+enabled: true
+entry_point: execute_action.py
+parameters:
+  incident_id:
+    type: string
+    required: true
+  action:
+    type: string
+    required: true
+  target:
+    type: string
+    required: true
+  params:
+    type: object
+    required: false
+    default: {}
+

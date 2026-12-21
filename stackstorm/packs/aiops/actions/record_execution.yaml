@@ -1,0 +1,41 @@
+---
+name: record_execution
+pack: aiops
+runner_type: python-script
+description: Record deterministic or approved Action execution output in the Incident timeline
+enabled: true
+entry_point: record_execution.py
+parameters:
+  incident_id:
+    type: string
+    required: true
+  request_id:
+    type: string
+    required: true
+  action:
+    type: string
+    required: true
+  target:
+    type: string
+    required: true
+  success:
+    type: boolean
+    required: true
+  exit_code:
+    type: integer
+    required: false
+  result:
+    type: object
+    required: false
+    default: {}
+  error:
+    type: any
+    required: false
+  duration_ms:
+    type: integer
+    required: false
+  operator:
+    type: string
+    required: false
+    default: system
+

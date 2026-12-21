@@ -1,0 +1,60 @@
+{
+  "affected_entities": [
+    "SPEC-001",
+    "ARCH-001",
+    "TASK-002",
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "MOD-AI",
+    "MOD-APPROVAL",
+    "MOD-EXECUTION",
+    "CONTRACT-INCIDENT-API",
+    "CONTRACT-ACTION-WRAPPER",
+    "CONTRACT-AI-ADAPTER",
+    "CONTRACT-APPROVAL-CALLBACK"
+  ],
+  "baseline_manifest": "fe278b38c08cf8307130398ab0fa02a3c149c68f2f6e2d5d4ebbe6112288cf90",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "draft"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-002",
+  "owner": "codex",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/config/channels.yaml",
+    "**/data/**",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "my_vps_infra/.secrets-scan-ignore",
+    "my_vps_infra/services/tempmail/"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-002",
+  "write_scope": [
+    "docs/plans/implementation/**",
+    "docs/plans/TASK-002-aiops-implementation-plan.md",
+    "engineering/tasks/TASK-002.yaml",
+    "engineering/tasks/TASK-002.json",
+    "engineering/changesets/CHANGE-002.yaml",
+    "engineering/evidence/EVIDENCE-002.yaml"
+  ]
+}

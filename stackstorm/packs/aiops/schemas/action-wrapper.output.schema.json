@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.invalid/contracts/action-wrapper-output-v1.json",
+  "title": "Action Wrapper output v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["success", "incident_id", "action", "target", "result", "error", "duration_ms"],
+  "properties": {
+    "success": {"type": "boolean"},
+    "incident_id": {"type": "string"},
+    "action": {"type": "string"},
+    "target": {"type": "string"},
+    "result": {"type": "object"},
+    "error": {
+      "type": ["object", "null"],
+      "required": ["code", "message"],
+      "properties": {
+        "code": {"type": "string"},
+        "message": {"type": "string"}
+      }
+    },
+    "duration_ms": {"type": "number", "minimum": 0}
+  }
+}
+

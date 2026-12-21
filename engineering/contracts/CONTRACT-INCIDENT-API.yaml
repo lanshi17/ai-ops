@@ -1,0 +1,19 @@
+schema_version: 1
+id: CONTRACT-INCIDENT-API
+type: Contract
+name: "Incident API contract v1"
+design_status: approved
+implementation_status: implemented
+verification_status: passed
+version: 1
+schema:
+  title: Incident API v1
+  type: object
+  description: "Incident lifecycle, deduplication, approval, timeline, and audit HTTP contract"
+  properties:
+    incident_id:
+      type: string
+    status:
+      type: string
+extensions:
+  documentation: docs/plans/implementation/03-contracts/incident-api.md

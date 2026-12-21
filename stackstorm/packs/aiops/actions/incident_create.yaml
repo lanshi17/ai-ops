@@ -1,0 +1,31 @@
+---
+name: incident_create
+pack: aiops
+runner_type: python-script
+description: Create or deduplicate an Incident in the Incident API
+enabled: true
+entry_point: incident_create.py
+parameters:
+  source:
+    type: string
+    required: true
+  service:
+    type: string
+    required: true
+  target:
+    type: string
+    required: true
+  severity:
+    type: string
+    required: true
+  fingerprint:
+    type: string
+    required: true
+  alert:
+    type: object
+    required: false
+    default: {}
+  occurred_at:
+    type: string
+    required: false
+

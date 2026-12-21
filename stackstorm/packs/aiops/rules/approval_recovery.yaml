@@ -1,0 +1,21 @@
+---
+name: approval_recovery
+pack: aiops
+enabled: true
+description: Start a new recovery workflow after an approved Incident callback
+trigger:
+  type: core.st2.webhook
+  parameters:
+    url: aiops/approval-recovery
+criteria: {}
+action:
+  ref: aiops.approval_recovery
+  parameters:
+    incident_id: "{{ trigger.body.payload.incident_id }}"
+    approval_id: "{{ trigger.body.payload.approval_id }}"
+    approved_action: "{{ trigger.body.payload.approved_action }}"
+    approved_params: "{{ trigger.body.payload.approved_params }}"
+    approved_params_hash: "{{ trigger.body.payload.approved_params_hash }}"
+    target: "{{ trigger.body.payload.target }}"
+    operator: "{{ trigger.body.payload.operator }}"
+

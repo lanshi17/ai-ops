@@ -1,0 +1,240 @@
+"""Notification-hub adapter and incident summary template."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import httpx
+
+from ..errors import ApiError
+from ..security import redact_data, redact_text
+
+MAX_CONTENT = 4800
+MAX_METADATA_BYTES = 4000
+
+
+def _severity_level(severity: str) -> str:
+    value = str(severity or "").lower()
+    if value in {"critical", "high", "error"}:
+        return "error"
+    if value in {"medium", "warning"}:
+        return "warning"
+    if value in {"low", "info"}:
+        return "info"
+    return "warning"
+
+
+def _short(value: Any, limit: int, fallback: str = "-") -> str:
+    if value is None or value == "":
+        return fallback
+    if not isinstance(value, str):
+        try:
+            value = json.dumps(redact_data(value), ensure_ascii=False)
+        except (TypeError, ValueError):
+            value = str(value)
+    text = redact_text(value, max_length=limit)
+    return text or fallback
+
+
+def build_approval_notification(
+    incident: dict[str, Any],
+    approval: dict[str, Any],
+    *,
+    dashboard_url: str,
+    callback_url: str | None = None,
+    channel: str | None = None,
+    remediation_result: Any = None,
+    action_ttl_seconds: int = 3600,
+) -> dict[str, Any]:
+    incident_id = _short(incident.get("incident_id"), 64)
+    alert = incident.get("alert") if isinstance(incident.get("alert"), dict) else {}
+    alert_name = _short(
+        alert.get("alert_name")
+        or alert.get("alertname")
+        or (alert.get("trigger") if isinstance(alert.get("trigger"), dict) else None)
+        or incident.get("service"),
+        120,
+    )
+    target = _short(incident.get("target"), 160)
+    severity = _short(incident.get("severity"), 32)
+    diagnosis = incident.get("ai_diagnosis") if isinstance(incident.get("ai_diagnosis"), dict) else {}
+    ai_summary = _short(
+        diagnosis.get("diagnosis") or diagnosis.get("recommendation") or "N/A",
+        600,
+    )
+    recommendation = _short(diagnosis.get("recommendation") or "N/A", 400)
+    action = _short(
+        approval.get("approved_action")
+        or diagnosis.get("proposed_action")
+        or "N/A",
+        128,
+    )
+    raw_hash = approval.get("approved_params_hash") or diagnosis.get("approved_params_hash")
+    params_hash = str(raw_hash)[:80] if raw_hash else "sha256:pending"
+    risk = _short(
+        diagnosis.get("risk_level") or incident.get("risk_level") or "unknown",
+        32,
+    )
+    expires_at = _short(approval.get("expires_at"), 40)
+    if remediation_result is None:
+        remediation_result = "see incident timeline"
+    fix_summary = _short(remediation_result, 500)
+    link = dashboard_url.rstrip("/") + f"/#incident/{incident_id}"
+    title = f"[AIOps 审批] {severity} {alert_name} · {incident_id}"[:200]
+    content = "\n".join(
+        [
+            f"Incident: {incident_id}",
+            f"告警: {alert_name}",
+            f"目标: {target}",
+            f"等级: {severity}",
+            f"确定性修复结果: {fix_summary}",
+            f"AI 诊断摘要: {ai_summary}",
+            f"推荐操作: {recommendation}",
+            f"待审批动作: {action}",
+            f"参数摘要: {params_hash}",
+            f"风险等级: {risk}",
+            f"审批过期时间: {expires_at}",
+            f"处理链接: {link}",
+            "",
+            "操作链接仅表示可确认或取消该待审批能力，不代表已批准；"
+            "Incident API 会校验签名、过期时间、动作和参数摘要。",
+        ]
+    )
+    if len(content) > MAX_CONTENT:
+        content = content[: MAX_CONTENT - 15] + "\n...[TRUNCATED]"
+    metadata = redact_data(
+        {
+            "incident_id": incident_id,
+            "approval_id": approval.get("approval_id"),
+            "approved_action": approval.get("approved_action"),
+            "approved_params_hash": approval.get("approved_params_hash"),
+            "risk_level": risk,
+            "severity": severity,
+            "service": incident.get("service"),
+            "target": incident.get("target"),
+        }
+    )
+    while len(json.dumps(metadata, ensure_ascii=False).encode("utf-8")) > MAX_METADATA_BYTES:
+        metadata.pop("target", None)
+        metadata.pop("service", None)
+    ttl = max(60, min(int(action_ttl_seconds), 604800))
+    payload: dict[str, Any] = {
+        "title": title,
+        "content": content,
+        "level": _severity_level(severity),
+        "type": "markdown",
+        "tags": ["aiops", "approval", _short(severity, 40)],
+        "metadata": metadata,
+        "actions": True,
+        "action_ttl_seconds": ttl,
+    }
+    if channel:
+        payload["channel"] = str(channel)[:100]
+    if callback_url:
+        payload["callback_url"] = str(callback_url)
+    return payload
+
+
+class NotificationError(Exception):
+    def __init__(self, code: str, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status_code = status_code
+
+
+class NotificationHubClient:
+    def __init__(
+        self,
+        base_url: str,
+        token: str | None,
+        *,
+        timeout_seconds: float = 10.0,
+        transport: httpx.BaseTransport | None = None,
+        http_client: httpx.Client | None = None,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.token = token
+        self.timeout_seconds = timeout_seconds
+        self._owns_client = http_client is None
+        self._client = http_client or httpx.Client(
+            timeout=httpx.Timeout(timeout_seconds),
+            transport=transport,
+            trust_env=False,
+        )
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
+
+    def send(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if not self.token:
+            raise NotificationError(
+                "NOTIFICATION_NOT_CONFIGURED", "Notification-hub token is not configured"
+            )
+        url = f"{self.base_url}/notify"
+        try:
+            response = self._client.post(
+                url,
+                json=payload,
+                headers={
+                    "Authorization": f"Bearer {self.token}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "unified-aiops-notification-adapter/0.1",
+                },
+                timeout=self.timeout_seconds,
+            )
+        except httpx.TimeoutException as exc:
+            raise NotificationError("NOTIFICATION_TIMEOUT", "notification-hub request timed out") from exc
+        except httpx.HTTPError as exc:
+            raise NotificationError("NOTIFICATION_UPSTREAM_ERROR", "notification-hub request failed") from exc
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise NotificationError("NOTIFICATION_UPSTREAM_ERROR", "notification-hub returned non-JSON") from exc
+        if response.status_code >= 400 or not body.get("delivered"):
+            message = redact_text(
+                str(body.get("error") or "notification delivery failed"),
+                max_length=300,
+            )
+            raise NotificationError(
+                "NOTIFICATION_FAILED", message, status_code=response.status_code
+            )
+        return body
+
+
+class NotificationAdapter:
+    def __init__(
+        self,
+        client: NotificationHubClient,
+        *,
+        dashboard_url: str = "http://127.0.0.1:8080/dashboard/",
+        default_channel: str | None = None,
+        callback_url: str | None = None,
+    ) -> None:
+        self.client = client
+        self.dashboard_url = dashboard_url
+        self.default_channel = default_channel
+        self.callback_url = callback_url
+
+    def send_approval(
+        self,
+        incident: dict[str, Any],
+        approval: dict[str, Any],
+        *,
+        remediation_result: Any = None,
+        callback_url: str | None = None,
+        channel: str | None = None,
+        action_ttl_seconds: int = 3600,
+    ) -> dict[str, Any]:
+        payload = build_approval_notification(
+            incident,
+            approval,
+            dashboard_url=self.dashboard_url,
+            callback_url=callback_url or self.callback_url,
+            channel=channel or self.default_channel,
+            remediation_result=remediation_result,
+            action_ttl_seconds=action_ttl_seconds,
+        )
+        return self.client.send(payload)

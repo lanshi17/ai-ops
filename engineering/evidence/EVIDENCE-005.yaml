@@ -1,0 +1,68 @@
+schema_version: 1
+id: EVIDENCE-005
+run_id: RUN-005
+task_id: TASK-003
+changeset_id: CHANGE-003
+target_entities:
+- MOD-INCIDENT
+- CONTRACT-INCIDENT-API
+- COMP-INCIDENT-API
+checker: pytest
+checker_version: 9.2.0
+command:
+- .venv/bin/pytest
+- -q
+- tests/test_persistence.py::test_postgres_migration_and_api_integration
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-21T08:31:08Z'
+finished_at: '2026-12-21T08:31:08Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: migrations/postgres/0001_initial.sql
+    sha256: be6b2fd20edbf012e283eb133510d2dc5e41c59de7ac49382f72dc396c154e8d
+  - path: pyproject.toml
+    sha256: 31eb1c567e129ecf86fe14940ba9b60ed6fe1efca0d649eeab79371acb45d43b
+  - path: src/aiops/api.py
+    sha256: 212ea252c5064e438a097e45e7243955ebdbd6d1a806ce45f6dbca629ad5e1ac
+  - path: src/aiops/config.py
+    sha256: 3e380bbc90baf62f7f8e652132162d641886a05ec792d6207511bdd029496973
+  - path: src/aiops/db.py
+    sha256: f6d03016b11edd287df47e26342cd614688b347929ac65a5b9c0f48dfc358037
+  - path: src/aiops/errors.py
+    sha256: c2f5c7992f5fb2e3c376c356289e93cc4b46ea6c31b1b27b07dd8a0cac94d442
+  - path: src/aiops/migrate.py
+    sha256: 98ecd8e416ce9b241fa5561e17b3b73ff3ae40ea096096f3ea2940fa68be5524
+  - path: src/aiops/models.py
+    sha256: dc8c0909715330b73a27bb38296a2fbc9ee5e136a592bbbab7ae38f5e9565a64
+  - path: src/aiops/schemas.py
+    sha256: 38ea27ecfa962ee033d7ec77db37e31ddf1e5539c55479ce27c594346bc727a9
+  - path: src/aiops/security.py
+    sha256: 716f5ec9e07524ea6c9db79b322e23e075e48f803de14375b494bcb97bfaec93
+  - path: src/aiops/service.py
+    sha256: 20b5c4a33f52ac64642b8a9e24afa36fd4fbc85eae2a762c05101a589d502741
+  - path: src/aiops/state_machine.py
+    sha256: 07520fb118fb01c8381c06fdef07993cdf23f4238c2e12abf3e2c6f4dc894704
+  - path: tests/conftest.py
+    sha256: 7905300d01ef1850484b86e59b44a960ac08b4395a33320b1373b50bd808251b
+  - path: tests/test_persistence.py
+    sha256: 5855615e7e65428f992c9efc084f23082982ad9efeabaec7a3edab4ea67a67fb
+  digest: d9a5056354f0aef6fa4a635471669a97643d6b93d827f529bb63135f520d7d42
+artifacts: []
+environment:
+  os: linux
+  arch: x86_64
+  python: 3.14.4
+  pytest: 9.2.0
+  postgres_image: postgres:16-alpine
+  ephemeral_container_port: 127.0.0.1:32770
+  AIOPS_TEST_POSTGRES_URL: postgresql://postgres:test@127.0.0.1:32770/aiops_test
+provenance:
+  commit: null
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

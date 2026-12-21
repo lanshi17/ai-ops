@@ -1,0 +1,76 @@
+---
+# Unified AIOps Platform — first-phase Incident API + PostgreSQL.
+# Existing notification-hub, StackStorm, OpenClaw and runner hosts are deployed
+# as separate trust/deployment units and are reached through configured URLs.
+name: unified-aiops
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: aiops
+      POSTGRES_USER: aiops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the deployment env}
+    volumes:
+      - aiops-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aiops -d aiops"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+
+  incident-api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AIOPS_DATABASE_URL: postgresql+psycopg://aiops:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/aiops
+      AIOPS_SKIP_CREATE_ALL: "1"
+      AIOPS_API_TOKEN: ${AIOPS_API_TOKEN:?set AIOPS_API_TOKEN}
+      AIOPS_WEBHOOK_TOKEN: ${AIOPS_WEBHOOK_TOKEN:-}
+      AIOPS_CALLBACK_SECRET: ${AIOPS_CALLBACK_SECRET:?set AIOPS_CALLBACK_SECRET}
+      AIOPS_DASHBOARD_URL: ${AIOPS_DASHBOARD_URL:-http://127.0.0.1:8080/dashboard/}
+      AIOPS_STACKSTORM_UI_URL: ${AIOPS_STACKSTORM_UI_URL:-}
+      AIOPS_STACKSTORM_RECOVERY_WEBHOOK_URL: ${AIOPS_STACKSTORM_RECOVERY_WEBHOOK_URL:-}
+      AIOPS_NOTIFICATION_HUB_URL: ${AIOPS_NOTIFICATION_HUB_URL:-}
+      AIOPS_NOTIFICATION_HUB_TOKEN: ${AIOPS_NOTIFICATION_HUB_TOKEN:-}
+      AIOPS_NOTIFICATION_CHANNEL: ${AIOPS_NOTIFICATION_CHANNEL:-default}
+      AIOPS_OPENCLAW_BASE_URL: ${AIOPS_OPENCLAW_BASE_URL:-}
+      AIOPS_OPENCLAW_API_KEY: ${AIOPS_OPENCLAW_API_KEY:-}
+      AIOPS_OPENCLAW_AGENT_ID: ${AIOPS_OPENCLAW_AGENT_ID:-ops-agent}
+      AIOPS_OPENCLAW_RESPONSES_PATH: ${AIOPS_OPENCLAW_RESPONSES_PATH:-/v1/responses}
+      AIOPS_ALLOWED_TARGETS: ${AIOPS_ALLOWED_TARGETS:-localhost,local}
+      AIOPS_LINUX_ALLOWED_HOSTS: ${AIOPS_LINUX_ALLOWED_HOSTS:-localhost,local}
+      AIOPS_DOCKER_ALLOWED_CONTAINERS: ${AIOPS_DOCKER_ALLOWED_CONTAINERS:-}
+      AIOPS_K8S_ALLOWED_NAMESPACES: ${AIOPS_K8S_ALLOWED_NAMESPACES:-}
+      AIOPS_ACTION_STATE_DB: /app/data/action_state.db
+      AIOPS_MAX_REQUEST_BYTES: ${AIOPS_MAX_REQUEST_BYTES:-1048576}
+    volumes:
+      - aiops-action-state:/app/data
+    command:
+      - sh
+      - -c
+      - python -m aiops.migrate --database-url "$$AIOPS_DATABASE_URL" && exec uvicorn aiops.main:app --host 0.0.0.0 --port 8080
+    ports:
+      - "127.0.0.1:8080:8080"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  aiops-postgres:
+  aiops-action-state:
+

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.invalid/contracts/action-wrapper-input-v1.json",
+  "title": "Action Wrapper input v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["incident_id", "action", "target", "params"],
+  "properties": {
+    "incident_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "action": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$"},
+    "target": {"type": "string", "minLength": 1, "maxLength": 256},
+    "params": {"type": "object"}
+  }
+}
+

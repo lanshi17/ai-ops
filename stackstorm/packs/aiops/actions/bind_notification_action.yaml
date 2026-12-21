@@ -1,0 +1,18 @@
+---
+name: bind_notification_action
+pack: aiops
+runner_type: python-script
+description: Bind a notification-hub action id to a pending Incident approval
+enabled: true
+entry_point: bind_notification_action.py
+parameters:
+  incident_id:
+    type: string
+    required: true
+  approval_id:
+    type: string
+    required: true
+  notification_action_id:
+    type: string
+    required: true
+

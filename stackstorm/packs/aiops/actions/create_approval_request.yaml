@@ -1,0 +1,31 @@
+---
+name: create_approval_request
+pack: aiops
+runner_type: python-script
+description: Create a pending approval bound to an action and parameters hash
+enabled: true
+entry_point: create_approval_request.py
+parameters:
+  incident_id:
+    type: string
+    required: true
+  approved_action:
+    type: string
+    required: true
+  approved_params_hash:
+    type: string
+    required: false
+  approved_params:
+    type: object
+    required: false
+  expires_at:
+    type: string
+    required: false
+  approval_id:
+    type: string
+    required: false
+  action_kind:
+    type: string
+    required: false
+    default: approval
+

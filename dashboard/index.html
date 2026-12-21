@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Unified AIOps · Incident Dashboard</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Unified AIOps</h1>
+      <p class="subtitle">Incident 故障中心、审批与审计视图</p>
+    </div>
+    <div class="token-box">
+      <label for="api-token">API Token</label>
+      <input id="api-token" type="password" autocomplete="off" placeholder="Bearer token（仅保存在本标签页会话）">
+      <button id="save-token" type="button">保存</button>
+      <button id="refresh-all" type="button">刷新</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>故障事件中心</h2>
+      <form id="filters" class="filters">
+        <label>Service <input id="filter-service" name="service" type="text"></label>
+        <label>Severity
+          <select id="filter-severity" name="severity">
+            <option value="">全部</option>
+            <option value="critical">critical</option>
+            <option value="high">high</option>
+            <option value="medium">medium</option>
+            <option value="low">low</option>
+            <option value="info">info</option>
+          </select>
+        </label>
+        <label>Status
+          <select id="filter-status" name="status">
+            <option value="">全部</option>
+            <option value="RECEIVED">RECEIVED</option>
+            <option value="REMEDIATING">REMEDIATING</option>
+            <option value="VERIFYING">VERIFYING</option>
+            <option value="AI_ANALYZING">AI_ANALYZING</option>
+            <option value="AWAITING_HUMAN">AWAITING_HUMAN</option>
+            <option value="CLOSED">CLOSED</option>
+            <option value="ESCALATED">ESCALATED</option>
+            <option value="FAILED">FAILED</option>
+            <option value="SUPPRESSED">SUPPRESSED</option>
+          </select>
+        </label>
+        <label>Fingerprint <input id="filter-fingerprint" name="fingerprint" type="text"></label>
+        <label>From <input id="filter-from" name="from" type="datetime-local"></label>
+        <label>To <input id="filter-to" name="to" type="datetime-local"></label>
+        <button type="submit">查询</button>
+      </form>
+      <p id="status-message" class="status-message" role="status"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Incident ID</th>
+              <th>状态</th>
+              <th>等级</th>
+              <th>Service</th>
+              <th>Target</th>
+              <th>重复</th>
+              <th>创建时间</th>
+            </tr>
+          </thead>
+          <tbody id="incident-rows"></tbody>
+        </table>
+      </div>
+      <div id="pagination" class="pagination"></div>
+    </section>
+
+    <section id="detail-panel" class="panel hidden" aria-live="polite">
+      <div class="panel-heading">
+        <h2 id="detail-title">Incident 详情</h2>
+        <button id="close-detail" type="button">关闭</button>
+      </div>
+      <div id="detail-summary" class="detail-grid"></div>
+      <h3>时间线</h3>
+      <ol id="timeline" class="timeline"></ol>
+      <h3>审批卡片</h3>
+      <div id="approvals" class="approvals"></div>
+      <h3>AI 诊断</h3>
+      <pre id="ai-diagnosis" class="code-block"></pre>
+      <h3>执行与恢复</h3>
+      <pre id="resolution" class="code-block"></pre>
+      <p id="stackstorm-link"></p>
+    </section>
+
+    <section class="panel">
+      <h2>审计查询</h2>
+      <form id="audit-form" class="filters">
+        <label>Incident ID <input id="audit-incident" type="text"></label>
+        <label>Operator <input id="audit-operator" type="text"></label>
+        <label>Event type <input id="audit-event-type" type="text"></label>
+        <label>Stage <input id="audit-stage" type="text"></label>
+        <button type="submit">查询审计</button>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>Incident</th>
+              <th>Stage</th>
+              <th>Event</th>
+              <th>Operator</th>
+              <th>Request</th>
+            </tr>
+          </thead>
+          <tbody id="audit-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,7 @@
+schema_version: 1
+type: refactor
+required:
+- objective
+- acceptance
+- target_entities
+- baseline_manifest

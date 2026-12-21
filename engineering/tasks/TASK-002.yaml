@@ -1,0 +1,26 @@
+schema_version: 1
+id: TASK-002
+type: feature
+objective: "建立统一 AIOps 平台的具体落地方案文档目录，覆盖架构、契约、组件实施、阶段交付、验证发布、运维治理与 ADR 入口，并与 SPEC-001 建立追溯关系。"
+acceptance:
+  - "docs/plans/implementation/README.md 提供完整目录、阶段顺序、输入输出和门禁。"
+  - "契约目录覆盖 Incident API、脚本 Action、AI Adapter、人工审批回调四个边界。"
+  - "组件目录覆盖 Incident API、StackStorm、OpenClaw、notification-hub、执行域和 Dashboard。"
+  - "方案明确 REQ-001 至 REQ-008、AC-1 至 AC-11 的落地映射，以及未决决策和验证计划。"
+  - "文档相对链接和仓库路径检查通过。"
+risk: medium
+changeset: CHANGE-002
+target_entities:
+  - SPEC-001
+  - ARCH-001
+  - TASK-002
+  - MOD-INCIDENT
+  - MOD-ORCHESTRATION
+  - MOD-AI
+  - MOD-APPROVAL
+  - MOD-EXECUTION
+  - CONTRACT-INCIDENT-API
+  - CONTRACT-ACTION-WRAPPER
+  - CONTRACT-AI-ADAPTER
+  - CONTRACT-APPROVAL-CALLBACK
+status: planned

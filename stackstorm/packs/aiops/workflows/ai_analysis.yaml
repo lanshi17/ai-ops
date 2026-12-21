@@ -1,0 +1,47 @@
+version: "1.0"
+description: Ask the isolated OpenClaw ops-agent for a validated diagnosis and recommendation
+input:
+  - incident_id
+  - source
+  - service
+  - target
+  - alert
+  - severity
+  - logs
+  - metrics
+  - remediation_result
+tasks:
+  diagnose:
+    action: ops_ai.openclaw_diagnose
+    input:
+      incident_id: <% ctx().incident_id %>
+      source: <% ctx().source %>
+      service: <% ctx().service %>
+      target: <% ctx().target %>
+      alert: <% ctx().alert %>
+      severity: <% ctx().severity %>
+      logs: <% ctx().logs %>
+      metrics: <% ctx().metrics %>
+      remediation_result: <% ctx().remediation_result %>
+    next:
+      - when: <% succeeded() %>
+        do: record_diagnosis
+      - when: <% failed() %>
+        do: escalate_ai_failure
+  record_diagnosis:
+    action: aiops.record_ai_diagnosis
+    input:
+      incident_id: <% ctx().incident_id %>
+      diagnosis: <% result() %>
+    next:
+      - when: <% succeeded() %>
+        do: done
+  escalate_ai_failure:
+    action: aiops.incident_transition
+    input:
+      incident_id: <% ctx().incident_id %>
+      target_status: ESCALATED
+      operator: system
+      reason: "OpenClaw diagnosis failed validation or upstream call"
+  done:
+    action: core.noop

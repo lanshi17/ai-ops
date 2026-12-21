@@ -1,0 +1,13 @@
+---
+name: ops_ai
+description: Isolated OpenClaw ops-agent diagnosis adapter actions
+version: 0.1.0
+author: unified-aiops-platform
+email: aiops@example.invalid
+keywords:
+  - aiops
+  - openclaw
+  - diagnosis
+python_versions:
+  - "3"
+

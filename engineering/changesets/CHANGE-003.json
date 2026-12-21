@@ -1,0 +1,96 @@
+{
+  "affected_entities": [
+    "SPEC-001",
+    "ARCH-001",
+    "TASK-003",
+    "MOD-INGEST",
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "MOD-AI",
+    "MOD-APPROVAL",
+    "MOD-EXECUTION",
+    "MOD-DASHBOARD",
+    "CONTRACT-INCIDENT-API",
+    "CONTRACT-ACTION-WRAPPER",
+    "CONTRACT-AI-ADAPTER",
+    "CONTRACT-APPROVAL-CALLBACK",
+    "COMP-INCIDENT-API",
+    "COMP-STACKSTORM-PACK",
+    "COMP-OPENCLAW-ADAPTER",
+    "COMP-NOTIFICATION-APPROVAL",
+    "COMP-EXECUTION-RUNNERS",
+    "COMP-INCIDENT-DASHBOARD",
+    "MOD-CORE"
+  ],
+  "baseline_manifest": "8dba4e284853ad75e374bea1a0f9643c6665375fa8a8652bd88d86e608b97d83",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    },
+    {
+      "entity": "docs/plans/implementation/README.md",
+      "version": "approved"
+    }
+  ],
+  "id": "CHANGE-003",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/config/channels.yaml",
+    "**/data/**",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "my_vps_infra/.secrets-scan-ignore",
+    "my_vps_infra/services/tempmail/"
+  ],
+  "revision": 3,
+  "schema_version": 1,
+  "status": "completed",
+  "task": "TASK-003",
+  "write_scope": [
+    "pyproject.toml",
+    ".gitignore",
+    ".dockerignore",
+    "README.md",
+    "src/aiops/**",
+    "tests/**",
+    "migrations/**",
+    "dashboard/**",
+    "stackstorm/**",
+    "deploy/**",
+    "docs/operations.md",
+    "docs/plans/TASK-003-aiops-implementation.md",
+    "docs/plans/implementation/README.md",
+    "docs/plans/implementation/06-verification-and-rollout.md",
+    "docs/plans/implementation/08-decisions/ADR-001-platform-boundaries.md",
+    "engineering/tasks/TASK-003.yaml",
+    "engineering/tasks/TASK-003.json",
+    "engineering/changesets/CHANGE-003.yaml",
+    "engineering/changesets/CHANGE-003.json",
+    "engineering/changesets/CHANGE-003.baseline.json",
+    "engineering/evidence/EVIDENCE-003.yaml",
+    "engineering/evidence/EVIDENCE-004.yaml",
+    "engineering/evidence/EVIDENCE-005.yaml",
+    "SPEC.md",
+    "docs/plans/implementation/**",
+    "engineering/epe.yaml",
+    "engineering/contracts/**",
+    "engineering/approvals/**",
+    "engineering/policies/verification.yaml"
+  ]
+}

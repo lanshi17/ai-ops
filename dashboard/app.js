@@ -1,0 +1,391 @@
+(function () {
+  "use strict";
+
+  var state = {
+    token: "",
+    incidents: [],
+    selectedIncidentId: null,
+    offset: 0,
+    limit: 50,
+    total: 0
+  };
+  var STACKSTORM_UI_URL = typeof window.AIOPS_STACKSTORM_UI_URL === "string"
+    ? window.AIOPS_STACKSTORM_UI_URL
+    : "";
+
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function setMessage(message) {
+    byId("status-message").textContent = message || "";
+  }
+
+  function clearChildren(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function element(tag, text, className) {
+    var node = document.createElement(tag);
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    if (className) node.className = className;
+    return node;
+  }
+
+  function formatTime(value) {
+    if (!value) return "-";
+    var date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleString();
+  }
+
+  function apiHeaders() {
+    var headers = { "Content-Type": "application/json" };
+    if (state.token) headers.Authorization = "Bearer " + state.token;
+    return headers;
+  }
+
+  async function apiRequest(path, options) {
+    var opts = options || {};
+    var response = await fetch(path, {
+      method: opts.method || "GET",
+      headers: apiHeaders(),
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    var body = null;
+    try {
+      body = await response.json();
+    } catch (error) {
+      body = null;
+    }
+    if (!response.ok) {
+      var message = body && body.message ? body.message : ("HTTP " + response.status);
+      if (body && body.code) message = body.code + ": " + message;
+      throw new Error(message);
+    }
+    return body;
+  }
+
+  function buildIncidentQuery() {
+    var params = new URLSearchParams();
+    var fields = [
+      ["service", "filter-service"],
+      ["severity", "filter-severity"],
+      ["status", "filter-status"],
+      ["fingerprint", "filter-fingerprint"]
+    ];
+    fields.forEach(function (pair) {
+      var value = byId(pair[1]).value.trim();
+      if (value) params.set(pair[0], value);
+    });
+    var fromValue = byId("filter-from").value;
+    var toValue = byId("filter-to").value;
+    if (fromValue) params.set("from", new Date(fromValue).toISOString());
+    if (toValue) params.set("to", new Date(toValue).toISOString());
+    params.set("limit", String(state.limit));
+    params.set("offset", String(state.offset));
+    return params.toString();
+  }
+
+  async function loadIncidents() {
+    if (!state.token) {
+      setMessage("请输入 Incident API Token。");
+      return;
+    }
+    setMessage("加载中...");
+    try {
+      var data = await apiRequest("/api/v1/incidents?" + buildIncidentQuery());
+      state.incidents = Array.isArray(data.items) ? data.items : [];
+      state.total = Number(data.total || 0);
+      renderIncidents();
+      renderPagination();
+      setMessage("共 " + state.total + " 条 Incident");
+    } catch (error) {
+      setMessage("加载失败: " + error.message);
+    }
+  }
+
+  function renderIncidents() {
+    var tbody = byId("incident-rows");
+    clearChildren(tbody);
+    if (state.incidents.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "没有匹配的 Incident", "");
+      emptyCell.colSpan = 7;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    state.incidents.forEach(function (incident) {
+      var row = element("tr");
+      row.className = "clickable";
+      row.appendChild(element("td", incident.incident_id));
+      row.appendChild(element("td", incident.status));
+      row.appendChild(element("td", incident.severity, "badge " + incident.severity));
+      row.appendChild(element("td", incident.service));
+      row.appendChild(element("td", incident.target));
+      row.appendChild(element("td", String(incident.duplicate_count || 0)));
+      row.appendChild(element("td", formatTime(incident.created_at)));
+      row.addEventListener("click", function () {
+        openIncident(incident.incident_id);
+      });
+      tbody.appendChild(row);
+    });
+  }
+
+  function renderPagination() {
+    var container = byId("pagination");
+    clearChildren(container);
+    var previous = element("button", "上一页", "secondary");
+    previous.disabled = state.offset <= 0;
+    previous.addEventListener("click", function () {
+      state.offset = Math.max(0, state.offset - state.limit);
+      loadIncidents();
+    });
+    var next = element("button", "下一页", "secondary");
+    next.disabled = state.offset + state.limit >= state.total;
+    next.addEventListener("click", function () {
+      state.offset += state.limit;
+      loadIncidents();
+    });
+    container.appendChild(previous);
+    container.appendChild(element("span", "第 " + (state.offset + 1) + " - " + Math.min(state.offset + state.limit, state.total) + " 条，共 " + state.total + " 条"));
+    container.appendChild(next);
+  }
+
+  async function openIncident(incidentId) {
+    state.selectedIncidentId = incidentId;
+    byId("detail-panel").classList.remove("hidden");
+    try {
+      var results = await Promise.all([
+        apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId)),
+        apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId) + "/timeline"),
+        apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId) + "/approvals")
+      ]);
+      renderDetail(results[0], results[1].events || [], results[2].approvals || []);
+    } catch (error) {
+      setMessage("读取 Incident 详情失败: " + error.message);
+    }
+  }
+
+  function renderDetail(incident, events, approvals) {
+    byId("detail-title").textContent = "Incident " + incident.incident_id + " · " + incident.status;
+    var summary = byId("detail-summary");
+    clearChildren(summary);
+    var fields = [
+      ["来源", incident.source],
+      ["Service", incident.service],
+      ["Target", incident.target],
+      ["等级", incident.severity],
+      ["Fingerprint", incident.fingerprint],
+      ["重复次数", incident.duplicate_count],
+      ["Occurred", formatTime(incident.occurred_at)],
+      ["Created", formatTime(incident.created_at)],
+      ["Updated", formatTime(incident.updated_at)],
+      ["Closed", formatTime(incident.closed_at)]
+    ];
+    fields.forEach(function (pair) {
+      var box = element("div");
+      box.appendChild(element("strong", pair[0]));
+      box.appendChild(element("span", pair[1] === null || pair[1] === undefined ? "-" : String(pair[1])));
+      summary.appendChild(box);
+    });
+
+    var timeline = byId("timeline");
+    clearChildren(timeline);
+    events.forEach(function (event) {
+      var item = element("li");
+      item.appendChild(element("div", event.event_type + " · " + event.stage));
+      item.appendChild(element("div", formatTime(event.created_at) + " · " + event.operator, "meta"));
+      if (event.request_id) item.appendChild(element("div", "request: " + event.request_id, "meta"));
+      timeline.appendChild(item);
+    });
+
+    var approvalsContainer = byId("approvals");
+    clearChildren(approvalsContainer);
+    if (approvals.length === 0) {
+      approvalsContainer.appendChild(element("p", "暂无审批记录。"));
+    }
+    approvals.forEach(function (approval) {
+      approvalsContainer.appendChild(renderApprovalCard(incident, approval));
+    });
+
+    byId("ai-diagnosis").textContent = incident.ai_diagnosis
+      ? JSON.stringify(incident.ai_diagnosis, null, 2)
+      : "暂无 AI 诊断";
+    byId("resolution").textContent = incident.resolution
+      ? JSON.stringify(incident.resolution, null, 2)
+      : "暂无执行/恢复记录";
+    var linkBox = byId("stackstorm-link");
+    clearChildren(linkBox);
+    if (STACKSTORM_UI_URL) {
+      var anchor = element("a", "在 StackStorm 管理界面查看工作流");
+      anchor.href = STACKSTORM_UI_URL;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      linkBox.appendChild(anchor);
+    }
+  }
+
+  function approvalActionable(incident, approval) {
+    if (approval.decision !== "pending") return false;
+    if (incident.status !== "AWAITING_HUMAN") return false;
+    if (!approval.approval_id || !approval.approved_action) return false;
+    if (!approval.approved_params_hash || approval.approved_params_hash === "sha256:unbound") return false;
+    var expiry = Date.parse(approval.expires_at);
+    if (!Number.isFinite(expiry) || expiry <= Date.now()) return false;
+    return true;
+  }
+
+  function renderApprovalCard(incident, approval) {
+    var card = element("div", undefined, "approval-card " + approval.decision);
+    card.appendChild(element("div", "Action: " + approval.approved_action));
+    card.appendChild(element("div", "Approval ID: " + approval.approval_id));
+    card.appendChild(element("div", "Params hash: " + approval.approved_params_hash));
+    card.appendChild(element("div", "Decision: " + approval.decision + (approval.approved_by ? (" · " + approval.approved_by) : "")));
+    card.appendChild(element("div", "Expires: " + formatTime(approval.expires_at)));
+    if (!approvalActionable(incident, approval)) {
+      var locked = "不可执行：" + (approval.decision !== "pending" ? ("决定已为 " + approval.decision) : "等待条件不满足");
+      card.appendChild(element("div", locked, "meta"));
+      return card;
+    }
+    var actions = element("div", undefined, "actions");
+    var approveButton = element("button", "批准");
+    var rejectButton = element("button", "拒绝", "danger");
+    approveButton.addEventListener("click", function () {
+      submitDecision(incident.incident_id, approval, "approve");
+    });
+    rejectButton.addEventListener("click", function () {
+      submitDecision(incident.incident_id, approval, "reject");
+    });
+    actions.appendChild(approveButton);
+    actions.appendChild(rejectButton);
+    card.appendChild(actions);
+    return card;
+  }
+
+  async function submitDecision(incidentId, approval, decision) {
+    var operator = window.prompt("请输入操作者身份（operator）");
+    if (!operator || !operator.trim()) return;
+    var payload = {
+      approval_id: approval.approval_id,
+      approved_action: approval.approved_action,
+      approved_params_hash: approval.approved_params_hash,
+      operator: operator.trim()
+    };
+    if (decision === "reject") {
+      payload.reason = "rejected from Incident Dashboard";
+    }
+    try {
+      await apiRequest(
+        "/api/v1/incidents/" + encodeURIComponent(incidentId) + "/" + decision,
+        { method: "POST", body: payload }
+      );
+      setMessage("审批已提交，正在刷新...");
+      await loadIncidents();
+      await openIncident(incidentId);
+    } catch (error) {
+      setMessage("审批提交失败: " + error.message);
+    }
+  }
+
+  async function loadAudit() {
+    if (!state.token) {
+      setMessage("请输入 Incident API Token。");
+      return;
+    }
+    var params = new URLSearchParams();
+    var fields = [
+      ["incident_id", "audit-incident"],
+      ["operator", "audit-operator"],
+      ["event_type", "audit-event-type"],
+      ["stage", "audit-stage"]
+    ];
+    fields.forEach(function (pair) {
+      var value = byId(pair[1]).value.trim();
+      if (value) params.set(pair[0], value);
+    });
+    params.set("limit", "200");
+    try {
+      var data = await apiRequest("/api/v1/audit/events?" + params.toString());
+      var tbody = byId("audit-rows");
+      clearChildren(tbody);
+      (data.items || []).forEach(function (event) {
+        var row = element("tr");
+        row.appendChild(element("td", formatTime(event.created_at)));
+        row.appendChild(element("td", event.incident_id));
+        row.appendChild(element("td", event.stage));
+        row.appendChild(element("td", event.event_type));
+        row.appendChild(element("td", event.operator));
+        row.appendChild(element("td", event.request_id || "-"));
+        tbody.appendChild(row);
+      });
+    } catch (error) {
+      setMessage("审计查询失败: " + error.message);
+    }
+  }
+
+  function saveToken() {
+    state.token = byId("api-token").value.trim();
+    try {
+      if (state.token) window.sessionStorage.setItem("aiops_api_token", state.token);
+      else window.sessionStorage.removeItem("aiops_api_token");
+    } catch (error) {
+      // Session storage may be unavailable; keep the in-memory token only.
+    }
+    setMessage(state.token ? "Token 已保存到本标签页会话。" : "Token 已清空。");
+  }
+
+  function restoreToken() {
+    try {
+      var saved = window.sessionStorage.getItem("aiops_api_token");
+      if (saved) {
+        state.token = saved;
+        byId("api-token").value = saved;
+      }
+    } catch (error) {
+      // ignore storage errors
+    }
+  }
+
+  function bindEvents() {
+    byId("save-token").addEventListener("click", function () {
+      saveToken();
+      loadIncidents();
+    });
+    byId("refresh-all").addEventListener("click", function () {
+      loadIncidents();
+      if (state.selectedIncidentId) openIncident(state.selectedIncidentId);
+      loadAudit();
+    });
+    byId("filters").addEventListener("submit", function (event) {
+      event.preventDefault();
+      state.offset = 0;
+      loadIncidents();
+    });
+    byId("audit-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      loadAudit();
+    });
+    byId("close-detail").addEventListener("click", function () {
+      byId("detail-panel").classList.add("hidden");
+      state.selectedIncidentId = null;
+    });
+  }
+
+  window.AIOPS_DASHBOARD = {
+    approvalActionable: approvalActionable,
+    buildIncidentQuery: buildIncidentQuery
+  };
+
+  document.addEventListener("DOMContentLoaded", function () {
+    restoreToken();
+    bindEvents();
+    if (state.token) {
+      loadIncidents();
+    } else {
+      setMessage("请输入 Incident API Token。");
+    }
+  });
+})();
+

@@ -1,0 +1,303 @@
+schema_version: 1
+id: EVIDENCE-003
+run_id: RUN-003
+task_id: TASK-003
+changeset_id: CHANGE-003
+target_entities:
+- SPEC-001
+- ARCH-001
+- MOD-INGEST
+- MOD-INCIDENT
+- MOD-ORCHESTRATION
+- MOD-AI
+- MOD-APPROVAL
+- MOD-EXECUTION
+- MOD-DASHBOARD
+- CONTRACT-INCIDENT-API
+- CONTRACT-ACTION-WRAPPER
+- CONTRACT-AI-ADAPTER
+- CONTRACT-APPROVAL-CALLBACK
+- COMP-INCIDENT-API
+- COMP-STACKSTORM-PACK
+- COMP-OPENCLAW-ADAPTER
+- COMP-NOTIFICATION-APPROVAL
+- COMP-EXECUTION-RUNNERS
+- COMP-INCIDENT-DASHBOARD
+checker: pytest
+checker_version: 9.2.0
+command:
+- .venv/bin/pytest
+- -q
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-21T08:32:53Z'
+finished_at: '2026-12-21T08:32:55Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: .dockerignore
+    sha256: 33972b384ee2b9c681d3091dd5b03a343bb536b83914662f110cbc7e4fadba09
+  - path: .gitignore
+    sha256: b77367942499de732dfe5700726bca037c641848faaad9d6e3d07c5df965a49e
+  - path: README.md
+    sha256: 1d799249b2431522afbd5184918b5504639aa0d6df8e2f875c7329ba76f821d9
+  - path: SPEC.md
+    sha256: afb5ca9e093bb297ac733d82f0708956f7d077880dc7e1484dd744ef617bf049
+  - path: dashboard/app.js
+    sha256: 526eeed75e6d3e8479af1fbf0b9f2cdf54f84a56966a21a4d3e31d3d1e151056
+  - path: dashboard/index.html
+    sha256: 65a2f302933f61ab7a9243e5aad841f4232c1b8ebc0daf819c3b3d4de880322c
+  - path: dashboard/styles.css
+    sha256: f8b27587d7f0f3e5183daaf625f3e518dd6910c5e6775217cdda158e52647bc9
+  - path: deploy/.env.example
+    sha256: e067c790251969a6009a79bf9749c3d3d60a0e2f568539df0146042ee0123a5e
+  - path: deploy/Dockerfile
+    sha256: 94266ba76344ff55eb4165017c87048ef7a23cc756b5e0975ed2dd230e2b612d
+  - path: deploy/docker-compose.yml
+    sha256: 09164f69e921127ddb01a0a0aacf573fd0890fa9e6e5060b4d933eb009990ba3
+  - path: deploy/stackstorm/README.md
+    sha256: c1dc52dd630ec45a800629616be58969aa0db8a47fc65c460c90b53407b01f8f
+  - path: docs/operations.md
+    sha256: fdcc32b07b27e96463c2e543912322977247f7fb2c09271e78a8a805a76c4f8f
+  - path: docs/plans/implementation/01-scope-and-governance.md
+    sha256: ebd6806b729ef07af17a4c35242c6b810aef4ee305b99be2c7df2b44b8d99bd7
+  - path: docs/plans/implementation/02-target-architecture.md
+    sha256: c26ec33f9d1df81f0d78696959a1fc7315e685e5382106cf2b0929acc0d5a043
+  - path: docs/plans/implementation/03-contracts/README.md
+    sha256: 5e2b54ee626715e62b9f3777870fb0db20571e4f1c451b1e8df4787759381ee3
+  - path: docs/plans/implementation/03-contracts/action-wrapper.md
+    sha256: 7ee710f7d14ea9ffd0b4c0d6b78f70a6480fcbccdf1d834e7c35fe536c19d1da
+  - path: docs/plans/implementation/03-contracts/ai-adapter.md
+    sha256: b96e1152c205c17287e22182cf753a871ad34c6b94a0f2ff237817229e1f0e23
+  - path: docs/plans/implementation/03-contracts/approval-callback.md
+    sha256: 5c0eb50ee73b960246be93bd29e6c7ca2f54823291c30ff88927cb04ef67a60b
+  - path: docs/plans/implementation/03-contracts/incident-api.md
+    sha256: 611657108637ed5a9fe1e0044316eb2a14bdc362df3b1a261203f67b2a58648b
+  - path: docs/plans/implementation/04-components/README.md
+    sha256: 0e2bdfb344eb3227487aa034f90ccbfc9d9f38eb44013f710bc52b3f44b54c12
+  - path: docs/plans/implementation/04-components/dashboard.md
+    sha256: abb340779d5635c807a3ac8d0bd29173748df1bfb4710dac87afe63a0229f345
+  - path: docs/plans/implementation/04-components/execution-runners.md
+    sha256: 0bddee700fbfe5a3ecf9fc733452c6b2a41695f5342e239015948ae6c9b81411
+  - path: docs/plans/implementation/04-components/incident-api.md
+    sha256: 077bdb9419f8c9ed48f726e2d3d32582aa1448829a2926a8baab6c6e5c008058
+  - path: docs/plans/implementation/04-components/notification-approval.md
+    sha256: 3b124485b9d915350a50fb824bd57abbf609927c06256b9eed090d851df3a606
+  - path: docs/plans/implementation/04-components/openclaw-adapter.md
+    sha256: 5f38d6ec0f21222dc63c213537869316ac271cead7905e349017ea48e9977ca4
+  - path: docs/plans/implementation/04-components/stackstorm-pack.md
+    sha256: 6d34010e6c3b86195872bf1f7f38e661c29e5f79a6cf74f429faa7ff11621bac
+  - path: docs/plans/implementation/05-delivery-phases.md
+    sha256: d37b38e72c928c94987cfbcb7c674213d3951f5ab7bb460f45380edc97848ec2
+  - path: docs/plans/implementation/06-verification-and-rollout.md
+    sha256: 9b6abce49a78a68471e0843f2203700a0e4d5e4f74bd6042d91b0cec12f6e457
+  - path: docs/plans/implementation/07-operations-and-governance.md
+    sha256: 817870d16b730e0c9ff7bbbdb6e5422385e8af5d76bc0b1dc4d124c8d9f3d250
+  - path: docs/plans/implementation/08-decisions/ADR-001-platform-boundaries.md
+    sha256: 7b1e461eac7fe9cdf2f682a45aa0d3ca7e4e825bff6a987517d86313b8b98260
+  - path: docs/plans/implementation/08-decisions/README.md
+    sha256: 0343a76b1dcab5d214d9c813f1f95dbc29fd385f4b12e7521301ee16c1773bad
+  - path: docs/plans/implementation/README.md
+    sha256: 9e5703c76fb43b3fc2d92dda60b084ce05fdf88e672eee1fe5de8d5ddc367000
+  - path: migrations/README.md
+    sha256: 199fe3410b4f59271ac6dc5f03a2d0bba6b5c98cc051134511d3600a853e2042
+  - path: migrations/postgres/0001_initial.sql
+    sha256: be6b2fd20edbf012e283eb133510d2dc5e41c59de7ac49382f72dc396c154e8d
+  - path: my_vps_infra/services/notification-hub/gateway/lib/validation.js
+    sha256: 3334d06f04fa1b8573ba4f1a1d6ee904d99929ea579b6d30c579338692995d6d
+  - path: pyproject.toml
+    sha256: 31eb1c567e129ecf86fe14940ba9b60ed6fe1efca0d649eeab79371acb45d43b
+  - path: src/aiops/__init__.py
+    sha256: 3c2dbf3c4980062c419a0fb8723457c05dcea308486545d2047a22f40b8f0fa7
+  - path: src/aiops/action_wrapper/__init__.py
+    sha256: 0ff8db0b52c622c1f49a32e4eb93432095745e4adf388fb4ec733cdda2656ddb
+  - path: src/aiops/action_wrapper/__main__.py
+    sha256: b61ce97d4f8ea437e2f53374b1ef4f96a00afb203817d059de2bfbf4f0b05924
+  - path: src/aiops/action_wrapper/idempotency.py
+    sha256: bfbeee3a38ca7f48e725f75d487c617b1e6a46ec38962a0406971c14ab1cefac
+  - path: src/aiops/action_wrapper/registry.py
+    sha256: 2d4394f879483d2deeb999a730bb3d46546ab434e0723ba7727b298dbf46b2af
+  - path: src/aiops/action_wrapper/wrapper.py
+    sha256: 6cfc8351e430a0ad35dd2c95e1c9047500fed6f71fef85ca1024c70a61ad380a
+  - path: src/aiops/ai/__init__.py
+    sha256: 3e074932b0aa085897431e3bec8d65b7fefe2e0d751e1105c5505ea4c79114dd
+  - path: src/aiops/ai/adapter.py
+    sha256: 7e9f182ffdaff7127191dfb5ab4c6e1cb9124e1f3fe222e6f7c27e35b8b4d283
+  - path: src/aiops/ai/client.py
+    sha256: 79a5c8fb1fe7e533d7bb29c85bfab405e207d5ab62fed7d7d852c6ca26170bbb
+  - path: src/aiops/ai/policy.py
+    sha256: a37f7016ad718d92eda4714602a52228ec186b18536d93a2426f1f72d5b1f094
+  - path: src/aiops/ai/redact.py
+    sha256: a29356ec999ab7e792ff5fa5d7191d8d932ad6108ab767804c857a237833b6f6
+  - path: src/aiops/ai/schema.py
+    sha256: 6047ca4c6ccf4cfec9040115c5d3d204a7abe603eaddcf2601c5f7a037cbdbae
+  - path: src/aiops/api.py
+    sha256: 212ea252c5064e438a097e45e7243955ebdbd6d1a806ce45f6dbca629ad5e1ac
+  - path: src/aiops/approvals/__init__.py
+    sha256: ad5636a389d05e589f72676cac34838bb0fa979b7592815f617c68880bf55f51
+  - path: src/aiops/approvals/callback.py
+    sha256: fdbf0293a6ee81e328909ebae9701759666227565e9f326446a1cfda808eb2f9
+  - path: src/aiops/approvals/notification.py
+    sha256: 6167dd594e33a2b4344131b9ff2951166942258c56929ed245a5bbfcff045ac0
+  - path: src/aiops/config.py
+    sha256: 3e380bbc90baf62f7f8e652132162d641886a05ec792d6207511bdd029496973
+  - path: src/aiops/db.py
+    sha256: f6d03016b11edd287df47e26342cd614688b347929ac65a5b9c0f48dfc358037
+  - path: src/aiops/errors.py
+    sha256: c2f5c7992f5fb2e3c376c356289e93cc4b46ea6c31b1b27b07dd8a0cac94d442
+  - path: src/aiops/ingest.py
+    sha256: 881a25799d345b6f82db87ed199915d061fa9d4eea6118837f321f645373c0dd
+  - path: src/aiops/main.py
+    sha256: 4e4f97414f8e3b44405ab8b473387351fb1e421e0dec5907b23b160dbc20b541
+  - path: src/aiops/metrics.py
+    sha256: af917203c57a1ec10c1266b211cb8f636b9dbd533024e2f03a4883c5b1ee2c4b
+  - path: src/aiops/migrate.py
+    sha256: 98ecd8e416ce9b241fa5561e17b3b73ff3ae40ea096096f3ea2940fa68be5524
+  - path: src/aiops/models.py
+    sha256: dc8c0909715330b73a27bb38296a2fbc9ee5e136a592bbbab7ae38f5e9565a64
+  - path: src/aiops/runners/__init__.py
+    sha256: 5467398ddc9a0b03cd9b81ad36187a2ff176fe34fed180b333f98e9bc56d5ad5
+  - path: src/aiops/runners/base.py
+    sha256: ab889b576edcf5be2beb901510249fb043d8ae10bea44043cacee936aa3b9729
+  - path: src/aiops/runners/docker.py
+    sha256: 079b3e249f4c0f2d7782535c969c60bfc9ef46804141632fc0998d7b939a0f16
+  - path: src/aiops/runners/kubernetes.py
+    sha256: 09530244bbc6e2d7bc54b9b1f5e5828b78c287413d4b660a19f31fc4664b4422
+  - path: src/aiops/runners/linux.py
+    sha256: 66d6d11508f86982e3c6ea12dc0b537947daef3da073f28c23b6a47fe3342895
+  - path: src/aiops/schemas.py
+    sha256: 38ea27ecfa962ee033d7ec77db37e31ddf1e5539c55479ce27c594346bc727a9
+  - path: src/aiops/security.py
+    sha256: 716f5ec9e07524ea6c9db79b322e23e075e48f803de14375b494bcb97bfaec93
+  - path: src/aiops/service.py
+    sha256: 20b5c4a33f52ac64642b8a9e24afa36fd4fbc85eae2a762c05101a589d502741
+  - path: src/aiops/state_machine.py
+    sha256: 07520fb118fb01c8381c06fdef07993cdf23f4238c2e12abf3e2c6f4dc894704
+  - path: src/aiops/validation_samples.py
+    sha256: 1a6804a43ae140ec823b3545eae35d3708eb58e9a6f433450cacae2132c443c1
+  - path: stackstorm/packs/aiops/actions/_client.py
+    sha256: b65c0bc8ca224a264d55f201600bbb474dd38a870874be4cfb2b6fbed1b6c3e9
+  - path: stackstorm/packs/aiops/actions/_params.py
+    sha256: 69b4dc89d7172d53e35e72eeb9839abdf4622619772e809ee3532ff84e35af52
+  - path: stackstorm/packs/aiops/actions/bind_notification_action.py
+    sha256: 2aee052fc18133fdc40adcbf1ba4b0aab2a2f424706c7033150407ac93382c97
+  - path: stackstorm/packs/aiops/actions/bind_notification_action.yaml
+    sha256: 8a6cfc3f883586995304642fb44b07de5a149d01b945eba2008a5b9f2d768ce9
+  - path: stackstorm/packs/aiops/actions/create_approval_request.py
+    sha256: 414fbb7ff14960ee2fd3b150aa1e67a65185eb500926aea13e3406cdad5fabc2
+  - path: stackstorm/packs/aiops/actions/create_approval_request.yaml
+    sha256: a4ab8e4b0e94e5b896394a2a08be2702d78cf214c85652f554a34b2969773077
+  - path: stackstorm/packs/aiops/actions/execute_action.py
+    sha256: 9ebdbcdc720a8416ce9f75aa8eab01829dc311567282c67b8fb795a80af227af
+  - path: stackstorm/packs/aiops/actions/execute_action.yaml
+    sha256: 8e48e2c05cf7ca4a724175540f3b6742ea2b0b31bece1c010b6a843c6a2ea2ae
+  - path: stackstorm/packs/aiops/actions/incident_create.py
+    sha256: 0166833f98b95a55874033786d1deec04d1b794454c83768a750da639dcf8dfa
+  - path: stackstorm/packs/aiops/actions/incident_create.yaml
+    sha256: 1628de2ab118c0aa84c7bfc97719c7e4bac0b025fe2edd20eb7afe8df74d0717
+  - path: stackstorm/packs/aiops/actions/incident_transition.py
+    sha256: 3b80f79ba94ead0b6fe27f9ba4b2dd64e1446be0eae0ce797251261fa0721cac
+  - path: stackstorm/packs/aiops/actions/incident_transition.yaml
+    sha256: 5df172d80c608371fbca31079cd8bf2de6bbf49afd209e48a8199a9bb8d81304
+  - path: stackstorm/packs/aiops/actions/ingest_event.py
+    sha256: 32fb1fee1715309321e5ac4ddea37e0a82d4675c9716ee1a1048422387b3d4c5
+  - path: stackstorm/packs/aiops/actions/ingest_event.yaml
+    sha256: 43fc791dbdb2a294fa1cbd306368fdf5acec1c64d0d5748b89b5bf69bddbf0ee
+  - path: stackstorm/packs/aiops/actions/notify_approval.py
+    sha256: ef603d45ea4d2a05b88a2c0d860dae046ca04e523756480f4f5e7c12f99a77b8
+  - path: stackstorm/packs/aiops/actions/notify_approval.yaml
+    sha256: 47faf5141eebcf50f8b8dd8ac642bd2dc4d17387b5c00d58d8b4ae8038f034c8
+  - path: stackstorm/packs/aiops/actions/record_ai_diagnosis.py
+    sha256: 5416156e0379bd4a0ceb65ea2a0d9044d256212122bcd1af4d6f43617795f4d6
+  - path: stackstorm/packs/aiops/actions/record_ai_diagnosis.yaml
+    sha256: a4afc930453e092f945296b1c7c7e562d8bd6cf986ec712507d7eabfe14b2e30
+  - path: stackstorm/packs/aiops/actions/record_execution.py
+    sha256: 9cf8bca161ea5119de808e596966fc5221245b41862347dfb735058b299d0933
+  - path: stackstorm/packs/aiops/actions/record_execution.yaml
+    sha256: 0072e7b6bccd5722ca3ffe444ee686f34664877d7598818fa4972dee0f4901d4
+  - path: stackstorm/packs/aiops/actions/report_health_check.py
+    sha256: dc96c2dbb1b2f311498786a7c589dc948f13a1e453a8515a3c25add639e0a6ee
+  - path: stackstorm/packs/aiops/actions/report_health_check.yaml
+    sha256: 4b3a4473e87547a138440baf01246564711dea78583374913197df5c98bdc56d
+  - path: stackstorm/packs/aiops/actions/resolve_incident.py
+    sha256: 652ba6ef029037741294d8636e919ea32d9aac8625f356772ee7abeb352aead4
+  - path: stackstorm/packs/aiops/actions/resolve_incident.yaml
+    sha256: 78e46241c1f831613cd568fb14d088305c19836b3fb44b690422b1306457c1e7
+  - path: stackstorm/packs/aiops/pack.yaml
+    sha256: 8ededb4d9bfed59be1629d9c32ba5e61be34b0b21071f6117044a35979c74bca
+  - path: stackstorm/packs/aiops/rules/alertmanager_webhook.yaml
+    sha256: bd4ae07d517b0486e015011b0d72640434484601dee75a9e83a42431754b3073
+  - path: stackstorm/packs/aiops/rules/approval_recovery.yaml
+    sha256: 810ec8aa7bff06562bdd2b8507199cbf31b1bf6155fe731e621393d25a6603a0
+  - path: stackstorm/packs/aiops/rules/zabbix_webhook.yaml
+    sha256: 5c3044a62c617dbf22214a042e389543cd36adde77eb87746d35c811888a436a
+  - path: stackstorm/packs/aiops/schemas/action-wrapper.input.schema.json
+    sha256: 50dcefc1a923c2b39cc19ac72d5878fc00585b61914348a01b1d8c07ba855894
+  - path: stackstorm/packs/aiops/schemas/action-wrapper.output.schema.json
+    sha256: 021f6c1cbdcf14fafcc91a1a0f4f5885867d27f78b0df8af11cad0e012279e31
+  - path: stackstorm/packs/aiops/schemas/ai-diagnosis.output.schema.json
+    sha256: baa8bfc6217a108e71286521eab95bf2a8788cf09d7c4fe92b4e0fbc07bf9aff
+  - path: stackstorm/packs/aiops/schemas/approval-callback.input.schema.json
+    sha256: 7f504fdf2d35382a33bc18bbb1ca545e3e3c43f9556aff27f94d7029c2bfcd9d
+  - path: stackstorm/packs/aiops/sensors/README.md
+    sha256: 0232e80b9badf8b595ad56061b20658a389a9961fd58dc83b248ae4795b5c064
+  - path: stackstorm/packs/aiops/workflows/ai_analysis.yaml
+    sha256: f4d724b0410041467e332a792184889df83c296544380799e5bcd37c342cf627
+  - path: stackstorm/packs/aiops/workflows/approval_recovery.yaml
+    sha256: 4a3e200b3e3980ab42785b4e05731e64c5ff8884b7df666ce4afffb3e9b2f85e
+  - path: stackstorm/packs/aiops/workflows/incident_triage.yaml
+    sha256: 0506bf442a473cb9363f49d0c261c674f437f1b0d38454793bd4f85f391c0804
+  - path: stackstorm/packs/aiops/workflows/notify_approval.yaml
+    sha256: e2a9309777e7b4b4321b291c8b072c596e37216a449dcf9b98dcc1b65f9491b4
+  - path: stackstorm/packs/aiops/workflows/remediate.yaml
+    sha256: 798c6bde65b856c0ece270089e2d8eef9b96411e6b0d54db80a9a1b4ea8a8467
+  - path: stackstorm/packs/aiops/workflows/verify.yaml
+    sha256: 983c89c3dd867da05f07fd9c47516e669865948d6c88bd10da2eb9921bc46c80
+  - path: stackstorm/packs/ops_ai/actions/openclaw_diagnose.py
+    sha256: 448ef30264279ad02c9e207a47f5548899fa1601e40f7ede38fe703773a60967
+  - path: stackstorm/packs/ops_ai/actions/openclaw_diagnose.yaml
+    sha256: 9a3796f93b3ed33d196f4b96d6196bc63100f82a4ad0b8ce8a69e5b6950ccdc0
+  - path: stackstorm/packs/ops_ai/pack.yaml
+    sha256: b6736e4a9b6a4f47cd66e22bf228639b9523145afbbc480253d669e761a08c5a
+  - path: tests/conftest.py
+    sha256: 7905300d01ef1850484b86e59b44a960ac08b4395a33320b1373b50bd808251b
+  - path: tests/test_action_wrapper.py
+    sha256: 5140c1f4bbe436fd2b3bf937920fb9cc5edf8a385f25f443a45dc7fff2d2c811
+  - path: tests/test_ai_adapter.py
+    sha256: 89707ce9a70e4a9cfe15a6d6082d45efb21e6db263d011e45ce6449744288a7d
+  - path: tests/test_approval_callback.py
+    sha256: 99194b8612dc4155371b45434569224b4c7670e1d22df02b425f625d6d460ef0
+  - path: tests/test_incident_api.py
+    sha256: 4c65b02074c802c8fccee33e7d8d44fa2147acdd10b93b68a413cb5ba0c4814f
+  - path: tests/test_ingest.py
+    sha256: 1d8ecd2fbafafa9749a94ac37e5b3e68bd09f0f32e588d0326a9e702ec6a4812
+  - path: tests/test_pack_and_dashboard.py
+    sha256: 2a7229e1c526ebd9fa0dca8a8f4f4460e6e8d0c62be2b74fc746d13698102924
+  - path: tests/test_persistence.py
+    sha256: 5855615e7e65428f992c9efc084f23082982ad9efeabaec7a3edab4ea67a67fb
+  - path: tests/test_runners.py
+    sha256: 94509ef131d80568a7f8480b17724710d7b7aa6441cc1e3ca117ac2c495812da
+  digest: 1d707ae27d3e69d76ea6ad6303c9de4b171f1b5ffa1b328fc1fb915740c48448
+artifacts: []
+environment:
+  os: linux
+  arch: x86_64
+  python: 3.14.4
+  pytest: 9.2.0
+  node: v26.15.0
+  fastapi: 0.168.3
+  sqlalchemy: 2.1.10
+  pydantic: 2.14.4
+  tests_collected: 49
+  tests_passed: 48
+  tests_skipped: 1
+  skip_reason: AIOPS_TEST_POSTGRES_URL not set for in-suite PostgreSQL test; separate
+    ephemeral PostgreSQL run recorded in EVIDENCE-005
+provenance:
+  commit: null
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

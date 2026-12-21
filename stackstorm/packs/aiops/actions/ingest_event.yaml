@@ -1,0 +1,18 @@
+---
+name: ingest_event
+pack: aiops
+runner_type: python-script
+description: Normalize an Alertmanager or Zabbix webhook payload into Incident(s)
+enabled: true
+entry_point: ingest_event.py
+parameters:
+  source:
+    type: string
+    required: true
+    enum:
+      - alertmanager
+      - zabbix
+  payload:
+    type: object
+    required: true
+

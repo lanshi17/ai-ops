@@ -1,0 +1,42 @@
+{
+  "acceptance": [
+    "Alertmanager/Zabbix Webhook 规范化并生成或按 fingerprint 去重 Incident，契约与 API 测试通过。",
+    "Action Wrapper 实现统一 JSON 输入输出、注册表、Schema/目标/元字符/超时/幂等，并以 Wrapper 纳管既有脚本而不重写。",
+    "Linux、Docker、Kubernetes Runners 受白名单、校验与超时约束，正向/负向测试通过。",
+    "OpenClaw Adapter 完成脱敏、调用、JSON Schema、Action 白名单与本地风险重判，非法输出被拒绝。",
+    "notification-hub 通知模板与 HMAC 回调完成签名、时间窗、过期、参数摘要绑定、幂等及 confirm/cancel 映射。",
+    "Incident API 状态机、时间线、审批、审计、指标、并发去重与重启恢复测试通过，PostgreSQL 迁移可重复执行。",
+    "StackStorm packs、Dashboard 与部署模板落地，文档链接/路径检查与 Compose 配置检查通过。"
+  ],
+  "changeset": "CHANGE-003",
+  "id": "TASK-003",
+  "objective": "按 docs/plans/implementation/README.md 实现统一 AIOps 平台代码：Incident API、事件接入、Action Wrapper、执行域 Runners、OpenClaw Adapter、notification-hub 审批回调、StackStorm packs、Dashboard、部署与契约测试。",
+  "revision": 3,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "completed",
+  "target_entities": [
+    "SPEC-001",
+    "ARCH-001",
+    "TASK-003",
+    "MOD-INGEST",
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "MOD-AI",
+    "MOD-APPROVAL",
+    "MOD-EXECUTION",
+    "MOD-DASHBOARD",
+    "CONTRACT-INCIDENT-API",
+    "CONTRACT-ACTION-WRAPPER",
+    "CONTRACT-AI-ADAPTER",
+    "CONTRACT-APPROVAL-CALLBACK",
+    "COMP-INCIDENT-API",
+    "COMP-STACKSTORM-PACK",
+    "COMP-OPENCLAW-ADAPTER",
+    "COMP-NOTIFICATION-APPROVAL",
+    "COMP-EXECUTION-RUNNERS",
+    "COMP-INCIDENT-DASHBOARD",
+    "MOD-CORE"
+  ],
+  "type": "feature"
+}
