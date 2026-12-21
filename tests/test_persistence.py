@@ -197,6 +197,14 @@ def test_postgres_migration_file_is_idempotent_and_complete():
     assert sql.count("CREATE INDEX IF NOT EXISTS") >= 6
 
 
+def test_migrate_fails_closed_when_no_sql_migrations_exist(tmp_path):
+    with pytest.raises(SystemExit, match="No PostgreSQL migration files"):
+        apply_migrations(
+            "postgresql://postgres:test@127.0.0.1:1/unused",
+            tmp_path / "missing-migrations",
+        )
+
+
 @pytest.mark.skipif(
     not os.environ.get("AIOPS_TEST_POSTGRES_URL"),
     reason="AIOPS_TEST_POSTGRES_URL is not set",

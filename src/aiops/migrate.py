@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
 from .config import REPO_ROOT
 
 
 def apply_migrations(database_url: str, migrations_dir: Path | None = None) -> int:
-    directory = migrations_dir or (REPO_ROOT / "migrations" / "postgres")
+    repository_root = Path(os.environ.get("AIOPS_REPOSITORY_ROOT", str(REPO_ROOT)))
+    directory = migrations_dir or (repository_root / "migrations" / "postgres")
     files = sorted(directory.glob("*.sql"))
+    if not files:
+        raise SystemExit(f"No PostgreSQL migration files found in {directory}")
     if not database_url.startswith(("postgresql://", "postgres://", "postgresql+psycopg://")):
         raise SystemExit("Migrations require a PostgreSQL database URL")
     plain_url = database_url.replace("postgresql+psycopg://", "postgresql://")

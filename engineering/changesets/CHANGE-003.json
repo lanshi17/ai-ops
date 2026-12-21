@@ -22,7 +22,7 @@
     "COMP-INCIDENT-DASHBOARD",
     "MOD-CORE"
   ],
-  "baseline_manifest": "8dba4e284853ad75e374bea1a0f9643c6665375fa8a8652bd88d86e608b97d83",
+  "baseline_manifest": "08bba628205cdbba370585ca01610caf3069148fdbc624d1fca6562605cfb63e",
   "dependencies": [
     {
       "entity": "SPEC-001",
