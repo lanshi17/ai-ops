@@ -28,6 +28,8 @@ write_scope:
 - pyproject.toml
 - .gitignore
 - .dockerignore
+- .secrets-scan-ignore
+- LICENSE
 - README.md
 - src/aiops/**
 - tests/**
@@ -78,5 +80,5 @@ dependencies:
 - entity: docs/plans/implementation/README.md
   version: approved
 status: completed
-revision: 3
-baseline_manifest: 087e44f917b03b6040b825b260298d602035611aea2469bff03c634e5b03f83b
+revision: 4
+baseline_manifest: 4385012d5ba773f3ea35bc265510a8ab0f51962f22fd674da567271193ccf4cb

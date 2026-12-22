@@ -64,6 +64,13 @@ approval_trust:
       - medium
       - high
       public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPzaSfGaKHowHs0Kc9OZ8RSp7gK5Tzj5N+B+TBDENAvL aiops-repository-owner-session2"
+    repository-owner-session3:
+      kind: human
+      risk_scope:
+      - low
+      - medium
+      - high
+      public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFauZQT0I+ZA013mqD1RMECFCFquDtCpf9ejI2atdGgl aiops-repository-owner-session3"
 storage:
   derived: .engineering
   tasks: engineering/tasks

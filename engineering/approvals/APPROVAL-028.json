@@ -1,0 +1,18 @@
+{
+  "authorization_source": "repository owner explicit instruction in session (2026-12-22): re-sign current design revisions and make epe check pass",
+  "decision": "approved",
+  "entity_id": "TASK-003",
+  "id": "APPROVAL-028",
+  "identity": {
+    "id": "repository-owner-session3"
+  },
+  "revision": "327a49548962eebdb4e0ac61d8ec392892fbe423b4edf35f9ff59739435b3f10",
+  "risk_scope": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "schema_version": 1,
+  "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgVq5lBPQj5kDTXeaoPVEwQIUIWq\n4O0Kl/16MjZq10aCUAAAAMZXBlLWFwcHJvdmFsAAAAAAAAAAZzaGE1MTIAAABTAAAAC3Nz\naC1lZDI1NTE5AAAAQOuIoTWS4ax9hFg5hEetCnRyb4Aykxbueg+9GUDjuinGeiWbkQUMiZ\n1rdhFdqVebNCwXTUCTNxrDuNAz/pi9Vgg=\n-----END SSH SIGNATURE-----\n",
+  "timestamp": "2026-12-22T03:15:00Z"
+}

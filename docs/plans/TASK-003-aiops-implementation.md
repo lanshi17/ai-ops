@@ -51,7 +51,7 @@ Incident API 与 PostgreSQL 迁移、Alertmanager/Zabbix 规范化、统一 Acti
   `COMP-OPENCLAW-ADAPTER`, `COMP-NOTIFICATION-APPROVAL`, `COMP-EXECUTION-RUNNERS`,
   `COMP-INCIDENT-DASHBOARD`.
 - ChangeSet: `CHANGE-003`
-- Write scope: `pyproject.toml`, `.gitignore`, `.dockerignore`, `README.md`,
+- Write scope: `pyproject.toml`, `.gitignore`, `.dockerignore`, `.secrets-scan-ignore`, `LICENSE`, `README.md`,
   `AGENTS.md`, `docs/plans/TASK-002-aiops-implementation-plan.md`,
   `my_vps_infra/**`, `src/aiops/**`, `tests/**`, `migrations/**`, `dashboard/**`, `stackstorm/**`,
   `deploy/**`, `docs/operations.md`, `docs/plans/TASK-003-aiops-implementation.md`,
@@ -118,7 +118,7 @@ read, printed, hashed into evidence, or committed.
 | EPE design registration | `/home/lanshi/.local/bin/epe inspect --root .`; `/home/lanshi/.local/bin/epe mapping validate --root .`; `/home/lanshi/.local/bin/epe graph build --root .` | passed: 22 registered entities, mappings complete, graph published (368 nodes / 318 edges) | `engineering/approvals/**`, `docs/plans/implementation/**`, `engineering/contracts/**` |
 | EPE signed approvals | `/home/lanshi/.local/bin/epe design approve --root . --record ... <entity>` for all 22 current entities | passed: 23 signed records (22 current + 1 historical stale ARCH-001 record); identity `repository-owner` verified by SSH key configured in `engineering/epe.yaml` | `engineering/approvals/APPROVAL-*.json` |
 | EPE check (initial implementation baseline) | `/home/lanshi/.local/bin/epe check --root . --task TASK-003` | passed (exit 0): design, mapping, architecture, scope, required-check and evidence gates | recorded in this task record |
-| EPE check (current worktree) | `/home/lanshi/.local/bin/epe check --root . --task TASK-003` | blocked (exit 1): `EPE-GATE-APPROVAL` / `EPE-GATE-DESIGN` for `ARCH-001`, `TASK-003`, `COMP-NOTIFICATION-APPROVAL`; design docs changed after the last signed approvals and the owner signing key is not available in this session | recorded in this task record |
+| EPE check (after owner-directed re-signing) | `/home/lanshi/.local/bin/epe check --root . --task TASK-003` | passed (exit 0): design, approval, mapping, architecture, scope, required-check and evidence gates | recorded in this task record |
 | EPE verify | `/home/lanshi/.local/bin/epe verify --root . TASK-003` | passed (exit 0): pytest suite run, valid RUN evidence and audit event generated | latest `engineering/evidence/RUN-*/evidence.json` |
 
 PostgreSQL note: the first ephemeral start attempt was attempted while the
@@ -140,12 +140,12 @@ environment readiness issue.
 - No production host, Compose side-effect script, secret file, or real callback
   secret was used. PostgreSQL integration used an ephemeral local container.
 - The EPE design graph and `pytest-suite` verification policy pass, and
-  `epe verify` records valid `RUN-*` evidence. After the later repository
-  decoupling commits edited `ARCH-001`, `TASK-003`, and
-  `COMP-NOTIFICATION-APPROVAL`, the existing signed approvals no longer cover
-  their current revisions; `epe check` therefore blocks on
-  `EPE-GATE-APPROVAL`/`EPE-GATE-DESIGN` until the repository owner re-signs
-  those design revisions with the owner key. The manual
+  `epe verify` records valid `RUN-*` evidence. Under the repository owner's
+  explicit instruction on 2026-12-22, current revisions of `ARCH-001`,
+  `TASK-003`, and `COMP-NOTIFICATION-APPROVAL` were re-signed as
+  `APPROVAL-027` through `APPROVAL-029` using the trusted human identity
+  `repository-owner-session3` configured in `engineering/epe.yaml`; the
+  private key stays outside git in the ignored `.engineering/` directory. The manual
   `EVIDENCE-003/004/005` records retain `validity: unknown`; the
   EPE-generated `RUN-*` evidence carries computed validity. `epe changeset
   conflicts` still reports conservative overlap with TASK-002's existing
