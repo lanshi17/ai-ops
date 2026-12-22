@@ -1,0 +1,18 @@
+schema_version: 1
+id: TASK-021
+type: feature
+objective: 扩展盘点快照差异，检测脚本策略/摘要属性、manifest 元数据与 Action 目录字段变化，并保持审计仅聚合计数。
+acceptance:
+- compute_inventory_diff 新增 scripts_metadata_changed 与 action_catalog_changed；manifest_changed 比较状态/期望与实际摘要/reference/source/category/path；summary 增加新计数并纳入 changed 判定；旧报告兼容。
+- 审计事件仅保存聚合计数（无路径/字段值/argv/Schema/密钥）；diff API 与上传响应返回有限差异详情，旧事件仍可读。
+- Dashboard 摘要展示新计数并保持首次上报/无变更/旧事件兼容；静态、Node、Chromium E2E 通过且无 console error。
+- 测试覆盖脚本元数据/manifest 元数据/目录字段变化与无变化/旧快照；Postgres 4 迁移幂等；本机真实上传 snapshot_id=4、changed=false、历史摘要含新字段、5 Incident 去重、21 Actions；文档/任务/证据/完整验证/提交同步。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- MOD-DASHBOARD
+- TASK-021
+changeset: CHANGE-021
+status: planned
+revision: 1

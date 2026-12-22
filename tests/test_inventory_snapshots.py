@@ -282,16 +282,208 @@ def test_inventory_diff_detects_scripts_manifest_and_catalog_changes(client):
         "scripts_added": 1,
         "scripts_removed": 0,
         "scripts_status_changed": 1,
+        "scripts_metadata_changed": 1,
         "manifest_added": 1,
         "manifest_removed": 0,
         "manifest_changed": 1,
         "action_catalog_added": 1,
         "action_catalog_removed": 1,
+        "action_catalog_changed": 0,
         "counts_changes": 5,
         "runtime_ok_changed": True,
         "masked_scan_ok_changed": True,
     }
     assert "/home/ops" not in json.dumps(history["items"][0]["details"])
+
+
+def test_inventory_diff_detects_script_manifest_and_catalog_metadata(client):
+    headers = _bearer(TEST_API_TOKEN)
+    assert client.post(
+        "/api/v1/machines",
+        json={
+            "machine_id": "host-meta",
+            "address": "meta.example.invalid",
+            "transport": "ssh",
+        },
+        headers=headers,
+    ).status_code == 200
+    base_catalog = {
+        "name": "test.echo",
+        "description": "old description",
+        "timeout_seconds": 7.0,
+        "retry_policy": {
+            "max_attempts": 1,
+            "backoff_seconds": 0,
+            "decided_by": "stackstorm",
+        },
+        "idempotency_key": None,
+        "health_check": False,
+        "risk_level": "low",
+        "requires_human": False,
+        "auto_execute": True,
+        "read_only": False,
+        "deduplicate": True,
+        "targets": None,
+        "category": "test",
+        "source_script": "scripts/old.sh",
+        "schema": {"type": "object"},
+        "machine_id": "host-meta",
+        "manifest_reference": "scripts/old.sh",
+    }
+    first = _report("host-meta", scanned=1, managed=0, with_gap=False)
+    first["scripts"] = [
+        {
+            "path": "/home/ops/old.sh",
+            "status": "ignored",
+            "policy_category": "third_party_tools",
+            "policy_reason": "vendor tool",
+            "sha256": "a" * 64,
+            "duplicate_count": 1,
+            "executable": True,
+        }
+    ]
+    first["manifest_scripts"] = [
+        {
+            "action": "test.echo",
+            "path": "/home/ops/old.sh",
+            "reference": "scripts/old.sh",
+            "source": "meta-test",
+            "category": "test",
+            "status": "ok",
+            "expected_sha256": "a" * 64,
+            "actual_sha256": "a" * 64,
+        }
+    ]
+    first["action_catalog"] = [base_catalog]
+    second = _report("host-meta", scanned=1, managed=0, with_gap=False)
+    second["scripts"] = [
+        {
+            "path": "/home/ops/old.sh",
+            "status": "ignored",
+            "policy_category": "runtime_drift",
+            "policy_reason": "installed copy differs",
+            "sha256": "b" * 64,
+            "duplicate_count": 2,
+            "executable": False,
+        }
+    ]
+    second["manifest_scripts"] = [
+        {
+            "action": "test.echo",
+            "path": "/home/ops/old.sh",
+            "reference": "scripts/old.sh",
+            "source": "meta-test-v2",
+            "category": "host-maintenance",
+            "status": "ok",
+            "expected_sha256": "b" * 64,
+            "actual_sha256": "b" * 64,
+        }
+    ]
+    second["action_catalog"] = [
+        {
+            **base_catalog,
+            "description": "new description",
+            "risk_level": "high",
+            "requires_human": True,
+            "auto_execute": False,
+            "schema": {"type": "object", "required": ["message"]},
+            "manifest_reference": "scripts/new.sh",
+        }
+    ]
+    _upload(client, "host-meta", first, headers)
+    uploaded = _upload(client, "host-meta", second, headers)
+    diff = uploaded["inventory_changes"]
+    assert diff["changed"] is True
+    assert diff["scripts_status_changed"] == []
+    assert diff["scripts_metadata_changed"] == [
+        {
+            "path": "/home/ops/old.sh",
+            "fields": [
+                "policy_category",
+                "policy_reason",
+                "sha256",
+                "duplicate_count",
+                "executable",
+            ],
+            "from": {
+                "policy_category": "third_party_tools",
+                "policy_reason": "vendor tool",
+                "sha256": "a" * 64,
+                "duplicate_count": 1,
+                "executable": True,
+            },
+            "to": {
+                "policy_category": "runtime_drift",
+                "policy_reason": "installed copy differs",
+                "sha256": "b" * 64,
+                "duplicate_count": 2,
+                "executable": False,
+            },
+        }
+    ]
+    assert diff["manifest_changed"] == [
+        {
+            "action": "test.echo",
+            "fields": [
+                "expected_sha256",
+                "actual_sha256",
+                "source",
+                "category",
+            ],
+            "from": {
+                "expected_sha256": "a" * 64,
+                "actual_sha256": "a" * 64,
+                "source": "meta-test",
+                "category": "test",
+            },
+            "to": {
+                "expected_sha256": "b" * 64,
+                "actual_sha256": "b" * 64,
+                "source": "meta-test-v2",
+                "category": "host-maintenance",
+            },
+        }
+    ]
+    assert diff["action_catalog_changed"] == [
+        {
+            "name": "test.echo",
+            "changed_fields": [
+                "auto_execute",
+                "description",
+                "manifest_reference",
+                "requires_human",
+                "risk_level",
+                "schema",
+            ],
+        }
+    ]
+    assert diff["summary"]["scripts_metadata_changed"] == 1
+    assert diff["summary"]["manifest_changed"] == 1
+    assert diff["summary"]["action_catalog_changed"] == 1
+    api_diff = client.get(
+        "/api/v1/machines/host-meta/inventory/diff", headers=headers
+    ).json()
+    assert api_diff["changes"]["scripts_metadata_changed"][0]["path"] == "/home/ops/old.sh"
+    assert api_diff["changes"]["action_catalog_changed"][0]["changed_fields"] == [
+        "auto_execute",
+        "description",
+        "manifest_reference",
+        "requires_human",
+        "risk_level",
+        "schema",
+    ]
+    history = client.get(
+        "/api/v1/machines/host-meta/inventory/history", headers=headers
+    ).json()
+    details = history["items"][0]["details"]
+    summary = details["inventory_changes"]
+    assert summary["scripts_metadata_changed"] == 1
+    assert summary["manifest_changed"] == 1
+    assert summary["action_catalog_changed"] == 1
+    rendered = json.dumps(details)
+    assert "/home/ops/old.sh" not in rendered
+    assert "third_party_tools" not in rendered
+    assert '"schema"' not in rendered
 
 
 def test_snapshot_retention_keeps_latest_versions(client, monkeypatch):

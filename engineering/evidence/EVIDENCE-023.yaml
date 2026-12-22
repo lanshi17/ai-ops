@@ -1,0 +1,91 @@
+schema_version: 1
+id: EVIDENCE-023
+run_id: RUN-20261222-task021
+task_id: TASK-021
+changeset_id: CHANGE-021
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- MOD-DASHBOARD
+- TASK-021
+checker: pytest+postgres+browser
+checker_version: 9.2.0/postgres16/playwright
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T14:38:24Z'
+finished_at: '2026-12-22T14:38:30Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 93fb456fbfa1a5eef26d6e0fa6141d4e5342abb4bde547ed77daf82d2fb06c9e
+  - path: dashboard/app.js
+    sha256: 1d4b03179f2592df7ecfbbc70aa195e4a45d0009941a831cab1793650ebb292e
+  - path: docs/operations.md
+    sha256: 550c32a42c7ef4af79fff8fcbeca3c47443b68c1b71fe6c875d5bd4e99eaf921
+  - path: docs/plans/implementation/03-contracts/incident-api.md
+    sha256: 483790fc2a5e25d22252de5b677825e55c4b76dc6fc29bec9f5597eaf08f7cf0
+  - path: src/aiops/machines.py
+    sha256: b2aa77018ac5cfae1d6e7a062bd8a73d4f638014842ce1c70f44521236f7fac1
+  - path: tests/test_inventory_snapshots.py
+    sha256: 39c30949d9af162cfa52771abd908f96ad448b92478dc0fb5dcc45391394e596
+  - path: tests/test_pack_and_dashboard.py
+    sha256: c209860444752ce6ec532de5ebc7af9b18ea60e408c7da5a7f01e32a9ddbb9fa
+  digest: bd21ad318f98ebe768ecd05643257b886b27cd3f4f064818b737ef0f87d379b8
+artifacts:
+- path: data/full-pytest-task021.log
+  sha256: f61490995614ee41a8920c5634ccb4f7803cf2b3b9a5ce6f0ea8581915b5d0b2
+  ephemeral: false
+- path: data/focused-task021.log
+  sha256: 62ad230b3a1334abe5be6d09e532a67f69b1a17b01e6db3a3483a0853d043bdd
+  ephemeral: false
+- path: data/browser-task021.log
+  sha256: 87b4bfcae97e46073e3d4810dfee990a65ddd32961efa5d3d076af2530f98d45
+  ephemeral: false
+- path: data/postgres-task021.log
+  sha256: 3d5e3cbcf15c41076bcc3be779fba7467b4ea56050062354fc2e43da30f561ff
+  ephemeral: false
+- path: data/machine-real-task021.log
+  sha256: 4328eb149f0f7f85c643fca43dc994330d37f3d806f82e7964cf6b2674476b83
+  ephemeral: false
+- path: data/local-onboarding-task021.log
+  sha256: 533a284d44310c15f25e62275dd35423159bdf8c1043248a7ed1f0e0569150ac
+  ephemeral: false
+- path: data/local-diff-metadata-task021.json
+  sha256: 13f006b50927b53dba88a7517f2cb240f6444e26763a382244d69e10e131effd
+  ephemeral: false
+- path: data/local-task021-verify.json
+  sha256: cb79c49b79faa5a3526189a999f4b80055e3c4f21744c8b5fe9c3ae81e96b940
+  ephemeral: false
+- path: data/local-machine-emit-task021.json
+  sha256: f8d91bbf9d2a185d5fa1f8677821d4650d79b8c05b6487b3904333f9157474e9
+  ephemeral: false
+- path: data/docs-check-task021.log
+  sha256: 0ccf8ca2eebbcc8df22eab2d454d3c767fa057801f3e24c9c1b023c7224cbd47
+  ephemeral: false
+- path: data/epe-check-task021.txt
+  sha256: 09fe4526667cafb3c71855b086d2e4d1c761179c2451e3df0d3c87e4cf91d9d9
+  ephemeral: false
+- path: data/epe-verify-task021.txt
+  sha256: acc5d8391e21004312ec97cc5e5283b3a976de1e10186fe56857eb6ba54dcaf5
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: inventory diff metadata extension verified unit/API/browser and local real
+    upload; audit summary stays aggregate; no host changes or protected file reads
+provenance:
+  commit: 4e80be9106a7eac93be00f61d012bd89f9701145
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

@@ -98,6 +98,23 @@ ACTION_CATALOG_KEYS = {
     "manifest_reference",
 }
 SNAPSHOT_RETENTION = 20
+SCRIPT_DIFF_FIELDS = (
+    "status",
+    "policy_category",
+    "policy_reason",
+    "sha256",
+    "duplicate_count",
+    "executable",
+)
+MANIFEST_DIFF_FIELDS = (
+    "status",
+    "expected_sha256",
+    "actual_sha256",
+    "reference",
+    "source",
+    "category",
+    "path",
+)
 
 
 def compute_inventory_diff(
@@ -113,11 +130,13 @@ def compute_inventory_diff(
         "scripts_added": [],
         "scripts_removed": [],
         "scripts_status_changed": [],
+        "scripts_metadata_changed": [],
         "manifest_added": [],
         "manifest_removed": [],
         "manifest_changed": [],
         "action_catalog_added": [],
         "action_catalog_removed": [],
+        "action_catalog_changed": [],
         "counts_changes": [],
         "runtime_ok_changed": False,
         "masked_scan_ok_changed": False,
@@ -130,68 +149,114 @@ def compute_inventory_diff(
             "scripts_added": 0,
             "scripts_removed": 0,
             "scripts_status_changed": 0,
+            "scripts_metadata_changed": 0,
             "manifest_added": 0,
             "manifest_removed": 0,
             "manifest_changed": 0,
             "action_catalog_added": 0,
             "action_catalog_removed": 0,
+            "action_catalog_changed": 0,
             "counts_changes": 0,
             "runtime_ok_changed": False,
             "masked_scan_ok_changed": False,
         }
         return empty
 
-    def status_map(report: dict[str, Any], key: str) -> dict[str, str]:
+    def field_map(
+        report: dict[str, Any],
+        list_key: str,
+        id_key: str,
+        fields: tuple[str, ...],
+    ) -> dict[str, dict[str, Any]]:
         return {
-            str(item.get("path")): str(item.get("status") or "")
-            for item in report.get(key, [])
-            if isinstance(item, dict) and item.get("path")
+            str(item.get(id_key)): {field: item.get(field) for field in fields}
+            for item in report.get(list_key, [])
+            if isinstance(item, dict) and item.get(id_key)
         }
 
-    def manifest_map(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    def describe_change(
+        previous_item: dict[str, Any],
+        current_item: dict[str, Any],
+        fields: tuple[str, ...],
+    ) -> dict[str, Any] | None:
+        changed_fields = [
+            field
+            for field in fields
+            if previous_item.get(field) != current_item.get(field)
+        ]
+        if not changed_fields:
+            return None
         return {
-            str(item.get("action")): {
-                "status": item.get("status"),
-                "actual_sha256": item.get("actual_sha256"),
-            }
-            for item in report.get("manifest_scripts", [])
-            if isinstance(item, dict) and item.get("action")
+            "fields": changed_fields,
+            "from": {field: previous_item.get(field) for field in changed_fields},
+            "to": {field: current_item.get(field) for field in changed_fields},
         }
 
-    prev_scripts = status_map(previous, "scripts")
-    cur_scripts = status_map(current, "scripts")
+    prev_scripts = field_map(previous, "scripts", "path", SCRIPT_DIFF_FIELDS)
+    cur_scripts = field_map(current, "scripts", "path", SCRIPT_DIFF_FIELDS)
     scripts_added = sorted(set(cur_scripts) - set(prev_scripts))
     scripts_removed = sorted(set(prev_scripts) - set(cur_scripts))
-    scripts_status_changed = [
-        {"path": path, "from": prev_scripts[path], "to": cur_scripts[path]}
-        for path in sorted(set(prev_scripts) & set(cur_scripts))
-        if prev_scripts[path] != cur_scripts[path]
-    ]
-    prev_manifest = manifest_map(previous)
-    cur_manifest = manifest_map(current)
+    scripts_status_changed: list[dict[str, Any]] = []
+    scripts_metadata_changed: list[dict[str, Any]] = []
+    for path in sorted(set(prev_scripts) & set(cur_scripts)):
+        old_status = prev_scripts[path].get("status")
+        new_status = cur_scripts[path].get("status")
+        if old_status != new_status:
+            scripts_status_changed.append(
+                {"path": path, "from": old_status, "to": new_status}
+            )
+        metadata_change = describe_change(
+            prev_scripts[path],
+            cur_scripts[path],
+            tuple(field for field in SCRIPT_DIFF_FIELDS if field != "status"),
+        )
+        if metadata_change is not None:
+            scripts_metadata_changed.append(
+                {"path": path, **metadata_change}
+            )
+    prev_manifest = field_map(
+        previous, "manifest_scripts", "action", MANIFEST_DIFF_FIELDS
+    )
+    cur_manifest = field_map(current, "manifest_scripts", "action", MANIFEST_DIFF_FIELDS)
     manifest_added = sorted(set(cur_manifest) - set(prev_manifest))
     manifest_removed = sorted(set(prev_manifest) - set(cur_manifest))
-    manifest_changed = [
-        {
-            "action": action,
-            "from": prev_manifest[action],
-            "to": cur_manifest[action],
-        }
-        for action in sorted(set(prev_manifest) & set(cur_manifest))
-        if prev_manifest[action] != cur_manifest[action]
-    ]
-    prev_catalog = {
-        str(item.get("name"))
-        for item in previous.get("action_catalog", [])
-        if isinstance(item, dict) and item.get("name")
-    }
-    cur_catalog = {
-        str(item.get("name"))
-        for item in current.get("action_catalog", [])
-        if isinstance(item, dict) and item.get("name")
-    }
-    catalog_added = sorted(cur_catalog - prev_catalog)
-    catalog_removed = sorted(prev_catalog - cur_catalog)
+    manifest_changed: list[dict[str, Any]] = []
+    for action in sorted(set(prev_manifest) & set(cur_manifest)):
+        manifest_change = describe_change(
+            prev_manifest[action], cur_manifest[action], MANIFEST_DIFF_FIELDS
+        )
+        if manifest_change is not None:
+            manifest_changed.append({"action": action, **manifest_change})
+
+    def catalog_map(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        result: dict[str, dict[str, Any]] = {}
+        for item in report.get("action_catalog", []):
+            if not isinstance(item, dict) or not item.get("name"):
+                continue
+            result[str(item["name"])] = {
+                key: value
+                for key, value in item.items()
+                if key != "machine_id"
+            }
+        return result
+
+    prev_catalog = catalog_map(previous)
+    cur_catalog = catalog_map(current)
+    catalog_added = sorted(set(cur_catalog) - set(prev_catalog))
+    catalog_removed = sorted(set(prev_catalog) - set(cur_catalog))
+    catalog_changed: list[dict[str, Any]] = []
+    for name in sorted(set(prev_catalog) & set(cur_catalog)):
+        old_item = prev_catalog[name]
+        new_item = cur_catalog[name]
+        changed_fields = sorted(
+            key
+            for key in set(old_item) | set(new_item)
+            if old_item.get(key) != new_item.get(key)
+        )
+        if changed_fields:
+            catalog_changed.append(
+                {"name": name, "changed_fields": changed_fields}
+            )
     prev_counts = previous.get("counts") if isinstance(previous.get("counts"), dict) else {}
     cur_counts = current.get("counts") if isinstance(current.get("counts"), dict) else {}
     counts_changes = [
@@ -205,11 +270,13 @@ def compute_inventory_diff(
         scripts_added
         or scripts_removed
         or scripts_status_changed
+        or scripts_metadata_changed
         or manifest_added
         or manifest_removed
         or manifest_changed
         or catalog_added
         or catalog_removed
+        or catalog_changed
         or counts_changes
         or runtime_changed
         or masked_changed
@@ -221,11 +288,13 @@ def compute_inventory_diff(
         "scripts_added": scripts_added,
         "scripts_removed": scripts_removed,
         "scripts_status_changed": scripts_status_changed,
+        "scripts_metadata_changed": scripts_metadata_changed,
         "manifest_added": manifest_added,
         "manifest_removed": manifest_removed,
         "manifest_changed": manifest_changed,
         "action_catalog_added": catalog_added,
         "action_catalog_removed": catalog_removed,
+        "action_catalog_changed": catalog_changed,
         "counts_changes": counts_changes,
         "runtime_ok_changed": runtime_changed,
         "masked_scan_ok_changed": masked_changed,
@@ -237,11 +306,13 @@ def compute_inventory_diff(
         "scripts_added": len(scripts_added),
         "scripts_removed": len(scripts_removed),
         "scripts_status_changed": len(scripts_status_changed),
+        "scripts_metadata_changed": len(scripts_metadata_changed),
         "manifest_added": len(manifest_added),
         "manifest_removed": len(manifest_removed),
         "manifest_changed": len(manifest_changed),
         "action_catalog_added": len(catalog_added),
         "action_catalog_removed": len(catalog_removed),
+        "action_catalog_changed": len(catalog_changed),
         "counts_changes": len(counts_changes),
         "runtime_ok_changed": runtime_changed,
         "masked_scan_ok_changed": masked_changed,

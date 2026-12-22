@@ -1,0 +1,71 @@
+{
+  "affected_entities": [
+    "MOD-ORCHESTRATION",
+    "MOD-INCIDENT",
+    "MOD-DASHBOARD",
+    "TASK-021"
+  ],
+  "baseline_manifest": "a12d2e3f50a283b10b38fcef12e621494dc86bf13efd9a5cdc01b49c67b06531",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "CONTRACT-INCIDENT-API",
+      "version": "v1"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-021",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-021",
+  "write_scope": [
+    "README.md",
+    "docs/operations.md",
+    "docs/plans/TASK-021-inventory-diff-metadata.md",
+    "docs/plans/implementation/03-contracts/incident-api.md",
+    "src/aiops/machines.py",
+    "dashboard/app.js",
+    "tests/test_inventory_snapshots.py",
+    "tests/test_pack_and_dashboard.py",
+    "engineering/tasks/TASK-021.yaml",
+    "engineering/tasks/TASK-021.json",
+    "engineering/changesets/CHANGE-021.yaml",
+    "engineering/changesets/CHANGE-021.json",
+    "engineering/changesets/CHANGE-021.baseline.json",
+    "engineering/evidence/EVIDENCE-023.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}

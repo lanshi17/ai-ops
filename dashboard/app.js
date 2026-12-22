@@ -954,6 +954,17 @@
           changeSuffix = " · 变更 +" + String(change.scripts_added || 0) +
             "/-" + String(change.scripts_removed || 0) +
             " status " + String(change.scripts_status_changed || 0) +
+            " meta " + String(change.scripts_metadata_changed || 0) +
+            " manifest " + String(
+              (change.manifest_added || 0) +
+              (change.manifest_removed || 0) +
+              (change.manifest_changed || 0)
+            ) +
+            " catalog " + String(
+              (change.action_catalog_added || 0) +
+              (change.action_catalog_removed || 0) +
+              (change.action_catalog_changed || 0)
+            ) +
             " counts " + String(change.counts_changes || 0);
         } else {
           changeSuffix = " · 无变更";

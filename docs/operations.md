@@ -420,12 +420,19 @@ script-audit Incidents deduplicated.
 Each successful inventory upload also stores a versioned snapshot in
 `machine_inventory_snapshots` (retained per machine up to the newest 20
 `SNAPSHOT_RETENTION` entries) and computes `inventory_changes` against the
-previous report: added/removed/changed-status scripts, manifest added/removed/
-changed actions, action catalog added/removed entries, count changes and
+previous report: added/removed scripts, status changes, script metadata
+changes (`policy_category`, `policy_reason`, `sha256`, `duplicate_count`,
+`executable`), manifest added/removed/changed entries (status,
+`expected_sha256`, `actual_sha256`, `reference`, `source`, `category`, `path`),
+action catalog added/removed entries and metadata field changes (risk/approval/
+auto-execute/read-only/schema/source reference/etc.), count changes and
 runtime/masked-scan state flips. The upload response adds `snapshot_id` and
 `inventory_changes` (`available:false, first_report:true` on first upload);
 the platform audit history event retains only the aggregate
-`inventory_changes` summary (no script paths). Query retained snapshots and
+`inventory_changes` summary (no script paths, metadata field names, argv,
+schemas or secret values). `action_catalog_changed` entries in the diff API
+carry only `name` and `changed_fields` (not schema/description values). Query
+retained snapshots and
 diffs with:
 
 ```bash
@@ -450,8 +457,9 @@ database with an existing latest inventory, the first snapshot diff compares
 against that stored report so `available:true` and `changed` reflects real
 differences. All three endpoints enforce
 `machine_scope` 403 and unknown machine 404 like the other machine reads.
-The Dashboard history table appends `首次上报` / `变更 +N/-M status K counts C`
-/ `无变更` from the aggregate audit summary when present; older events just
+The Dashboard history table appends `首次上报` / `变更 +N/-M status K meta M
+manifest L catalog C counts D` / `无变更` from the aggregate audit summary when
+present; older events just
 show the prior summary. PostgreSQL migration `0004_machine_inventory_snapshots.sql`
 is idempotent; existing SQLite databases get the new table automatically via
 `create_all`.

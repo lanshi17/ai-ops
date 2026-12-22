@@ -215,6 +215,8 @@ def test_dashboard_assets_and_serving(client):
     assert "/inventory/history" in js_text
     assert "renderMachineHistory" in js_text
     assert "inventory_changes" in js_text
+    assert "scripts_metadata_changed" in js_text
+    assert "action_catalog_changed" in js_text
     assert "/ack" in js_text
     assert "/resolve" in js_text
     assert "manual_close" in js_text
