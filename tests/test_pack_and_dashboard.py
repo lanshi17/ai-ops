@@ -170,6 +170,15 @@ def test_dashboard_assets_and_serving(client):
         "machine-runtime-findings",
         "machine-secret-findings",
         "machine-inventory-notes",
+        "用户与 Token 管理",
+        "user-admin-panel",
+        "user-create-form",
+        "user-rows",
+        "user-token-panel",
+        "user-token-value",
+        "user-token-list-panel",
+        "user-token-rows",
+        "dismiss-token",
         "incident-actions",
         "alert-payload",
         "audit-rows",
@@ -205,6 +214,11 @@ def test_dashboard_assets_and_serving(client):
     assert "incidentMutable" in js_text
     assert "alert-payload" in js_text
     assert "machine_scope" in js_text
+    assert "user-admin-panel" in js_text
+    assert "user-token-value" in js_text
+    assert "user-token-rows" in js_text
+    assert "token-revoke" in js_text
+    assert "/api/v1/users" in js_text
     assert "innerHTML" not in js_text
 
 

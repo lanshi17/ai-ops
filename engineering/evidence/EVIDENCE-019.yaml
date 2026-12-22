@@ -1,0 +1,79 @@
+schema_version: 1
+id: EVIDENCE-019
+run_id: RUN-20261222-task017
+task_id: TASK-017
+changeset_id: CHANGE-017
+target_entities:
+- MOD-DASHBOARD
+- MOD-CORE
+- TASK-017
+checker: pytest+browser+node
+checker_version: 9.2.0/playwright
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- tests/test_pack_and_dashboard.py
+- tests/test_machine_scope.py
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T14:01:13Z'
+finished_at: '2026-12-22T14:01:14Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: c7784494d2c21d73e4a632a4f7dc84af28e24a3d6d9a7a8f3e92e699503a3f00
+  - path: dashboard/app.js
+    sha256: 790202fee344804486293b5aab56767df6ce0ccff09dd6f2c11acc0b5d57b002
+  - path: dashboard/index.html
+    sha256: e10e1ce8d6d85382b437853f2eb7f02f08934f1e4ebdfc7bf32fe83b8359c3ca
+  - path: docs/operations.md
+    sha256: 900108f49ca2a6bd523dd07a7cb7cbd35a2f6cde9980514bce4bd13bf0b0b3b3
+  - path: tests/test_dashboard_browser.py
+    sha256: 4554539859c54a8ccd4f338bd1aa04a25f242452531ea56217cafebccf0899a3
+  - path: tests/test_pack_and_dashboard.py
+    sha256: 800e3da75e4c2efffe41c04a7c3a98793643433f60a04266dc71d3043698aa30
+  digest: 3c9a31cb53538f34dcea05f7f3e41d9570c8c8c5fb0457e1d8656142ab890364
+artifacts:
+- path: data/full-pytest-task017.log
+  sha256: cc46d2b9aec115fa5f0aabef45a060d9575112092db938d7eacc510bd1780d6b
+  ephemeral: false
+- path: data/focused-task017.log
+  sha256: 31c82d0f8aeeebdf0ee6c58535169100afbb5e57aad1135820337fe419936c59
+  ephemeral: false
+- path: data/machine-real-task017.log
+  sha256: 6bd465285e7d018680901a7f6ceb50aa72b498c80469daeccf09710077e8cf3d
+  ephemeral: false
+- path: data/browser-task017.log
+  sha256: 066c1f1029d640f685b562e440ea90823bce4d11ebd45f60f47c6e0ad719bb1b
+  ephemeral: false
+- path: data/dashboard-browser-users-task017.png
+  sha256: ac0a444952f60a765bd3e6f71c9d143bbb81e078c6a3e0e00aec55aadc5ca0bb
+  ephemeral: false
+- path: data/docs-check-task017.log
+  sha256: 1cf1dec24db1b9cb079913acfb0201fe3eeb54ce04323d048fe47828a913402f
+  ephemeral: false
+- path: data/epe-check-task017.txt
+  sha256: 08c5a4a83785baee92e22d084a152a902b61000acb0466d77624bc6ce57c2384
+  ephemeral: false
+- path: data/epe-verify-task017.txt
+  sha256: 105bc468f534988b21bef28457b6cb38cff701bc71d92a4f1039138a1d212242
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: browser E2E used temporary API/DB/users and synthetic tokens; token plaintext
+    verified programmatically and cleared before screenshot; no real users/tokens/secret
+    files or host changes
+provenance:
+  commit: 99d025916e3acb3536acf39614dd502fbfb377f2
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

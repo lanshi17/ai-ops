@@ -177,6 +177,66 @@
       </div>
     </section>
 
+    <section id="user-admin-panel" class="panel hidden">
+      <h2>用户与 Token 管理</h2>
+      <p class="status-message">仅 admin 可见：创建/更新用户、设置角色与机器范围、创建/吊销 Token（明文仅显示一次，请存入密钥管理器）。</p>
+      <form id="user-create-form" class="filters">
+        <label>用户名 <input id="user-username" type="text" placeholder="lab-operator"></label>
+        <label>显示名 <input id="user-display-name" type="text"></label>
+        <label>角色
+          <select id="user-role">
+            <option value="viewer">viewer</option>
+            <option value="operator">operator</option>
+            <option value="admin">admin</option>
+          </select>
+        </label>
+        <label>机器范围 <input id="user-machine-scope" type="text" placeholder="lanshi-dev, lab（留空=全部）"></label>
+        <label><input id="user-active" type="checkbox" checked> 启用</label>
+        <button type="submit">创建用户</button>
+      </form>
+      <p id="user-admin-message" class="status-message" role="status"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>用户名</th>
+              <th>显示名</th>
+              <th>角色</th>
+              <th>机器范围</th>
+              <th>启用</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="user-rows"></tbody>
+        </table>
+      </div>
+      <div id="user-token-panel" class="hidden">
+        <h3>新 Token（仅显示一次）</h3>
+        <p id="user-token-warning" class="status-message" role="status"></p>
+        <pre id="user-token-value" class="code-block"></pre>
+        <button id="dismiss-token" type="button">我已保存并清除</button>
+      </div>
+      <div id="user-token-list-panel" class="hidden">
+        <h3 id="user-token-list-title">Token 列表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Token ID</th>
+                <th>标签</th>
+                <th>前缀</th>
+                <th>创建时间</th>
+                <th>过期时间</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="user-token-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <section id="detail-panel" class="panel hidden" aria-live="polite">
       <div class="panel-heading">
         <h2 id="detail-title">Incident 详情</h2>

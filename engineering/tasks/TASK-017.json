@@ -1,0 +1,21 @@
+{
+  "acceptance": [
+    "仅 admin 显示面板，非 admin 隐藏并清空；用户表支持创建、行内更新 role/active/machine_scope；错误显示在管理消息区。",
+    "创建 Token 仅以 textContent 在一次性面板显示明文并可清除；Token 列表展示状态/吊销确认，吊销后认证 401；不写 localStorage/console/审计。",
+    "静态/Node 测试覆盖新 DOM id 与 JS，禁止 innerHTML；Chromium E2E 覆盖 admin 用户/范围/Token 流程、范围外 403/Incident 过滤、operator 隐藏与无 console error。",
+    "文档/任务/证据/完整验证/提交同步，EPE 审批缺失如实记录。"
+  ],
+  "changeset": "CHANGE-017",
+  "id": "TASK-017",
+  "objective": "为 Dashboard 增加仅 admin 可见的用户/机器范围/Token 管理面板，支持一次显示 Token、清除明文与吊销。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-DASHBOARD",
+    "MOD-CORE",
+    "TASK-017"
+  ],
+  "type": "feature"
+}

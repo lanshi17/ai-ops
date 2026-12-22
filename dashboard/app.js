@@ -8,6 +8,8 @@
     incidents: [],
     selectedIncidentId: null,
     selectedMachineId: null,
+    users: [],
+    selectedTokenUser: null,
     offset: 0,
     limit: 50,
     total: 0
@@ -451,6 +453,7 @@
     if (!state.token) {
       state.principal = null;
       byId("current-user").textContent = "未认证";
+      hideUserAdmin();
       return;
     }
     try {
@@ -461,9 +464,259 @@
         : "";
       byId("current-user").textContent =
         (data.display_name || data.username) + " · " + data.role + scopeText;
+      if (data.role === "admin") {
+        byId("user-admin-panel").classList.remove("hidden");
+        await loadUsers();
+      } else {
+        hideUserAdmin();
+      }
     } catch (error) {
       state.principal = null;
       byId("current-user").textContent = "未认证";
+      hideUserAdmin();
+    }
+  }
+
+  function setUserMessage(message) {
+    byId("user-admin-message").textContent = message || "";
+  }
+
+  function hideUserAdmin() {
+    byId("user-admin-panel").classList.add("hidden");
+    byId("user-token-panel").classList.add("hidden");
+    byId("user-token-list-panel").classList.add("hidden");
+    byId("user-token-value").textContent = "";
+    byId("user-token-warning").textContent = "";
+    clearChildren(byId("user-rows"));
+    clearChildren(byId("user-token-rows"));
+    state.users = [];
+    state.selectedTokenUser = null;
+  }
+
+  function splitCommaList(value) {
+    return String(value || "").split(",")
+      .map(function (item) { return item.trim(); })
+      .filter(function (item) { return item; });
+  }
+
+  function showNewToken(tokenData) {
+    var username = tokenData.user ? tokenData.user.username : tokenData.user_id;
+    byId("user-token-warning").textContent =
+      "用户 " + username + " · 标签 " + tokenData.label +
+      " · 前缀 " + tokenData.token_prefix +
+      " · 只显示一次，请立即存入密钥管理器。";
+    byId("user-token-value").textContent = tokenData.token || "";
+    byId("user-token-panel").classList.remove("hidden");
+  }
+
+  function dismissNewToken() {
+    byId("user-token-value").textContent = "";
+    byId("user-token-warning").textContent = "";
+    byId("user-token-panel").classList.add("hidden");
+  }
+
+  function renderUsers() {
+    var tbody = byId("user-rows");
+    clearChildren(tbody);
+    if (state.users.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "暂无用户", "");
+      emptyCell.colSpan = 6;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+    }
+    state.users.forEach(function (user) {
+      var row = element("tr");
+      row.dataset.username = user.username;
+      row.appendChild(element("td", user.username));
+      row.appendChild(element("td", user.display_name || "-"));
+      var roleCell = element("td");
+      var roleSelect = document.createElement("select");
+      roleSelect.className = "user-role";
+      ["viewer", "operator", "admin"].forEach(function (role) {
+        var option = element("option", role);
+        option.value = role;
+        roleSelect.appendChild(option);
+      });
+      roleSelect.value = user.role;
+      roleCell.appendChild(roleSelect);
+      row.appendChild(roleCell);
+      var scopeCell = element("td");
+      var scopeInput = document.createElement("input");
+      scopeInput.type = "text";
+      scopeInput.className = "user-scope";
+      scopeInput.value = (user.machine_scope || []).join(", ");
+      scopeCell.appendChild(scopeInput);
+      row.appendChild(scopeCell);
+      var activeCell = element("td");
+      var activeInput = document.createElement("input");
+      activeInput.type = "checkbox";
+      activeInput.className = "user-active";
+      activeInput.checked = Boolean(user.active);
+      activeCell.appendChild(activeInput);
+      row.appendChild(activeCell);
+      var actionCell = element("td");
+      var saveButton = element("button", "保存", "secondary user-save");
+      saveButton.type = "button";
+      saveButton.addEventListener("click", function () {
+        saveUser(user, roleSelect, activeInput, scopeInput);
+      });
+      actionCell.appendChild(saveButton);
+      var tokenButton = element("button", "创建 Token", "secondary user-token-create");
+      tokenButton.type = "button";
+      tokenButton.addEventListener("click", function () {
+        createUserToken(user);
+      });
+      actionCell.appendChild(tokenButton);
+      var manageButton = element("button", "Token 列表", "secondary user-token-manage");
+      manageButton.type = "button";
+      manageButton.addEventListener("click", function () {
+        loadTokens(user.user_id);
+      });
+      actionCell.appendChild(manageButton);
+      row.appendChild(actionCell);
+      tbody.appendChild(row);
+    });
+    if (state.selectedTokenUser) {
+      var selected = state.users.some(function (item) {
+        return item.user_id === state.selectedTokenUser;
+      });
+      if (selected) loadTokens(state.selectedTokenUser);
+      else {
+        state.selectedTokenUser = null;
+        byId("user-token-list-panel").classList.add("hidden");
+      }
+    }
+  }
+
+  async function loadUsers() {
+    try {
+      var data = await apiRequest("/api/v1/users");
+      state.users = Array.isArray(data.items) ? data.items : [];
+      renderUsers();
+    } catch (error) {
+      setUserMessage("用户加载失败: " + error.message);
+    }
+  }
+
+  async function createUser(event) {
+    event.preventDefault();
+    var payload = {
+      username: byId("user-username").value.trim(),
+      display_name: byId("user-display-name").value.trim() || null,
+      role: byId("user-role").value,
+      active: byId("user-active").checked,
+      machine_scope: splitCommaList(byId("user-machine-scope").value)
+    };
+    try {
+      var data = await apiRequest("/api/v1/users", { method: "POST", body: payload });
+      setUserMessage("用户已创建: " + data.username);
+      byId("user-create-form").reset();
+      byId("user-active").checked = true;
+      await loadUsers();
+    } catch (error) {
+      setUserMessage("创建用户失败: " + error.message);
+    }
+  }
+
+  async function saveUser(user, roleSelect, activeInput, scopeInput) {
+    try {
+      await apiRequest("/api/v1/users/" + encodeURIComponent(user.user_id), {
+        method: "PATCH",
+        body: {
+          role: roleSelect.value,
+          active: activeInput.checked,
+          machine_scope: splitCommaList(scopeInput.value)
+        }
+      });
+      setUserMessage("用户已更新: " + user.username);
+      await loadUsers();
+    } catch (error) {
+      setUserMessage("更新用户失败: " + error.message);
+    }
+  }
+
+  async function createUserToken(user) {
+    var label = window.prompt("Token 标签", "dashboard");
+    if (label === null) return;
+    label = label.trim() || "dashboard";
+    try {
+      var data = await apiRequest(
+        "/api/v1/users/" + encodeURIComponent(user.user_id) + "/tokens",
+        { method: "POST", body: { label: label } }
+      );
+      showNewToken(data);
+      setUserMessage("Token 已创建: " + user.username);
+      await loadTokens(user.user_id);
+    } catch (error) {
+      setUserMessage("创建 Token 失败: " + error.message);
+    }
+  }
+
+  function renderTokens(tokens) {
+    var tbody = byId("user-token-rows");
+    clearChildren(tbody);
+    if (tokens.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "暂无 Token", "");
+      emptyCell.colSpan = 7;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    tokens.forEach(function (token) {
+      var row = element("tr");
+      row.dataset.tokenId = token.token_id;
+      row.appendChild(element("td", token.token_id));
+      row.appendChild(element("td", token.label));
+      row.appendChild(element("td", token.token_prefix));
+      row.appendChild(element("td", formatTime(token.created_at)));
+      row.appendChild(element("td", formatTime(token.expires_at)));
+      var status = token.revoked ? "已吊销" : (token.expired ? "已过期" : "有效");
+      row.appendChild(element("td", status));
+      var actionCell = element("td");
+      var revokeButton = element("button", "吊销", "secondary token-revoke");
+      revokeButton.type = "button";
+      revokeButton.disabled = Boolean(token.revoked);
+      revokeButton.addEventListener("click", function () {
+        revokeToken(token.user_id, token.token_id, token.label);
+      });
+      actionCell.appendChild(revokeButton);
+      row.appendChild(actionCell);
+      tbody.appendChild(row);
+    });
+  }
+
+  async function loadTokens(userId) {
+    state.selectedTokenUser = userId;
+    try {
+      var data = await apiRequest(
+        "/api/v1/users/" + encodeURIComponent(userId) + "/tokens"
+      );
+      var user = state.users.find(function (item) {
+        return item.user_id === userId;
+      });
+      byId("user-token-list-title").textContent =
+        "用户 " + (user ? user.username : userId) + " 的 Token";
+      renderTokens(Array.isArray(data.items) ? data.items : []);
+      byId("user-token-list-panel").classList.remove("hidden");
+    } catch (error) {
+      setUserMessage("Token 列表加载失败: " + error.message);
+    }
+  }
+
+  async function revokeToken(userId, tokenId, label) {
+    if (!window.confirm("确认吊销 Token " + tokenId + "（" + label + "）？")) return;
+    try {
+      await apiRequest(
+        "/api/v1/users/" + encodeURIComponent(userId) +
+        "/tokens/" + encodeURIComponent(tokenId),
+        { method: "DELETE" }
+      );
+      setUserMessage("Token 已吊销: " + tokenId);
+      await loadTokens(userId);
+    } catch (error) {
+      setUserMessage("吊销 Token 失败: " + error.message);
     }
   }
 
@@ -779,6 +1032,7 @@
       loadMachines();
       if (state.selectedMachineId) openMachine(state.selectedMachineId);
       if (state.selectedIncidentId) openIncident(state.selectedIncidentId);
+      if (state.principal && state.principal.role === "admin") loadUsers();
       loadAudit();
     });
     byId("refresh-machines").addEventListener("click", function () {
@@ -786,6 +1040,8 @@
       if (state.selectedMachineId) openMachine(state.selectedMachineId);
     });
     byId("machine-form").addEventListener("submit", registerMachine);
+    byId("user-create-form").addEventListener("submit", createUser);
+    byId("dismiss-token").addEventListener("click", dismissNewToken);
     byId("machine-script-filters").addEventListener("submit", function (event) {
       event.preventDefault();
       loadMachineScripts();
