@@ -178,6 +178,15 @@ Railway 项目 `unified-aiops` 已创建并链接；本文件确定拓扑、目�
   服务 Token/回调密钥，未写入仓库或证据。CLI 创建的服务未自动读取
   `railway.json`，已通过 Railway API 设置 `dockerfilePath=deploy/Dockerfile`、
   `/health` 健康检查与 `ON_FAILURE/5` 重启策略。
+- 阶段 3（lanshi-dev 部分）：Railway 注册机器 `lanshi-dev`，创建最小权限
+  `operator` 用户 `lanshi-dev-agent`（`machine_scope=["lanshi-dev"]`）及其
+  Token，本地未入库 `data/agent.env`（600）保存 Railway URL 与该用户 Token；
+  本机真实 `machine_agent --once` 运行两轮成功：首轮快照 1 并创建 5 个
+  script-audit Incident，次轮快照 2、diff 1→2 无变更、Incident 全去重 5；
+  作用域外 `/machines/lab` 与 `/users` 返回 403；`/scripts` 120、
+  `/actions` 21（inventory_report）、`/inventory/history` 2。子容器 Compose
+  使用真实本地 env 配置校验通过；实际 Docker 镜像构建因当前沙箱网络限制
+  尚未执行，`lab` 实机容器待后续阶段。
 
 ## 验收条件（实施阶段）
 

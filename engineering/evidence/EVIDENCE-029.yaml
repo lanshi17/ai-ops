@@ -1,0 +1,69 @@
+schema_version: 1
+id: EVIDENCE-029
+run_id: RUN-20261222-task028
+task_id: TASK-028
+changeset_id: CHANGE-028
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-025
+- TASK-028
+checker: railway-api+local-agent-e2e
+checker_version: railway-cli-5.77.2
+command:
+- .venv/bin/python
+- -m
+- aiops.machine_agent
+- --once
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T15:52:00Z'
+finished_at: '2026-12-22T15:53:30Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: docs/operations.md
+    sha256: bd2f4fdb1cc7f56db82b833073c04e8c69da1a7c6f003cd9848d0889c091a8ca
+  - path: docs/plans/TASK-025-parent-child-container-plan.md
+    sha256: 3b7ec03ddeeced476e597da2b0a00b2ff3389eeb703c733efea916606afa1bda
+  digest: b51ffd8ceac4d8cf25191aa28263c523117cccd5d61d7eac2c34e0c570408b05
+artifacts:
+- path: data/railway-lanshi-dev-setup.json
+  sha256: e2567dff2aed64189ca94233964faad3a8e40c8590b61d17eab1954c01122e74
+  ephemeral: false
+- path: data/railway-lanshi-dev-agent-events.jsonl
+  sha256: 688f0d36a12054aba2400944a2a79773c1c0735dbe564eba43312157f6987c8a
+  ephemeral: false
+- path: data/railway-lanshi-dev-agent-check.json
+  sha256: fd314a8f5664ecc214462762c350b6d3bdd2d44901aef00b2c9f22ce71ca29f3
+  ephemeral: false
+- path: data/railway-lanshi-dev-agent-events-run2.jsonl
+  sha256: 3e15e8487524f94bb31770c031fcc4fad3223fe9c4473c771fddd9f352daf6bb
+  ephemeral: false
+- path: data/railway-lanshi-dev-agent-check-run2.json
+  sha256: 44486e7d6dd995fc1406b4845d4a56f6416da3ed98b033e72cf2cffea726c963
+  ephemeral: false
+- path: data/docs-check-task028.log
+  sha256: 0e00fd7b986962d9f3508bb94da103530f6d2615269ee57b13350915a4ed8657
+  ephemeral: false
+- path: data/epe-check-task028.txt
+  sha256: ccc759d380b9ce81531f93787507c6da5fab083999ec5c28989b8e03439c3e71
+  ephemeral: false
+- path: data/epe-verify-task028.txt
+  sha256: 2565b662533bd40f44b935b68962a20bc4b23acad1c33412cea9193b0cf7c489
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  note: lanshi-dev machine and scoped operator agent token registered on Railway;
+    two local agent --once cycles uploaded snapshots 1/2, created/deduplicated 5 script-audit
+    incidents, verified scope 403; local agent token stored only in gitignored data/agent.env
+    mode 600 and not included in evidence
+provenance:
+  commit: 636a6f602e08eb408fb9cd1a4a20ac4198fe92d8
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

@@ -829,6 +829,19 @@ at `AIOPS_AGENT_REPORT_INTERVAL_SECONDS` (default 1800), stopping cleanly on
 SIGTERM/SIGINT. `AIOPS_PROD_SCRIPTS_ENABLED=false` and the container boundary
 keep all script execution/approval local and separate.
 
+Use a least-privilege agent user instead of the Railway service token on the
+machine: create an `operator` user with `machine_scope: ["lanshi-dev"]` (or
+`["lab"]`) via `POST /api/v1/users` and create its token via
+`POST /api/v1/users/{user_id}/tokens` using the parent service token, then put
+only that user token and the Railway URL into the local untracked
+`data/agent.env` (mode 600). The service token stays for parent administration;
+the scoped agent token can access only its machine/report/heartbeat/Incidents
+and receives `403 FORBIDDEN` for other machines, users, or scoped resources.
+On `lanshi-dev`, the scoped `lanshi-dev-agent` token was verified against the
+Railway parent: first `--once` uploaded snapshot 1 and created 5 script-audit
+Incidents; a second cycle uploaded snapshot 2 with diff 1→2 unchanged and
+Incident dedup 5, while `/machines/lab` and `/users` returned 403.
+
 `deploy/entrypoint.sh` can be tested without starting a server by placing
 logging `python`/`uvicorn` shims on `PATH` (`tests/test_railway_deploy.py`
 does this): PostgreSQL URLs run migrate then uvicorn on the injected `$PORT`;

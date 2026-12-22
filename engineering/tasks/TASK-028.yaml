@@ -1,0 +1,18 @@
+schema_version: 1
+id: TASK-028
+type: feature
+objective: 完成 TASK-025 阶段 3 的 lanshi-dev 部分：Railway 机器/最小权限 agent Token 注册与两轮真实端到端上报验证。
+acceptance:
+- Railway 注册 lanshi-dev 机器和 lanshi-dev-agent operator（machine_scope lanshi-dev）及 Token；Token 仅存本地 data/agent.env（600），不打印/不入库/不入证据。
+- 本机真实 machine_agent --once 两轮：首轮快照 1、5 Incident created、盘点 120/18/0/102/1、catalog 21、masked 4、runtime gap 1；次轮快照 2、Incident created 0/dedup 5、history 2、diff 1→2 changed false；心跳 online。
+- agent Token 作用域验证：/machines 仅 lanshi-dev，/machines/lab 与 /users 403；/scripts 120、/actions 21 inventory_report。
+- 子容器 Compose 使用真实本地 env 配置校验通过；实际 Docker 镜像构建受沙箱网络限制、lab 实机接入留待后续；更新 TASK-025/operations、脱敏证据、文档检查、EPE verify 提交。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-025
+- TASK-028
+changeset: CHANGE-028
+status: planned
+revision: 1
