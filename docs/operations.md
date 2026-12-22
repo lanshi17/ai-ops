@@ -84,6 +84,24 @@ Open `http://127.0.0.1:8080/dashboard/` and enter the token in the dashboard
 field (stored only in that tab's `sessionStorage`). API docs are at `/docs`;
 health is `/health`; Prometheus text metrics are at `/metrics`.
 
+Optional Dashboard browser E2E coverage starts its own temporary API/SQLite
+database, creates a temporary operator token, seeds a synthetic machine report
+and Incident, then drives headless Chromium through login, machine detail
+(scripts/runtime/masked secrets/notes/actions), script filtering, alert detail,
+acknowledge, and manual close (including API-side CLOSED/operator/note/timeline
+assertions). It automatically skips when Playwright/Chromium is unavailable:
+
+```bash
+uv pip install --python .venv/bin/python -e '.[browser]'
+.venv/bin/python -m playwright install chromium
+.venv/bin/pytest -q tests/test_dashboard_browser.py
+```
+
+If Chromium is installed in a non-default cache, set
+`PLAYWRIGHT_BROWSERS_PATH` and a writable `TMPDIR`. The test writes screenshots
+under gitignored `data/` and never touches the real local Incident database or
+host scripts.
+
 ## Multi-user and multi-machine management
 
 `AIOPS_API_TOKEN` is the deployment/StackStorm service token and maps to a

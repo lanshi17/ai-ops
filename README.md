@@ -52,6 +52,9 @@ uv pip install --python .venv/bin/python -e '.[dev]'
 # 全量测试（含契约、API、回调、Runners、Pack、Dashboard 与重启恢复）
 .venv/bin/pytest
 
+# 可选 Dashboard 浏览器 E2E（需 playwright install chromium；不可用时自动跳过）
+.venv/bin/pytest -q tests/test_dashboard_browser.py
+
 # 启动本地 Incident API（另有 docs/operations.md 与 deploy/ 说明）
 AIOPS_DATABASE_URL=sqlite:///./data/aiops.db \
 AIOPS_API_TOKEN=local-dev-token \

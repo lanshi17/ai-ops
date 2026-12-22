@@ -1,0 +1,87 @@
+schema_version: 1
+id: EVIDENCE-015
+run_id: RUN-20261222-task013
+task_id: TASK-013
+changeset_id: CHANGE-013
+target_entities:
+- MOD-DASHBOARD
+- MOD-INCIDENT
+- TASK-013
+checker: pytest+browser
+checker_version: 9.2.0/playwright
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- tests/test_dashboard_browser.py
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T12:54:21Z'
+finished_at: '2026-12-22T12:54:25Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 67e717effc8130f71b15142ec1543757f0c6729f119971ac683676c738c9a0ab
+  - path: docs/operations.md
+    sha256: 2f56cbc18c494fed4d93eb2f721921373650a3256c7dac79df947ed59888b23b
+  - path: pyproject.toml
+    sha256: b427c3904b4ba9bb6c7a136f00888e51625561542160a4f45803fb162bfa5ffc
+  - path: tests/test_dashboard_browser.py
+    sha256: e16d3d937ea01de44632c1dc4ec27bef160dabd1babec333aaff7ac74a9b44fb
+  digest: 19871cbe246e87f9c79b2098dfdb3b30355d8d6298c242ab4daf35cc164b1974
+artifacts:
+- path: data/full-pytest-task013.log
+  sha256: cf709f0f4bb7252bfd4183e3b7ca2bb50be60657642d81c7c1069babef36bdd2
+  ephemeral: false
+- path: data/focused-task013.log
+  sha256: 9cabafe8a06ebe95f6c80ce23b73d6c39bb9cde4f3e07d4da87d8980ebfbbaa9
+  ephemeral: false
+- path: data/machine-real-task013.log
+  sha256: 1a6c48a396d92561e63e3bef7b4104c121bc4d818115b92631fdf77e8275cfc6
+  ephemeral: false
+- path: data/browser-task013.log
+  sha256: e54aa907830b4bc1e5d410f7f28e159d60ede2bb410c2d4b3dc7aefd85211672
+  ephemeral: false
+- path: data/local-dashboard-browser-task013.json
+  sha256: 6d1e2ef60805179ef10943aca3bf5e2c4bfb91793f6fc7881e00a5103f95874a
+  ephemeral: false
+- path: data/dashboard-browser-machine-task013.png
+  sha256: 17978946dafa3316166cdb93b7908dd1b9f8e60b9f649cdfff3f3b2e8b47dbaf
+  ephemeral: false
+- path: data/dashboard-browser-incident-task013.png
+  sha256: 68bb3f87bd3816f8c8b71e0d03432422de5d41d49f2123837f677d091251cea5
+  ephemeral: false
+- path: data/dashboard-browser-local-machine-task013.png
+  sha256: a94be8e463e43c44b0bfa67e74948f18997cebd525e48e71c6ded83e43900ed6
+  ephemeral: false
+- path: data/dashboard-browser-local-incident-task013.png
+  sha256: 955bc80690df3e8f2eb16fcb71bfea6dc79cff26d35070aa7cc077d31ea417cc
+  ephemeral: false
+- path: data/docs-check-task013.log
+  sha256: 5afa91661cd0daa17f96aac1a487a2a7607cb543a4755d4c6cbf6ed289c6bd52
+  ephemeral: false
+- path: data/epe-check-task013.txt
+  sha256: e58728f5c82a65e4b02e52c93332bc14168505b8190e60379d1c4ce6fa25bc7b
+  ephemeral: false
+- path: data/epe-verify-task013.txt
+  sha256: 8686785f90db9f8404676c37ca6b1ab313cc046e8481f159b7abddc92a222b9b
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  playwright_browsers_path: external sandbox cache supplied through env; default full-suite
+    run skips browser when unavailable
+  note: browser E2E used temporary API/DB/manifest and operator token; real local
+    browser smoke was read-only and did not click ack/close or change incidents; no
+    secret files read
+provenance:
+  commit: 9a243867535ac369c1b680f8757883aa4d77b8e6
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

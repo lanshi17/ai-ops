@@ -1,0 +1,63 @@
+{
+  "affected_entities": [
+    "MOD-DASHBOARD",
+    "MOD-INCIDENT",
+    "TASK-013"
+  ],
+  "baseline_manifest": "5d6b747a75d2d86a3f92273b367b4f3992a32cd15c107cb2ad35c92568285604",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-013",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-013",
+  "write_scope": [
+    "README.md",
+    "docs/operations.md",
+    "docs/plans/TASK-013-dashboard-browser-e2e.md",
+    "pyproject.toml",
+    "tests/test_dashboard_browser.py",
+    "engineering/tasks/TASK-013.yaml",
+    "engineering/tasks/TASK-013.json",
+    "engineering/changesets/CHANGE-013.yaml",
+    "engineering/changesets/CHANGE-013.json",
+    "engineering/changesets/CHANGE-013.baseline.json",
+    "engineering/evidence/EVIDENCE-015.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}

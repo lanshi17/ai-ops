@@ -1,0 +1,46 @@
+schema_version: 1
+id: CHANGE-013
+task: TASK-013
+owner: dsh-pi
+affected_entities:
+- MOD-DASHBOARD
+- MOD-INCIDENT
+- TASK-013
+write_scope:
+- README.md
+- docs/operations.md
+- docs/plans/TASK-013-dashboard-browser-e2e.md
+- pyproject.toml
+- tests/test_dashboard_browser.py
+- engineering/tasks/TASK-013.yaml
+- engineering/tasks/TASK-013.json
+- engineering/changesets/CHANGE-013.yaml
+- engineering/changesets/CHANGE-013.json
+- engineering/changesets/CHANGE-013.baseline.json
+- engineering/evidence/EVIDENCE-015.yaml
+- engineering/evidence/RUN-*/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

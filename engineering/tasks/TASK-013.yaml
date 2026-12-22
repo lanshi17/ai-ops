@@ -1,0 +1,17 @@
+schema_version: 1
+id: TASK-013
+type: feature
+objective: 为 Dashboard 机器目录/Incident 处置增加真实 Chromium 浏览器 E2E，并做本机真实数据只读取证。
+acceptance:
+- tests/test_dashboard_browser.py 自启临时 API/DB/manifest/operator token，缺浏览器时跳过，结束回收进程；不触碰真实 DB/密钥。
+- E2E 浏览器登录后验证机器摘要/详情 3 脚本 1 Action/runtime/secret/unreadable+duplicate notes、脚本筛选、alert 载荷与三个按钮；用对话框完成 ack 与 manual close，API 断言 CLOSED/manual_close/operator/note/timeline，无 console error。
+- 本机真实 data/aiops.db 只读 browser smoke 验证 118 脚本、21 Actions、runtime1、secret4（无 value）、send_sms root_owned_dependency、unreviewed_paths 空、Incident 信息/按钮，不点击处置；保存 JSON 与截图。
+- 可选 Playwright 依赖/文档/任务/证据/完整验证/提交同步，EPE 审批缺失如实记录。
+risk: medium
+target_entities:
+- MOD-DASHBOARD
+- MOD-INCIDENT
+- TASK-013
+changeset: CHANGE-013
+status: planned
+revision: 1
