@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from aiops.api import create_app
+from aiops.action_wrapper.registry import ActionDefinition, ActionRegistry
 from aiops.approvals.notification import (
     NotificationAdapter,
     NotificationError,
@@ -354,6 +355,118 @@ def test_notification_confirm_requires_concrete_params_binding(client, auth_head
         f"/api/v1/incidents/{incident_id}/approvals", headers=auth_headers
     ).json()["approvals"]
     assert still_approvals[0]["decision"] == "pending"
+
+
+def test_notification_confirm_binds_empty_params_only_for_truly_parameterless_action(tmp_path):
+    registry = ActionRegistry()
+    for name, schema in (
+        (
+            "demo.parameterless",
+            {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": False,
+            },
+        ),
+        (
+            "demo.optional",
+            {
+                "type": "object",
+                "properties": {"flag": {"type": "boolean"}},
+                "additionalProperties": False,
+            },
+        ),
+    ):
+        registry.register(
+            ActionDefinition(
+                name=name,
+                description="callback binding test",
+                schema=schema,
+                handler=lambda ctx: {},
+            )
+        )
+    settings = make_settings(tmp_path)
+    app = create_app(settings, registry=registry)
+    headers = {"Authorization": "Bearer test-api-token"}
+    try:
+        with TestClient(app) as client:
+            incident_id = create_incident(
+                client, headers, fingerprint="fp-empty-params-callback"
+            )["incident_id"]
+            transition(client, headers, incident_id, "REMEDIATING")
+            transition(client, headers, incident_id, "AI_ANALYZING")
+            transition(
+                client,
+                headers,
+                incident_id,
+                "AWAITING_HUMAN",
+                approval_id="apr-paramless-1",
+                proposed_action="demo.parameterless",
+            )
+            approvals = client.get(
+                f"/api/v1/incidents/{incident_id}/approvals", headers=headers
+            ).json()["approvals"]
+            assert approvals[0]["approved_params_hash"] == params_hash({})
+            bound = client.post(
+                f"/api/v1/incidents/{incident_id}/approval-actions",
+                json={
+                    "approval_id": "apr-paramless-1",
+                    "notification_action_id": "notify-paramless-1",
+                },
+                headers=headers,
+            )
+            assert bound.status_code == 200, bound.text
+            approved = sign_and_post(
+                client,
+                {
+                    "event": "notify.action",
+                    "action": {"id": "notify-paramless-1", "decision": "confirm"},
+                },
+            )
+            assert approved.status_code == 200, approved.text
+            body = approved.json()
+            assert body["status"] == "REMEDIATING"
+            assert body["approval"]["decision"] == "approved"
+            assert body["approval"]["approved_params_hash"] == params_hash({})
+
+            optional_id = create_incident(
+                client, headers, fingerprint="fp-optional-params-callback"
+            )["incident_id"]
+            transition(client, headers, optional_id, "REMEDIATING")
+            transition(client, headers, optional_id, "AI_ANALYZING")
+            transition(
+                client,
+                headers,
+                optional_id,
+                "AWAITING_HUMAN",
+                approval_id="apr-optional-1",
+                proposed_action="demo.optional",
+            )
+            optional_approvals = client.get(
+                f"/api/v1/incidents/{optional_id}/approvals", headers=headers
+            ).json()["approvals"]
+            assert optional_approvals[0]["approved_params_hash"] == "sha256:unbound"
+            bound_optional = client.post(
+                f"/api/v1/incidents/{optional_id}/approval-actions",
+                json={
+                    "approval_id": "apr-optional-1",
+                    "notification_action_id": "notify-optional-1",
+                },
+                headers=headers,
+            )
+            assert bound_optional.status_code == 200, bound_optional.text
+            rejected = sign_and_post(
+                client,
+                {
+                    "event": "notify.action",
+                    "action": {"id": "notify-optional-1", "decision": "confirm"},
+                },
+            )
+            assert rejected.status_code == 409
+            assert rejected.json()["code"] == "APPROVAL_BINDING_MISMATCH"
+    finally:
+        app.state.engine.dispose()
 
 
 def test_notification_action_callback_rejects_bad_timestamp_and_incident_binding(

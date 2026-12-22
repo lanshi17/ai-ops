@@ -601,6 +601,21 @@ class IncidentService:
             )
         )
 
+    def _is_truly_parameterless(self, action_name: str) -> bool:
+        definition = None
+        try:
+            registry = self.registry or build_default_registry(self.settings)
+            definition = registry.get(action_name)
+        except Exception:
+            definition = None
+        schema = definition.schema if definition is not None else None
+        return bool(
+            isinstance(schema, dict)
+            and not schema.get("required")
+            and isinstance(schema.get("properties"), dict)
+            and not schema.get("properties")
+        )
+
     def _create_pending_approval(
         self,
         incident: Incident,
@@ -616,13 +631,22 @@ class IncidentService:
         expiry = as_utc(expires_at) if expires_at is not None else now + DEFAULT_APPROVAL_TTL
         if expiry <= now:
             raise ApiError("APPROVAL_EXPIRED", "Approval expiration must be in the future")
+        effective_hash = approved_params_hash or UNBOUND_PARAMS_HASH
+        effective_params = approved_params
+        if (
+            effective_hash == UNBOUND_PARAMS_HASH
+            and effective_params is None
+            and self._is_truly_parameterless(approved_action)
+        ):
+            effective_hash = params_hash({})
+            effective_params = {}
         approval = IncidentApproval(
             approval_id=approval_id or self._next_approval_id(),
             incident_id=incident.incident_id,
             action_kind=action_kind,
             approved_action=approved_action,
-            approved_params_hash=approved_params_hash or UNBOUND_PARAMS_HASH,
-            approved_params=approved_params,
+            approved_params_hash=effective_hash,
+            approved_params=effective_params,
             approved_by=None,
             decision="pending",
             expires_at=expiry,
@@ -1582,11 +1606,15 @@ class IncidentService:
         elif bound_hash == UNBOUND_PARAMS_HASH:
             if envelope.decision == "approve":
                 if approval.approved_params is None:
-                    raise ApiError(
-                        "APPROVAL_BINDING_MISMATCH",
-                        "Approval must bind approved parameters before approval",
-                    )
-                approval.approved_params_hash = params_hash(approval.approved_params)
+                    if not self._is_truly_parameterless(approval.approved_action):
+                        raise ApiError(
+                            "APPROVAL_BINDING_MISMATCH",
+                            "Approval must bind approved parameters before approval",
+                        )
+                    approval.approved_params = {}
+                    approval.approved_params_hash = params_hash({})
+                else:
+                    approval.approved_params_hash = params_hash(approval.approved_params)
 
         workflow: dict[str, Any] | None = None
         event: IncidentEvent
