@@ -8,11 +8,14 @@ duplicates and unmanaged candidates. It never executes discovered scripts.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import sys
 from pathlib import Path
 from typing import Any, Iterable, Sequence
+
+import yaml
 
 from .action_wrapper.script_manifest import (
     ScriptManifestError,
@@ -41,6 +44,59 @@ EXCLUDED_DIR_NAMES = {
     "test",
     "vendor",
 }
+
+
+class InventoryPolicyError(ValueError):
+    """Raised when an inventory screening policy file is invalid."""
+
+
+def load_inventory_policy(policy_path: str | Path) -> tuple[str, list[dict[str, str]]]:
+    path = Path(policy_path).expanduser().resolve()
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise InventoryPolicyError(f"unable to read inventory policy {path}: {exc}") from exc
+    try:
+        document = yaml.safe_load(raw)
+    except yaml.YAMLError as exc:
+        raise InventoryPolicyError(f"inventory policy is not valid YAML: {exc}") from exc
+    if not isinstance(document, dict) or document.get("schema_version") != 1:
+        raise InventoryPolicyError("inventory policy schema_version must be 1")
+    entries = document.get("exclude", [])
+    if not isinstance(entries, list):
+        raise InventoryPolicyError("inventory policy exclude must be a list")
+    rules: list[dict[str, str]] = []
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise InventoryPolicyError(f"inventory policy entry #{index} must be an object")
+        pattern = entry.get("pattern")
+        category = entry.get("category", "ignored")
+        reason = entry.get("reason", "")
+        if not isinstance(pattern, str) or not pattern.strip():
+            raise InventoryPolicyError(
+                f"inventory policy entry #{index} pattern must be a non-empty string"
+            )
+        if not isinstance(category, str) or not category.strip():
+            raise InventoryPolicyError(
+                f"inventory policy entry #{index} category must be a non-empty string"
+            )
+        if not isinstance(reason, str):
+            raise InventoryPolicyError(f"inventory policy entry #{index} reason must be a string")
+        rules.append(
+            {
+                "pattern": os.path.expanduser(pattern),
+                "category": category,
+                "reason": reason,
+            }
+        )
+    return str(path), rules
+
+
+def _match_policy(path: str, rules: list[dict[str, str]]) -> dict[str, str] | None:
+    for rule in rules:
+        if fnmatch.fnmatchcase(path, rule["pattern"]):
+            return rule
+    return None
 
 
 def _is_candidate(path: Path) -> bool:
@@ -86,6 +142,7 @@ def build_inventory(
     *,
     roots: Sequence[str | Path],
     manifest_path: str | Path | None = None,
+    policy_path: str | Path | None = None,
     max_depth: int = 3,
 ) -> dict[str, Any]:
     manifest_entries: dict[str, Any] = {}
@@ -94,6 +151,10 @@ def build_inventory(
         manifest_path_obj = Path(manifest_path).expanduser().resolve()
         resolved_manifest_path = str(manifest_path_obj)
         manifest_entries = load_script_manifest(manifest_path_obj)
+    resolved_policy_path: str | None = None
+    policy_rules: list[dict[str, str]] = []
+    if policy_path:
+        resolved_policy_path, policy_rules = load_inventory_policy(policy_path)
 
     manifest_results: list[dict[str, Any]] = []
     manifest_by_path: dict[str, dict[str, Any]] = {}
@@ -181,7 +242,13 @@ def build_inventory(
         elif len(by_digest[item["sha256"]]) > 1:
             item["status"] = "duplicate"
         else:
-            item["status"] = "unmanaged"
+            policy_match = _match_policy(item["path"], policy_rules)
+            if policy_match is not None:
+                item["status"] = "ignored"
+                item["policy_category"] = policy_match["category"]
+                item["policy_reason"] = policy_match["reason"]
+            else:
+                item["status"] = "unmanaged"
         item["duplicate_count"] = len(by_digest[item["sha256"]])
 
     counts: dict[str, int] = {
@@ -192,6 +259,7 @@ def build_inventory(
             1 for item in scanned if item["status"] == "managed_unverified"
         ),
         "duplicate": sum(1 for item in scanned if item["status"] == "duplicate"),
+        "ignored": sum(1 for item in scanned if item["status"] == "ignored"),
         "unmanaged": sum(1 for item in scanned if item["status"] == "unmanaged"),
         "unreadable": len(unreadable),
         "duplicate_groups": len(duplicate_groups),
@@ -205,11 +273,19 @@ def build_inventory(
             1 for item in manifest_results if item["status"] == "unreadable"
         ),
     }
+    policy_categories: dict[str, int] = {}
+    for item in scanned:
+        if item["status"] == "ignored":
+            category = item.get("policy_category", "ignored")
+            policy_categories[category] = policy_categories.get(category, 0) + 1
     return {
         "schema_version": 1,
         "manifest": resolved_manifest_path,
+        "policy": resolved_policy_path,
+        "policy_rule_count": len(policy_rules),
         "roots": [str(expand_script_path(str(root))) for root in roots],
         "counts": counts,
+        "policy_categories": dict(sorted(policy_categories.items())),
         "manifest_scripts": manifest_results,
         "duplicate_groups": duplicate_groups,
         "scripts": sorted(scanned, key=lambda item: item["path"]),
@@ -226,6 +302,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--manifest",
         default=os.environ.get("AIOPS_SCRIPT_MANIFEST") or None,
         help="Action Wrapper script manifest path (default: AIOPS_SCRIPT_MANIFEST)",
+    )
+    parser.add_argument(
+        "--policy",
+        default=os.environ.get("AIOPS_SCRIPT_INVENTORY_POLICY") or None,
+        help="Optional inventory exclusion policy YAML (default: AIOPS_SCRIPT_INVENTORY_POLICY)",
     )
     parser.add_argument(
         "--root",
@@ -252,9 +333,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     try:
         inventory = build_inventory(
-            roots=roots, manifest_path=args.manifest, max_depth=args.max_depth
+            roots=roots,
+            manifest_path=args.manifest,
+            policy_path=args.policy,
+            max_depth=args.max_depth,
         )
-    except (ScriptManifestError, FileNotFoundError, OSError) as exc:
+    except (ScriptManifestError, InventoryPolicyError, FileNotFoundError, OSError) as exc:
         sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False) + "\n")
         return 2
     rendered = json.dumps(inventory, ensure_ascii=False, indent=2, sort_keys=True) + "\n"

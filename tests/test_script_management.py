@@ -377,3 +377,83 @@ def test_inventory_verification_duplicates_and_negative_controls(tmp_path, capsy
     error_output = json.loads(capsys.readouterr().out)
     assert error_output["ok"] is False
     assert "does not exist" in error_output["error"]
+
+
+def test_inventory_policy_excludes_classified_noise_and_rejects_invalid(tmp_path, capsys):
+    root = tmp_path / "root"
+    root.mkdir()
+    managed = root / "ops.sh"
+    managed.write_text("#!/usr/bin/env bash\necho managed\n", encoding="utf-8")
+    noise = root / "noise.sh"
+    noise.write_text("#!/usr/bin/env bash\necho third-party wrapper\n", encoding="utf-8")
+    remaining = root / "remaining.py"
+    remaining.write_text("print('unclassified')\n", encoding="utf-8")
+    manifest = write_manifest(
+        tmp_path / "manifest.yaml",
+        {
+            "schema_version": 1,
+            "scripts": [
+                {
+                    "action": "notify.send",
+                    "script": str(managed),
+                    "sha256": file_sha256(managed),
+                    "reference": "root/ops.sh",
+                }
+            ],
+        },
+    )
+    policy = write_manifest(
+        tmp_path / "policy.yaml",
+        {
+            "schema_version": 1,
+            "exclude": [
+                {
+                    "pattern": str(noise),
+                    "category": "third_party_tools",
+                    "reason": "vendor wrapper, not an internal operational script",
+                }
+            ],
+        },
+    )
+    exit_code = inventory_main(
+        [
+            "--manifest",
+            str(manifest),
+            "--policy",
+            str(policy),
+            "--root",
+            str(root),
+        ]
+    )
+    assert exit_code == 0
+    inventory = json.loads(capsys.readouterr().out)
+    assert inventory["ok"] is True
+    assert inventory["policy"] == str(policy.resolve())
+    assert inventory["policy_rule_count"] == 1
+    assert inventory["counts"]["scanned"] == 3
+    assert inventory["counts"]["managed"] == 1
+    assert inventory["counts"]["ignored"] == 1
+    assert inventory["counts"]["unmanaged"] == 1
+    assert inventory["policy_categories"] == {"third_party_tools": 1}
+    noise_item = next(item for item in inventory["scripts"] if item["path"] == str(noise.resolve()))
+    assert noise_item["status"] == "ignored"
+    assert noise_item["policy_category"] == "third_party_tools"
+    assert noise_item["policy_reason"] == "vendor wrapper, not an internal operational script"
+    remaining_item = next(
+        item for item in inventory["scripts"] if item["path"] == str(remaining.resolve())
+    )
+    assert remaining_item["status"] == "unmanaged"
+
+    invalid_policy = write_manifest(
+        tmp_path / "bad-policy.yaml",
+        {"schema_version": 2, "exclude": []},
+    )
+    assert (
+        inventory_main(
+            ["--manifest", str(manifest), "--policy", str(invalid_policy), "--root", str(root)]
+        )
+        == 2
+    )
+    error_output = json.loads(capsys.readouterr().out)
+    assert error_output["ok"] is False
+    assert "schema_version must be 1" in error_output["error"]

@@ -46,6 +46,7 @@ evidence.
 | `AIOPS_REPOSITORY_ROOT` | Action Wrapper | 部署根目录，默认本仓库根目录；脚本目录由部署环境提供，不入库 |
 | `AIOPS_SCRIPT_MANIFEST` | Action Wrapper / script inventory | Optional machine-local YAML manifest mapping existing scripts to Actions; keep host paths in an untracked file such as `data/scripts-manifest.yaml`; template: [scripts.manifest.example.yaml](../deploy/scripts.manifest.example.yaml) |
 | `AIOPS_SCRIPT_ROOTS` | Script inventory CLI | Comma-separated default scan roots when `--root` is not supplied |
+| `AIOPS_SCRIPT_INVENTORY_POLICY` | Script inventory CLI | Optional YAML exclusion policy (`--policy` overrides it); matched non-managed scripts are reported as `ignored` with category/reason instead of `unmanaged` |
 | `AIOPS_STACKSTORM_RECOVERY_WEBHOOK_URL` | Approval recovery trigger | StackStorm `aiops/approval-recovery` webhook |
 | `AIOPS_NOTIFICATION_HUB_URL` / `AIOPS_NOTIFICATION_HUB_TOKEN` | Notification actions | Existing notification-hub `/notify` API |
 | `AIOPS_NOTIFICATION_CHANNEL` / `AIOPS_DASHBOARD_URL` | Notification template | Channel and handling link |
@@ -148,6 +149,25 @@ or `unreadable`, and `2` for invalid arguments or manifest errors. Files too
 large or host-specific to manage stay listed as unmanaged candidates for
 follow-up. High-risk scripts may be registered for contract and approval
 testing, but side-effect execution still requires explicit authorization.
+
+An optional machine-local screening policy can classify reviewed non-managed
+candidates instead of leaving them as `unmanaged` noise. Policy format:
+
+```yaml
+schema_version: 1
+exclude:
+  - pattern: "/usr/local/bin/vcf-*"
+    category: third_party_tools
+    reason: vendored scientific tool wrapper
+```
+
+`pattern` is matched against the resolved absolute script path with shell
+glob semantics (`fnmatch`). Managed scripts take precedence over policy rules;
+duplicates remain `duplicate` for canonical-copy review. The inventory output
+adds `policy`, `policy_rule_count`, `counts.ignored`, `policy_categories`, and
+per-script `policy_category` / `policy_reason` fields. Keep the real policy
+file under gitignored `data/` and pass `--policy data/scripts-inventory-policy.yaml`
+or set `AIOPS_SCRIPT_INVENTORY_POLICY`.
 
 ## Notification and callback flow
 
