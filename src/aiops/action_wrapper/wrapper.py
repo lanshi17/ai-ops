@@ -522,6 +522,80 @@ class ActionWrapper:
             )
         return self.execute(payload, cancel_event=cancel_event)
 
+    def validate_payload(self, payload: Any) -> tuple[dict[str, Any], int]:
+        """Validate an Action request without executing handlers or mutating state."""
+
+        started = time.perf_counter()
+        incident_id = ""
+        action = ""
+        target = ""
+        if isinstance(payload, dict):
+            incident_id = (
+                payload.get("incident_id")
+                if isinstance(payload.get("incident_id"), str)
+                else ""
+            )
+            action = payload.get("action") if isinstance(payload.get("action"), str) else ""
+            target = payload.get("target") if isinstance(payload.get("target"), str) else ""
+        try:
+            incident_id, action, target, params = self._validate_top_level(payload)
+            definition, machine = self._validate_action(action, target, params)
+            result = {
+                "valid": True,
+                "would_execute": False,
+                "action": definition.name,
+                "machine_id": machine.machine_id if machine is not None else None,
+                "risk_level": definition.risk_level,
+                "requires_human": definition.requires_human,
+                "auto_execute": definition.auto_execute,
+                "read_only": definition.read_only,
+                "deduplicate": definition.deduplicate,
+                "timeout_seconds": definition.timeout_seconds,
+                "category": definition.category,
+                "source_script": definition.source_script,
+            }
+            output = self._output(
+                success=True,
+                incident_id=incident_id,
+                action=action,
+                target=target,
+                result=redact_data(result),
+                error=None,
+                duration_ms=(time.perf_counter() - started) * 1000,
+            )
+            return output, EXIT_OK
+        except WrapperFailure as failure:
+            return self._fail_output(
+                failure,
+                incident_id=incident_id,
+                action=action,
+                target=target,
+                started=started,
+            )
+        except Exception as exc:  # noqa: BLE001 - CLI must always emit JSON
+            failure = WrapperFailure(
+                "INTERNAL_ERROR",
+                f"Unexpected wrapper error: {type(exc).__name__}",
+                EXIT_EXECUTION_FAILED,
+            )
+            return self._fail_output(
+                failure,
+                incident_id=incident_id,
+                action=action,
+                target=target,
+                started=started,
+            )
+
+    def validate_stdin(self, raw: str) -> tuple[dict[str, Any], int]:
+        try:
+            payload = json.loads(raw) if raw.strip() else None
+        except json.JSONDecodeError:
+            failure = WrapperFailure("VALIDATION_ERROR", "Input is not valid JSON", EXIT_VALIDATION)
+            return self._fail_output(
+                failure, incident_id="", action="", target="", started=time.perf_counter()
+            )
+        return self.validate_payload(payload)
+
 
 def format_single_json(output: dict[str, Any]) -> str:
     return json.dumps(output, ensure_ascii=False, separators=(",", ":"))

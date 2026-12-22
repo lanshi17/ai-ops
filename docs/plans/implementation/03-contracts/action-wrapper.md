@@ -54,3 +54,23 @@ Status: draft — owner approval pending.
 - `local` machines run the fixed-argv local executor. `ssh` machines connect with the configured user/port/key environment reference, run `sha256sum -- <path>` when a digest is declared (mismatch → `SCRIPT_INTEGRITY_ERROR`, exit 6), check existence otherwise, and run `bash` with every argument individually quoted via `shlex.quote`. No user-supplied shell command is accepted.
 - Idempotency keys canonicalise a resolved target to its `machine_id`, so calling the same machine through aliases cannot execute a dangerous Action twice. Output `target` remains the caller-supplied identifier.
 - `--list-actions` keeps the top-level `actions` list and adds `machines` plus `machine_actions` metadata for routed script Actions.
+
+## Preflight validation delta (draft, TASK-023)
+
+Status: draft — owner approval pending.
+
+- `ActionWrapper.validate_payload(payload)` / `validate_stdin(raw)` and CLI
+  `--validate-only` run the same input-contract, target/machine-route,
+  allowlist, disabled-machine, JSON Schema and unsafe-value validation as
+  execution, without invoking handlers or health checks, without reading or
+  writing the idempotency store, and with the CLI clearing
+  `action_state_db_path` so no state SQLite file is created.
+- Successful output uses the standard wrapper output envelope and sets
+  `result.valid: true`, `result.would_execute: false`, plus Action metadata
+  (`action`, `machine_id`, `risk_level`, `requires_human`, `auto_execute`,
+  `read_only`, `deduplicate`, `timeout_seconds`, `category`, `source_script`).
+  Failures use the same error envelope and exit codes (`2` validation, `3`
+  unknown action, `4` forbidden target). `--validate-only` is mutually
+  exclusive with `--list-actions`.
+- Preflight is advisory only: it does not check remote script files/digests
+  and never replaces approval or Runner allowlists.

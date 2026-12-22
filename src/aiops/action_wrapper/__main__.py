@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import replace
 from typing import Sequence
 
 from ..config import Settings
@@ -14,9 +15,17 @@ from .wrapper import ActionWrapper, format_single_json
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Unified AIOps Action Wrapper")
     parser.add_argument("--input", help="JSON input file (default: stdin)")
-    parser.add_argument("--list-actions", action="store_true", help="Print registry metadata")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list-actions", action="store_true", help="Print registry metadata")
+    mode.add_argument(
+        "--validate-only",
+        action="store_true",
+        help="Validate the request and print Action metadata without executing it",
+    )
     args = parser.parse_args(argv)
     settings = Settings.from_env()
+    if args.validate_only:
+        settings = replace(settings, action_state_db_path="")
     if args.list_actions:
         wrapper = ActionWrapper(settings=settings)
         sys.stdout.write(format_single_json(wrapper.catalog()) + "\n")
@@ -40,7 +49,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
     else:
         raw = sys.stdin.read()
-    output, exit_code = wrapper.execute_stdin(raw)
+    if args.validate_only:
+        output, exit_code = wrapper.validate_stdin(raw)
+    else:
+        output, exit_code = wrapper.execute_stdin(raw)
     sys.stdout.write(format_single_json(output) + "\n")
     return exit_code
 

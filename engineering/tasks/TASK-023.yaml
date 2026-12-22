@@ -1,0 +1,17 @@
+schema_version: 1
+id: TASK-023
+type: feature
+objective: 为 Action Wrapper 增加 --validate-only/validate_payload 无副作用预检，复用契约/路由/Schema/安全校验并返回 Action 元数据。
+acceptance:
+- validate_payload/validate_stdin 复用输入、目标/机器路由、Schema、危险字符校验；成功输出 would_execute=false 与风险/审批/只读/超时/来源/机器元数据，失败用既有 2/3/4 错误码；不调用 handler/health/idempotency。
+- CLI --validate-only 与 --list-actions 互斥，支持 --input/stdin；JSON/读取错误统一失败 JSON exit 2；禁用 action_state_db_path 不创建 state DB。
+- 测试覆盖合法/参数错误/未知 Action/未授权 target/危险字符/malformed JSON/机器路由/禁用机器/输出 schema；本机 host.auto_clean.apply 预检 high/requires_human、无执行与 state DB。
+- 文档/动作契约/任务/证据/全量 pytest/真实机器/Postgres/文档检查/Compose/EPE verify 并提交；审批缺失如实记录。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-EXECUTION
+- TASK-023
+changeset: CHANGE-023
+status: planned
+revision: 1

@@ -501,8 +501,9 @@ invalid ID, timeout, connection failure). The CLI accepts `--machine-id`,
 
 ## Database migrations and backup
 
-Apply the idempotent PostgreSQL migrations (`0001_initial.sql` and
-`0002_multi_user_machines.sql`) before starting the API:
+Apply the idempotent PostgreSQL migrations (`0001_initial.sql`,
+`0002_multi_user_machines.sql`, `0003_machine_scope.sql`,
+`0004_machine_inventory_snapshots.sql`) before starting the API:
 
 ```bash
 python -m aiops.migrate --database-url "$AIOPS_DATABASE_URL"
@@ -558,6 +559,16 @@ AIOPS_SCRIPT_MANIFEST=data/scripts-manifest.yaml \
 AIOPS_ALLOWED_TARGETS=local \
 .venv/bin/python -m aiops.action_wrapper --list-actions
 
+# Side-effect-free preflight: validates contract fields, target/action
+# registration, machine routing, schema and unsafe-value rules; returns
+# metadata (risk/requires_human/read_only/timeout/source_script) and
+# result.would_execute=false. It never runs handlers/health checks or writes
+# idempotency state, and does not replace approval.
+printf '%s\n' '{"incident_id":"INC-2026-REAL0001","action":"host.auto_clean.apply","target":"local","params":{}}' |
+AIOPS_SCRIPT_MANIFEST=data/scripts-manifest.yaml \
+AIOPS_ALLOWED_TARGETS=local \
+.venv/bin/python -m aiops.action_wrapper --validate-only
+
 # Run a registered read-only Action with the unified JSON contract.
 printf '%s\n' '{"incident_id":"INC-2026-REAL0001","action":"network.status","target":"local","params":{}}' |
 AIOPS_SCRIPT_MANIFEST=data/scripts-manifest.yaml \
@@ -583,6 +594,22 @@ or `unreadable`, and `2` for invalid arguments or manifest errors. Files too
 large or host-specific to manage stay listed as unmanaged candidates for
 follow-up. High-risk scripts may be registered for contract and approval
 testing, but side-effect execution still requires explicit authorization.
+
+`--validate-only` (or `ActionWrapper.validate_payload`/`validate_stdin`) shares
+the exact validation path used before execution: top-level fields,
+`incident_id`/`action`/`target` syntax, target allowlist and per-machine
+routing/disabled-machine checks, Action JSON Schema, free-text field policy
+and shell-metacharacter rejection. Success returns the normal wrapper output
+shape with `result.valid: true`, `result.would_execute: false`, and Action
+metadata including `machine_id` (when routed), `risk_level`,
+`requires_human`, `auto_execute`, `read_only`, `deduplicate`,
+`timeout_seconds`, `category` and `source_script`; failure uses the same exit
+codes as execution (`2` validation, `3` unknown action, `4` forbidden target).
+It does not invoke handlers or health checks, does not read/write the
+idempotency store, and the CLI disables the action-state DB path so no SQLite
+file is created. `--validate-only` is mutually exclusive with
+`--list-actions`. It does not verify remote host script existence/hash or
+grant execution permission.
 
 An optional machine-local screening policy can classify reviewed non-managed
 candidates instead of leaving them as `unmanaged` noise. Policy format:

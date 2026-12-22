@@ -1,0 +1,86 @@
+schema_version: 1
+id: EVIDENCE-025
+run_id: RUN-20261222-task023
+task_id: TASK-023
+changeset_id: CHANGE-023
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-EXECUTION
+- TASK-023
+checker: pytest+postgres+local-preflight
+checker_version: 9.2.0/postgres16
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T14:50:14Z'
+finished_at: '2026-12-22T14:50:20Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 35c27c1cbcf1a889aa51c2ade345c35fb5fa935489a15851647e08d8c2ed56a0
+  - path: docs/operations.md
+    sha256: 97fd59cfcb393081d01a11dab6b18d45e526a682ef9a46822b30acf2272665dd
+  - path: docs/plans/implementation/03-contracts/action-wrapper.md
+    sha256: dda7cf5de903bccae46d9af482f76eb9cd38d14d2ca6a2d29879128abf276dc7
+  - path: src/aiops/action_wrapper/__main__.py
+    sha256: 3de142e64e2712cc9361d59b75aef59022c95a98d09ef29b11458b0431d2dc8b
+  - path: src/aiops/action_wrapper/wrapper.py
+    sha256: df3a90a5d0d795ea8adf8cc63fdbef45dd71e86bdd569abdb83076137dc47211
+  - path: tests/test_action_preflight.py
+    sha256: 5df1b4a0e77ff0e569864baf1d5232cfb8029f9da1fd96171b30d38104935163
+  digest: 509bf35b17142e91ac4a9c78d3b2044910085165217ea6792d5c6dc9bb66614a
+artifacts:
+- path: data/full-pytest-task023.log
+  sha256: fc5d74c69818b4606b55e504cc2176145173d772c11a59db5b90ffd6583b92f7
+  ephemeral: false
+- path: data/focused-task023.log
+  sha256: 8589791e593ab3a964bb85bc1da3f067ffa950d12fae94091e0ac7fd3a6cb596
+  ephemeral: false
+- path: data/machine-real-task023.log
+  sha256: 5f275d7b65869de7a2aa4435c2acfc52f2e38568c3ae6c50edcff3e1e2bf7ddd
+  ephemeral: false
+- path: data/postgres-task023.log
+  sha256: 3d5e3cbcf15c41076bcc3be779fba7467b4ea56050062354fc2e43da30f561ff
+  ephemeral: false
+- path: data/local-preflight-task023.log
+  sha256: 6ddee671d11a461c2745748bd308b33d8479788c412abb5ca19401c4b9e1c415
+  ephemeral: false
+- path: data/local-preflight-task023.json
+  sha256: 3a742c7256de3ca81211bb5071f0059191c9491ada92580c45307bc03b2aa736
+  ephemeral: false
+- path: data/local-preflight-task023-bad.json
+  sha256: cb50cc4e533b71455b5734426e7d33ab0259af8c0f160e6793a248bd6fbdc51b
+  ephemeral: false
+- path: data/local-preflight-task023-verify.json
+  sha256: 385f2c49431f102b734e22975ac9737804e8d59fc6cb2c6e5d557c4c0d52de0a
+  ephemeral: false
+- path: data/docs-check-task023.log
+  sha256: 9517346bf6822916558f1495af2ab9cb291c878bec7ab4d48cba71b4e2aeaf2a
+  ephemeral: false
+- path: data/epe-check-task023.txt
+  sha256: 5e808ad2be3c10ce48c260255cb1311a5e239f3d516da1fa1b364c45b2f9873e
+  ephemeral: false
+- path: data/epe-verify-task023.txt
+  sha256: c8f2b30887eca76ab967b49e0acf6b9d9bb60d73da5671d0f99c5b0450498c62
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: Action Wrapper preflight validation verified without handler execution, idempotency
+    writes, or state DB creation; real local gated action metadata checked only; no
+    host script execution or protected file reads
+provenance:
+  commit: fcd48fef61258de09f2bfc9f27e8ad1562f8c91d
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi
