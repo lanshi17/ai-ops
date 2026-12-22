@@ -18,6 +18,7 @@ from .machine_config import MachineConfigError, load_machine_registry
 from .runtime_binding import audit_runtime_bindings_from_map, inventory_map_from_document
 from .script_paths import ScriptManifestError
 from .script_inventory import InventoryPolicyError, build_inventory
+from .secret_scan import scan_report_scripts
 from .security import redact_text
 
 EXIT_OK = 0
@@ -205,6 +206,48 @@ def build_audit_incidents(report: dict[str, Any]) -> list[dict[str, Any]]:
                 ),
             },
         )
+
+    scan = report.get("secret_scan")
+    if isinstance(scan, dict):
+        blocked_paths = {
+            str(item.get("path"))
+            for item in report.get("scripts", [])
+            if isinstance(item, dict)
+            and item.get("status") == "ignored"
+            and item.get("policy_category") == "security_blocked"
+        }
+        secret_groups: dict[str, list[dict[str, Any]]] = {}
+        for finding in scan.get("findings", []):
+            if not isinstance(finding, dict):
+                continue
+            path = str(finding.get("path") or "")
+            if not path or path in blocked_paths:
+                continue
+            secret_groups.setdefault(path, []).append(
+                {
+                    "line": finding.get("line"),
+                    "kind": finding.get("kind"),
+                    "key": finding.get("key"),
+                    "severity": finding.get("severity"),
+                    "fingerprint": finding.get("fingerprint"),
+                }
+            )
+        for path in sorted(secret_groups):
+            key = "|".join(["secret-scan", machine_id, path])
+            add(
+                key,
+                severity="high",
+                alert_name="ScriptSecretFinding",
+                alert={
+                    "kind": "inline_secret_finding",
+                    "path": path,
+                    "findings": secret_groups[path],
+                    "recommended_action": (
+                        "Rotate the exposed credential, move it to an approved secret "
+                        "store/env reference, and review all copies before onboarding."
+                    ),
+                },
+            )
     return incidents
 
 
@@ -240,6 +283,7 @@ def build_machine_report(
     runtime_audit: bool = True,
     unit_dirs: Sequence[str | Path] | None = None,
     cron_dirs: Sequence[str | Path] | None = None,
+    secret_scan: bool = False,
 ) -> dict[str, Any]:
     if not MACHINE_ID_RE.fullmatch(machine_id or ""):
         raise MachineReportError("machine_id must match ^[a-z0-9][a-z0-9_.-]{0,63}$")
@@ -272,9 +316,17 @@ def build_machine_report(
     else:
         report["runtime_bindings"] = None
         report["runtime_ok"] = None
+    if secret_scan:
+        scan = scan_report_scripts(report)
+        report["secret_scan"] = scan
+        report["secret_ok"] = bool(scan["ok"])
+    else:
+        report["secret_scan"] = None
+        report["secret_ok"] = None
     report["ok"] = bool(
         report["inventory_ok"]
         and (report["runtime_ok"] is not False)
+        and (report["secret_ok"] is not False)
     )
     return report
 
@@ -468,6 +520,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Skip systemd/cron runtime binding audit",
     )
     parser.add_argument(
+        "--secret-scan",
+        action="store_true",
+        help="Scan inventory scripts for inline credential literals (masked metadata only)",
+    )
+    parser.add_argument(
         "--unit-dir",
         action="append",
         default=[],
@@ -544,6 +601,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             machine_registry_path=args.machine_registry,
             max_depth=args.max_depth,
             runtime_audit=not args.no_runtime_audit,
+            secret_scan=args.secret_scan,
             unit_dirs=args.unit_dir or None,
             cron_dirs=args.cron_dir or None,
         )
@@ -636,6 +694,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "report_ok": bool(report["ok"]),
         "inventory_ok": bool(report["inventory_ok"]),
         "runtime_ok": report["runtime_ok"],
+        "secret_ok": report["secret_ok"],
         "uploaded": True,
         "upload": {
             "inventory_summary": upload.get("inventory_summary"),

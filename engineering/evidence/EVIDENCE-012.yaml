@@ -1,0 +1,110 @@
+schema_version: 1
+id: EVIDENCE-012
+run_id: RUN-20261222-task010
+task_id: TASK-010
+changeset_id: CHANGE-010
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- MOD-DASHBOARD
+- CONTRACT-INCIDENT-API
+- TASK-010
+checker: pytest
+checker_version: 9.2.0
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T12:27:47Z'
+finished_at: '2026-12-22T12:27:52Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 2ce6e5ea835bd79e43a03aa7a6228171aad6f7eed0576b328b83fa9e8a616af4
+  - path: dashboard/app.js
+    sha256: 6ecbc668cb7bcda5b0b5de66488c75b3382525c3ee3d789aa4a9d1acc4599ccf
+  - path: dashboard/index.html
+    sha256: c2fac5de472abdbd91e9f6a97ac91951cea79b180decc59f6631789315b7e7e2
+  - path: docs/operations.md
+    sha256: e75f2f7b4cecf20dfb90ce68364ee02e8775c7b9a134ba4705c8261458ea363a
+  - path: docs/plans/implementation/03-contracts/incident-api.md
+    sha256: 1f66a994c3f21ef19465308f4b77bdbea3ccf98caf2fd0f122468095fa0969df
+  - path: engineering/epe.yaml
+    sha256: 9a8317f19f0de47ba85c5b65fbed590e2835b51758376fa738db36336530e3a8
+  - path: pyproject.toml
+    sha256: b31746c1a54ff403e4a9d5e2476e2e99f84592de6796483c1c99c9d8715b4573
+  - path: src/aiops/machine_report.py
+    sha256: 9d1a81142fb0e0c46b8985025f9ed521b7190a6ee446cf67dd706cc273af10ab
+  - path: src/aiops/machines.py
+    sha256: b534bc5152ff1789eec4ceca5364de8a028d50d67b4ccc5a05963e8107c73b11
+  - path: src/aiops/secret_scan.py
+    sha256: 41da456089d654e0c92ac6fe1a701429b9cb65151bbb676b0882474dc42039c9
+  - path: tests/test_machine_reporting.py
+    sha256: 92d3f8979948e96bd5e2a09aad644c29b0c30047e58709f30f5808a2fd03e6c7
+  - path: tests/test_multi_user_machine.py
+    sha256: f47736430967e37180ebaad306c329b7efb1649691f0b7876df9d1e5e95a83f4
+  - path: tests/test_pack_and_dashboard.py
+    sha256: c554bd00db7fd6d88ceb08d77952fceb3980f4fd102a3eafc38e74ecf28044be
+  - path: tests/test_secret_scan.py
+    sha256: 161b2434a33c06deccff0fe35dffa739052dd632948af977120c2a9bf4bfae12
+  digest: f39ab1f68fa5db35500120cc93354ea854c5de79684b0852c4095ca4d5a7e0c3
+artifacts:
+- path: data/full-pytest-task010.log
+  sha256: b715eee127d3972b4fa254edbaedddf4f1aa8b0bc582b725a26a2f69f33bcedb
+  ephemeral: false
+- path: data/focused-task010.log
+  sha256: d1a58be555355a6bca90a9635ec1eeae9d9cc22b2bf4ec9f8f25a95168f2c067
+  ephemeral: false
+- path: data/machine-real-task010.log
+  sha256: 0eeb722aa88171ebb3c107cfba55a206744d75832e5497336d8f4b019610b22c
+  ephemeral: false
+- path: data/local-secret-scan.json
+  sha256: 001cd3c10bdd9d8faf93f0ed8ceadac7ddf72aedb5c9d6dd35ed71f850bd5b79
+  ephemeral: false
+- path: data/local-secret-scan.stdout
+  sha256: 001cd3c10bdd9d8faf93f0ed8ceadac7ddf72aedb5c9d6dd35ed71f850bd5b79
+  ephemeral: false
+- path: data/local-onboarding-task010.log
+  sha256: 1c0767d9067abad29712fb7201053ce42324c3cf60c5ab40141280b297bef994
+  ephemeral: false
+- path: data/local-machine-emit-task010-run1.json
+  sha256: 29552a2937fab343eb7f4a585f1b1e5e2c57d636df237cea696a1f360cd4e4ab
+  ephemeral: false
+- path: data/local-machine-emit-task010-run2.json
+  sha256: 5aaab5cf0143bc7efb6eaf1ecf53d466da83949a34c831804980e52af0bdbd72
+  ephemeral: false
+- path: data/local-machine-onboard-task010-state.json
+  sha256: a650097f6b5dff33415696630fc7578764aa1be7564a38d3bacca79218347aa3
+  ephemeral: false
+- path: data/local-machine-report.json
+  sha256: af4a394342805c17bc37e1577f0951adbdbc5e7ac6e8505ef97c9f9c8aa134d0
+  ephemeral: false
+- path: data/docs-check-task010.log
+  sha256: eca851aa2e7be054d72160cd5126c8cb73d3ffc12868a2a916668384156a3aad
+  ephemeral: false
+- path: data/epe-check-task010.txt
+  sha256: 5f656a228fa3498d2fe117003a1ad55ea745d37453bd70ee39dbc9fc9b64f00b
+  ephemeral: false
+- path: data/epe-verify-task010.txt
+  sha256: 2f814473dd6e32e6afe36327ca25679e08b5541e7b8fadcd3f7630e21ebb37ff
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: masked-only secret scan output; real host scan read scripts in memory and
+    emitted only paths/lines/keys; no values recorded; local API upload and two emit
+    runs deduplicated 5 existing incidents; no secret files or host changes
+provenance:
+  commit: 04661e8a1f5c2635aab415108ba0a0a00fab436f
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

@@ -37,6 +37,7 @@ managed:
     - src/aiops/machine_report.py
     - src/aiops/machines.py
     - src/aiops/runtime_binding.py
+    - src/aiops/secret_scan.py
     - src/aiops/script_inventory.py
     MOD-AI:
     - src/aiops/ai

@@ -390,6 +390,9 @@
       if (inventory && inventory.runtime_ok === false) {
         runtimeSuffix = " · runtime 异常(" + String(inventory.runtime_uncovered_count || 0) + ")";
       }
+      if (inventory && inventory.secret_ok === false) {
+        runtimeSuffix += " · secret 发现(" + String(inventory.secret_findings_count || 0) + ")";
+      }
       var inventoryText = inventory
         ? ((inventory.ok ? "一致" : "异常") + " · managed " + ((inventory.counts || {}).managed || 0) + runtimeSuffix)
         : "-";
@@ -486,7 +489,10 @@
       ["盘点一致", inventory.ok === undefined ? "-" : (inventory.ok ? "是" : "否")],
       ["Runtime", inventory.runtime_ok === undefined || inventory.runtime_ok === null
         ? "-"
-        : (inventory.runtime_ok ? "一致" : "异常(" + String(inventory.runtime_uncovered_count || 0) + ")")]
+        : (inventory.runtime_ok ? "一致" : "异常(" + String(inventory.runtime_uncovered_count || 0) + ")")],
+      ["凭据扫描", inventory.secret_ok === undefined || inventory.secret_ok === null
+        ? "-"
+        : (inventory.secret_ok ? "无发现" : "发现 " + String(inventory.secret_findings_count || 0) + " 条")]
     ];
     fields.forEach(function (pair) {
       var box = element("div");
@@ -495,6 +501,7 @@
       summary.appendChild(box);
     });
     renderMachineRuntime(scriptData);
+    renderMachineSecrets(scriptData);
     renderMachineScripts(scriptData);
   }
 
@@ -506,6 +513,14 @@
     byId("machine-runtime-findings").textContent = uncovered.length
       ? JSON.stringify(uncovered, null, 2)
       : (runtime ? "无未覆盖引用" : "暂无 runtime 审计数据");
+  }
+
+  function renderMachineSecrets(scriptData) {
+    var scan = (scriptData && scriptData.secret_scan) || null;
+    var findings = scan && Array.isArray(scan.findings) ? scan.findings : [];
+    byId("machine-secret-findings").textContent = scan
+      ? (findings.length ? JSON.stringify(findings, null, 2) : "未发现内联凭据")
+      : "未执行凭据扫描";
   }
 
   function renderMachineScripts(data) {
@@ -576,6 +591,7 @@
         "/scripts?" + buildMachineScriptQuery()
       );
       renderMachineRuntime(data);
+      renderMachineSecrets(data);
       renderMachineScripts(data);
     } catch (error) {
       byId("machine-script-total").textContent = "脚本加载失败: " + error.message;

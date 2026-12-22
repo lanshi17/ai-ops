@@ -235,6 +235,41 @@ deduplicates five local script-audit Incidents (three security-blocked, one
 runtime drift, one missing systemd script path), which remain visible in the
 Incident Dashboard for owner-approved remediation.
 
+### Masked inline-credential scanning
+
+Use the standalone scanner for a masked review without uploading anything, or
+add `--secret-scan` to `aiops-machine-report` to include the same masked
+section (`secret_scan` / `secret_ok`) in the uploaded report:
+
+```bash
+.venv/bin/python -m aiops.secret_scan \
+  --inventory data/machine-scripts-inventory-policy-resolved.json \
+  --output data/local-secret-scan.json
+
+.venv/bin/python -m aiops.machine_report \
+  --machine-id host-a \
+  --machine-registry data/machines.yaml \
+  --root ~/scripts --root /usr/local/bin \
+  --secret-scan --upload --emit-incidents --api-url http://127.0.0.1:8080
+```
+
+The scanner recognizes sensitive-key assignments (`password`, `secret`,
+`token`, `api_token`, `api_key`, `cookie_secret`, etc.) and common token
+prefixes, skips comments/env references/placeholders, and never writes matched
+values: findings contain only `path`, `line`, `kind`, `key`, `severity`, and
+`fingerprint`. CLI exit codes are `0` no findings, `1` findings, `2`
+usage/input error; `--inventory` and `--root` can be combined. The API strictly
+allowlists the masked finding fields and rejects any extra field such as
+`value` with 422, so raw credentials cannot be stored through the inventory
+endpoint. `--emit-incidents` creates a high `ScriptSecretFinding` Incident per
+unreviewed path (stable fingerprint, no values in alert), while paths already
+classified `security_blocked` skip secret Incident duplication. On the current
+control host the scan of 118 scripts produced 4 masked findings (three panel
+copies with key `secret` at line 33 and the update script with `api_token` at
+line 6); all are already `security_blocked`, so the existing 5 script-audit
+Incidents were deduplicated rather than duplicated, and no raw value was
+printed or stored.
+
 Incident creation accepts optional `machine_id`; if omitted, a target matching
 a registered machine ID/name/address/alias resolves to it. Unknown or disabled
 explicit machines return `MACHINE_NOT_FOUND`/`MACHINE_DISABLED`; unmatched

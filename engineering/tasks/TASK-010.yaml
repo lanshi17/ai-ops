@@ -1,0 +1,20 @@
+schema_version: 1
+id: TASK-010
+type: feature
+objective: 增加脱敏内联凭据扫描 CLI 与机器报告/API/Incident/Dashboard 集成，确保凭据值不输出、不入库、不进告警。
+acceptance:
+- aiops-secret-scan 支持 --inventory/--root，识别敏感键赋值/token 前缀并跳过注释/env 引用/占位符，仅输出 path/line/kind/key/severity/fingerprint，退出码 0/1/2，负向控制覆盖。
+- machine_report --secret-scan 报告 secret_scan/secret_ok 并影响综合 ok；API inventory 校验字段白名单，包含 value 等额外字段返回 422；旧报告兼容；摘要与 /scripts 暴露脱敏结果。
+- --emit-incidents 为未被 security_blocked 覆盖的 secret 路径生成高风险 ScriptSecretFinding Incident，已阻断路径不重复，alert 无密钥值；重复同步去重。
+- Dashboard 机器详情展示脱敏凭据 findings；真实本机 118 脚本扫描 4 条脱敏发现，上传后 secret_ok=false/4，5 个既有 Incident 两轮去重；无值泄露、不改主机/脚本/受保护文件。
+- 文档、测试、任务/证据、完整验证与提交同步，EPE 审批缺失如实记录。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- MOD-DASHBOARD
+- CONTRACT-INCIDENT-API
+- TASK-010
+changeset: CHANGE-010
+status: planned
+revision: 1

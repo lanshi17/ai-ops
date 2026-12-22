@@ -797,6 +797,31 @@ def test_machine_scripts_and_actions_catalog_api(tmp_path):
                 "references": [],
                 "ok": False,
             }
+            secret_scan = {
+                "schema_version": 1,
+                "generated_at": "2026-12-22T12:00:00Z",
+                "scanned_files": 3,
+                "findings_count": 1,
+                "findings": [
+                    {
+                        "path": "/home/ops/c.sh",
+                        "line": 2,
+                        "kind": "sensitive_assignment",
+                        "key": "password",
+                        "severity": "high",
+                        "fingerprint": "secret-scan-" + "d" * 24,
+                    }
+                ],
+                "unreadable": [
+                    {
+                        "path": "/usr/local/bin/send_sms.py",
+                        "error_type": "PermissionError",
+                    }
+                ],
+                "counts_by_severity": {"high": 1},
+                "counts_by_kind": {"sensitive_assignment": 1},
+                "ok": False,
+            }
             report = {
                 "schema_version": 1,
                 "machine_id": "host-catalog",
@@ -849,6 +874,8 @@ def test_machine_scripts_and_actions_catalog_api(tmp_path):
                 "inventory_ok": True,
                 "runtime_ok": False,
                 "runtime_bindings": runtime_bindings,
+                "secret_ok": False,
+                "secret_scan": secret_scan,
             }
             upload = client.post(
                 "/api/v1/machines/host-catalog/inventory",
@@ -857,6 +884,9 @@ def test_machine_scripts_and_actions_catalog_api(tmp_path):
             )
             assert upload.status_code == 200, upload.text
             assert upload.json()["inventory_summary"]["runtime_uncovered_count"] == 1
+            assert upload.json()["inventory_summary"]["secret_ok"] is False
+            assert upload.json()["inventory_summary"]["secret_findings_count"] == 1
+            assert upload.json()["inventory_summary"]["secret_unreadable_count"] == 1
 
             scripts = client.get(
                 "/api/v1/machines/host-catalog/scripts", headers=headers
@@ -875,8 +905,38 @@ def test_machine_scripts_and_actions_catalog_api(tmp_path):
             assert body["runtime_ok"] is False
             assert body["runtime_bindings"]["ok"] is False
             assert len(body["runtime_bindings"]["uncovered_references"]) == 1
+            assert body["secret_ok"] is False
+            assert body["secret_scan"]["findings_count"] == 1
+            assert body["secret_scan"]["findings"][0]["key"] == "password"
+            assert body["secret_scan"]["unreadable"][0]["error_type"] == "PermissionError"
             assert body["manifest_scripts"][0]["action"] == "test.echo"
             assert "scripts" in body and len(body["scripts"]) == 3
+
+            bad_secret_value = dict(
+                report,
+                secret_scan=dict(
+                    secret_scan,
+                    findings=[
+                        dict(
+                            secret_scan["findings"][0],
+                            value="synthetic-secret-must-not-be-stored",
+                        )
+                    ],
+                ),
+            )
+            rejected_secret = client.post(
+                "/api/v1/machines/host-catalog/inventory",
+                json=bad_secret_value,
+                headers=headers,
+            )
+            assert rejected_secret.status_code == 422
+            assert rejected_secret.json()["code"] == "VALIDATION_ERROR"
+            bad_secret_flag = dict(report, secret_ok=True)
+            assert client.post(
+                "/api/v1/machines/host-catalog/inventory",
+                json=bad_secret_flag,
+                headers=headers,
+            ).status_code == 422
 
             ignored = client.get(
                 "/api/v1/machines/host-catalog/scripts",

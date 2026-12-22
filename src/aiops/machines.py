@@ -46,6 +46,8 @@ INVENTORY_TOP_LEVEL_KEYS = {
     "inventory_ok",
     "runtime_ok",
     "runtime_bindings",
+    "secret_ok",
+    "secret_scan",
 }
 RUNTIME_BINDING_KEYS = {
     "schema_version",
@@ -58,6 +60,19 @@ RUNTIME_BINDING_KEYS = {
     "references",
     "ok",
 }
+SECRET_SCAN_KEYS = {
+    "schema_version",
+    "generated_at",
+    "scanned_files",
+    "findings_count",
+    "findings",
+    "unreadable",
+    "counts_by_severity",
+    "counts_by_kind",
+    "ok",
+}
+SECRET_FINDING_KEYS = {"path", "line", "kind", "key", "severity", "fingerprint"}
+SECRET_UNREADABLE_KEYS = {"path", "error_type"}
 
 
 def _clean_text(value: Any, field_name: str, *, max_length: int = 256) -> str:
@@ -118,6 +133,8 @@ class MachineService:
         report = inventory.report if isinstance(inventory.report, dict) else {}
         runtime = report.get("runtime_bindings")
         runtime_dict = runtime if isinstance(runtime, dict) else None
+        secret_scan = report.get("secret_scan")
+        secret_dict = secret_scan if isinstance(secret_scan, dict) else None
         return {
             "schema_version": inventory.schema_version,
             "generated_at": inventory.generated_at,
@@ -129,6 +146,17 @@ class MachineService:
             "runtime_uncovered_count": (
                 len(runtime_dict.get("uncovered_references", []))
                 if runtime_dict is not None
+                else None
+            ),
+            "secret_ok": report.get("secret_ok"),
+            "secret_findings_count": (
+                secret_dict.get("findings_count")
+                if secret_dict is not None
+                else None
+            ),
+            "secret_unreadable_count": (
+                len(secret_dict.get("unreadable", []))
+                if secret_dict is not None
                 else None
             ),
             "counts": inventory.counts,
@@ -611,6 +639,124 @@ class MachineService:
         generated_at = payload.get("generated_at")
         if generated_at is not None and not isinstance(generated_at, str):
             raise ApiError("VALIDATION_ERROR", "inventory generated_at must be a string")
+        secret_ok = payload.get("secret_ok")
+        if secret_ok is not None and not isinstance(secret_ok, bool):
+            raise ApiError("VALIDATION_ERROR", "secret_ok must be a boolean or null")
+        secret_scan = payload.get("secret_scan")
+        secret_selected: dict[str, Any] | None = None
+        if secret_scan is not None:
+            if not isinstance(secret_scan, dict):
+                raise ApiError(
+                    "VALIDATION_ERROR", "secret_scan must be an object or null"
+                )
+            unknown_secret = set(secret_scan) - SECRET_SCAN_KEYS
+            if unknown_secret:
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "secret_scan contains unknown fields",
+                    details={"unknown": sorted(unknown_secret)},
+                )
+            if secret_scan.get("schema_version") != 1:
+                raise ApiError(
+                    "VALIDATION_ERROR", "secret_scan schema_version must be 1"
+                )
+            secret_scan_ok = secret_scan.get("ok")
+            if not isinstance(secret_scan_ok, bool):
+                raise ApiError("VALIDATION_ERROR", "secret_scan ok must be a boolean")
+            scanned_files = secret_scan.get("scanned_files")
+            findings_count = secret_scan.get("findings_count")
+            for field_name, value in (
+                ("scanned_files", scanned_files),
+                ("findings_count", findings_count),
+            ):
+                if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        f"secret_scan {field_name} must be a non-negative integer",
+                    )
+            findings = secret_scan.get("findings")
+            if not isinstance(findings, list):
+                raise ApiError("VALIDATION_ERROR", "secret_scan findings must be a list")
+            for finding in findings:
+                if not isinstance(finding, dict):
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        "secret_scan findings entries must be objects",
+                    )
+                unknown_finding = set(finding) - SECRET_FINDING_KEYS
+                if unknown_finding:
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        "secret_scan finding contains unknown fields",
+                        details={"unknown": sorted(unknown_finding)},
+                    )
+                if set(finding) != SECRET_FINDING_KEYS:
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        "secret_scan finding fields must be exactly path, line, kind, key, severity, fingerprint",
+                    )
+                if not isinstance(finding.get("path"), str) or not finding["path"]:
+                    raise ApiError("VALIDATION_ERROR", "secret_scan finding path is invalid")
+                line = finding.get("line")
+                if isinstance(line, bool) or not isinstance(line, int) or line < 1:
+                    raise ApiError("VALIDATION_ERROR", "secret_scan finding line is invalid")
+                for text_key in ("kind", "key", "severity", "fingerprint"):
+                    if not isinstance(finding.get(text_key), str) or not finding[text_key]:
+                        raise ApiError(
+                            "VALIDATION_ERROR",
+                            f"secret_scan finding {text_key} is invalid",
+                        )
+            unreadable_secret = secret_scan.get("unreadable")
+            if not isinstance(unreadable_secret, list):
+                raise ApiError(
+                    "VALIDATION_ERROR", "secret_scan unreadable must be a list"
+                )
+            for item in unreadable_secret:
+                if not isinstance(item, dict) or set(item) - SECRET_UNREADABLE_KEYS:
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        "secret_scan unreadable entries contain unknown fields",
+                    )
+                if not isinstance(item.get("path"), str) or not item["path"]:
+                    raise ApiError(
+                        "VALIDATION_ERROR", "secret_scan unreadable path is invalid"
+                    )
+            for counts_key in ("counts_by_severity", "counts_by_kind"):
+                counts = secret_scan.get(counts_key)
+                if not isinstance(counts, dict) or not all(
+                    isinstance(key, str)
+                    and isinstance(value, int)
+                    and not isinstance(value, bool)
+                    and value >= 0
+                    for key, value in counts.items()
+                ):
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        f"secret_scan {counts_key} must map strings to non-negative integers",
+                    )
+            secret_scan_generated = secret_scan.get("generated_at")
+            if secret_scan_generated is not None and not isinstance(secret_scan_generated, str):
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "secret_scan generated_at must be a string or null",
+                )
+            secret_selected = {
+                "schema_version": 1,
+                "generated_at": secret_scan_generated,
+                "scanned_files": scanned_files,
+                "findings_count": findings_count,
+                "findings": findings,
+                "unreadable": unreadable_secret,
+                "counts_by_severity": secret_scan.get("counts_by_severity"),
+                "counts_by_kind": secret_scan.get("counts_by_kind"),
+                "ok": secret_scan_ok,
+            }
+            if secret_ok is None:
+                secret_ok = secret_scan_ok
+            elif secret_ok != secret_scan_ok:
+                raise ApiError(
+                    "VALIDATION_ERROR", "secret_ok does not match secret_scan ok"
+                )
         selected: dict[str, Any] = {
             "schema_version": 1,
             "machine_id": machine_id,
@@ -629,6 +775,8 @@ class MachineService:
             "inventory_ok": inventory_ok,
             "runtime_ok": runtime_ok,
             "runtime_bindings": runtime_selected,
+            "secret_ok": secret_ok,
+            "secret_scan": secret_selected,
         }
         return selected
 
@@ -765,6 +913,12 @@ class MachineService:
             "scripts": page,
             "manifest_scripts": report.get("manifest_scripts", []),
             "runtime_bindings": runtime if isinstance(runtime, dict) else None,
+            "secret_ok": report.get("secret_ok"),
+            "secret_scan": (
+                report.get("secret_scan")
+                if isinstance(report.get("secret_scan"), dict)
+                else None
+            ),
         }
 
     def list_machine_actions(

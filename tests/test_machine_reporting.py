@@ -456,9 +456,48 @@ def test_build_audit_incidents_is_stable_and_groups_security_copies():
                 "sha256": "d" * 64,
             },
         ],
+        "secret_scan": {
+            "schema_version": 1,
+            "generated_at": "2026-12-22T11:50:00Z",
+            "scanned_files": 2,
+            "findings_count": 3,
+            "findings": [
+                {
+                    "path": "/home/ops/secret-a.py",
+                    "line": 10,
+                    "kind": "sensitive_assignment",
+                    "key": "secret",
+                    "severity": "high",
+                    "fingerprint": "secret-scan-" + "1" * 24,
+                },
+                {
+                    "path": "/home/ops/other.sh",
+                    "line": 4,
+                    "kind": "sensitive_assignment",
+                    "key": "password",
+                    "severity": "high",
+                    "fingerprint": "secret-scan-" + "2" * 24,
+                },
+                {
+                    "path": "/home/ops/other.sh",
+                    "line": 8,
+                    "kind": "known_token_prefix",
+                    "key": "token_prefix",
+                    "severity": "high",
+                    "fingerprint": "secret-scan-" + "3" * 24,
+                },
+            ],
+            "unreadable": [],
+            "counts_by_severity": {"high": 3},
+            "counts_by_kind": {
+                "known_token_prefix": 1,
+                "sensitive_assignment": 2,
+            },
+            "ok": False,
+        },
     }
     incidents = build_audit_incidents(report)
-    assert len(incidents) == 6
+    assert len(incidents) == 7
     by_name: dict[str, list[dict]] = {}
     for incident in incidents:
         assert incident["source"] == "script-audit"
@@ -492,6 +531,17 @@ def test_build_audit_incidents_is_stable_and_groups_security_copies():
     drift = by_name["ScriptRuntimeDrift"]
     assert len(drift) == 1
     assert drift[0]["severity"] == "medium"
+    secret = by_name["ScriptSecretFinding"]
+    assert len(secret) == 1
+    assert secret[0]["severity"] == "high"
+    assert secret[0]["alert"]["path"] == "/home/ops/other.sh"
+    assert len(secret[0]["alert"]["findings"]) == 2
+    assert {
+        item["key"] for item in secret[0]["alert"]["findings"]
+    } == {"password", "token_prefix"}
+    assert all(
+        item["alert"].get("path") != "/home/ops/secret-a.py" for item in incidents
+    )
     assert len({item["fingerprint"] for item in incidents}) == len(incidents)
     assert [item["fingerprint"] for item in build_audit_incidents(report)] == [
         item["fingerprint"] for item in incidents
@@ -704,3 +754,54 @@ def test_machine_report_cli_emit_incidents_paths(tmp_path, monkeypatch, capsys):
     assert error_result["uploaded"] is True
     assert error_result["incidents_uploaded"] is False
     assert error_result["error"]["code"] == "UNAUTHENTICATED"
+
+
+def test_machine_report_secret_scan_flag_reports_masked_findings(tmp_path, capsys):
+    scripts, manifest, unit_dir, cron_dir = setup_workspace(tmp_path)
+    synthetic = "synthetic-inline-" + "credential-123456"
+    leaky = scripts / "leaky.py"
+    leaky.write_text(
+        'password = "' + synthetic + '"\n',
+        encoding="utf-8",
+    )
+    report = build_machine_report(
+        machine_id="secret-host",
+        roots=[scripts],
+        manifest_path=manifest,
+        unit_dirs=[unit_dir],
+        cron_dirs=[cron_dir],
+        secret_scan=True,
+    )
+    assert report["secret_ok"] is False
+    assert report["ok"] is False
+    scan = report["secret_scan"]
+    assert scan["findings_count"] == 1
+    assert scan["findings"][0]["path"] == str(leaky.resolve())
+    assert scan["findings"][0]["key"] == "password"
+    assert synthetic not in json.dumps(report, ensure_ascii=False)
+
+    code = main(
+        [
+            "--machine-id",
+            "secret-host",
+            "--manifest",
+            str(manifest),
+            "--root",
+            str(scripts),
+            "--unit-dir",
+            str(unit_dir),
+            "--cron-dir",
+            str(cron_dir),
+            "--secret-scan",
+        ]
+    )
+    assert code == EXIT_ISSUES
+    stdout = capsys.readouterr().out
+    assert synthetic not in stdout
+    parsed = json.loads(stdout)
+    assert parsed["secret_ok"] is False
+    assert parsed["secret_scan"]["findings_count"] == 1
+    assert any(
+        item["alert"]["alert_name"] == "ScriptSecretFinding"
+        for item in build_audit_incidents(parsed)
+    )
