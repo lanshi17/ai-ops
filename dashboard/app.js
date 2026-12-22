@@ -903,6 +903,70 @@
       : "无不可读文件或重复组";
   }
 
+  function renderMachineHistory(data) {
+    var tbody = byId("machine-history-rows");
+    clearChildren(tbody);
+    var items = Array.isArray(data.items)
+      ? data.items
+      : (Array.isArray(data.events) ? data.events : []);
+    var total = Number(data.total || 0);
+    byId("machine-history-total").textContent =
+      "共 " + total + " 条盘点上报历史";
+    if (items.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "暂无盘点上报历史", "");
+      emptyCell.colSpan = 8;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    items.forEach(function (event) {
+      var details = event.details || {};
+      var counts = details.counts || {};
+      var row = element("tr");
+      row.appendChild(element("td", formatTime(event.created_at)));
+      row.appendChild(element("td", event.actor || "-"));
+      row.appendChild(element("td", formatTime(details.generated_at)));
+      row.appendChild(element("td",
+        details.ok === true ? "一致" : (details.ok === false ? "异常" : "-")));
+      row.appendChild(element("td",
+        details.runtime_ok === true
+          ? "一致"
+          : (details.runtime_ok === false
+            ? "异常(" + String(details.runtime_uncovered_count || 0) + ")"
+            : "-")));
+      row.appendChild(element("td",
+        details.masked_scan_ok === true
+          ? "无发现"
+          : (details.masked_scan_ok === false
+            ? "发现(" + String(details.masked_findings_count || 0) + ")"
+            : "-")));
+      row.appendChild(element("td",
+        details.action_catalog_count === undefined || details.action_catalog_count === null
+          ? "-"
+          : String(details.action_catalog_count)));
+      row.appendChild(element("td",
+        "scanned " + String(counts.scanned || 0) +
+        " / managed " + String(counts.managed || 0) +
+        " / unmanaged " + String(counts.unmanaged || 0)));
+      tbody.appendChild(row);
+    });
+  }
+
+  async function loadMachineHistory(machineId) {
+    try {
+      var data = await apiRequest(
+        "/api/v1/machines/" + encodeURIComponent(machineId) +
+        "/inventory/history?limit=20"
+      );
+      renderMachineHistory(data);
+    } catch (error) {
+      clearChildren(byId("machine-history-rows"));
+      byId("machine-history-total").textContent =
+        "盘点历史加载失败: " + error.message;
+    }
+  }
+
   function renderMachineScripts(data) {
     var tbody = byId("machine-script-rows");
     clearChildren(tbody);
@@ -1005,6 +1069,7 @@
     } catch (error) {
       setMessage("读取机器详情失败: " + error.message);
     }
+    loadMachineHistory(machineId);
     loadMachineActions(machineId);
   }
 

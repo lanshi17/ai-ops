@@ -1,0 +1,19 @@
+schema_version: 1
+id: TASK-019
+type: feature
+objective: 基于平台审计事件提供机器盘点上传历史 API 与 Dashboard 历史视图，并记录脱敏聚合摘要。
+acceptance:
+- 上传写入 machine_inventory_reported 审计事件带脱敏聚合摘要（masked_* 命名避开敏感词脱敏），无路径/findings/argv/密钥；旧事件兼容。
+- GET /machines/{id}/inventory/history 支持 limit 1-100/offset，倒序 items/events/total，过滤该机器事件，未知机器 404，遵循 machine_scope。
+- Dashboard 机器详情展示盘点历史表；静态/Node 测试与 Chromium E2E 验证种子历史记录与摘要，无 console error。
+- 本机最新历史含 120/18/0/102/1/21、action_catalog_count=21、masked_findings_count=4、runtime_uncovered=1；/actions 21、5 Incident 去重；无敏感字段/占位符。
+- 文档/契约/任务/证据/完整验证/提交同步，EPE 审批缺失如实记录。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- MOD-DASHBOARD
+- TASK-019
+changeset: CHANGE-019
+status: planned
+revision: 1

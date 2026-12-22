@@ -135,6 +135,25 @@
       <pre id="machine-secret-findings" class="code-block"></pre>
       <h3>不可读文件与重复组</h3>
       <pre id="machine-inventory-notes" class="code-block"></pre>
+      <h3>盘点上报历史</h3>
+      <p id="machine-history-total" class="status-message" role="status"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>接收时间</th>
+              <th>操作者</th>
+              <th>生成时间</th>
+              <th>盘点</th>
+              <th>Runtime</th>
+              <th>凭据</th>
+              <th>Actions</th>
+              <th>摘要</th>
+            </tr>
+          </thead>
+          <tbody id="machine-history-rows"></tbody>
+        </table>
+      </div>
       <h3>脚本盘点</h3>
       <form id="machine-script-filters" class="filters">
         <label>Status <input id="machine-filter-status" type="text" placeholder="managed / ignored / duplicate"></label>

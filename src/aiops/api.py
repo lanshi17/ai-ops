@@ -854,6 +854,19 @@ def create_app(
         _require_machine_access(principal, machine_id)
         return machines.get_inventory(machine_id)
 
+    @app.get("/api/v1/machines/{machine_id}/inventory/history")
+    def machine_inventory_history(
+        machine_id: str,
+        limit: int = Query(default=50, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
+        return machines.list_inventory_history(
+            machine_id, limit=limit, offset=offset
+        )
+
     @app.get("/api/v1/machines/{machine_id}/scripts")
     def list_machine_scripts(
         machine_id: str,

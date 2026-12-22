@@ -355,6 +355,10 @@ curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
 # script source or secret values.
 curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
   "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/actions"
+
+# Redacted aggregate history of inventory uploads for this machine.
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/inventory/history?limit=20"
 ```
 
 `scripts` accepts `status`, `policy_category`, `q`, `limit` (1–500), `offset`
@@ -392,6 +396,26 @@ control host inventory is 120 scanned / 18 managed / 0 duplicate / 0 unmanaged
 / 102 policy-ignored / 1 unreadable (`root_owned_dependency`) / 21 manifest-ok,
 9 raw duplicate groups (0 unreviewed); the uploaded report carries 21 sanitized
 `action_catalog` entries and `/actions` reads them from the inventory report.
+
+`GET /api/v1/machines/{id}/inventory/history?limit=&offset=` (limit 1–100)
+returns newest-first `items`/`events`, `total`, `limit` and `offset` from
+`platform_audit_events` entries with action `machine_inventory_reported` for
+that machine; unknown machines return 404 and the endpoint follows
+`machine_scope` like other machine reads. Each `details` object contains only
+redacted aggregate metadata: `ok`, `inventory_ok`, `counts`, `policy_categories`,
+`unreadable_policy_categories`, `unreadable_count`, `runtime_ok`,
+`runtime_uncovered_count`, `masked_scan_ok`, `masked_findings_count`,
+`masked_unreadable_count`, `action_catalog_count`, `duplicate_groups`,
+`unreviewed_duplicate_groups` and `generated_at` (never script paths, findings,
+argv or secret values). `masked_*` names deliberately avoid platform sensitive
+key patterns so aggregate booleans/counts are not replaced by `[REDACTED]`.
+Existing older audit events with only `ok`/`counts`/`generated_at` remain
+readable; the Dashboard history table shows `-` for unavailable fields. On the
+current control host the newest entry reports the 120-script inventory summary
+with `action_catalog_count=21`, `masked_findings_count=4`,
+`runtime_uncovered_count=1`, `unreadable_count=1`,
+`duplicate_groups=9`/`unreviewed_duplicate_groups=0` and the same 5
+script-audit Incidents deduplicated.
 
 Incident detail in the Dashboard shows the raw `alert` audit payload (including
 script-audit path/unit/reason/recommended action metadata), a “查看机器详情”

@@ -23,7 +23,7 @@ from .machine_config import (
     load_machine_registry,
 )
 from .models import Machine, MachineInventory
-from .platform_audit import record_platform_event
+from .platform_audit import list_platform_events, record_platform_event
 from .runners.base import HOST_RE
 from .security import as_utc, isoformat_z, utcnow
 
@@ -988,7 +988,35 @@ class MachineService:
             resource_id=machine.machine_id,
             details={
                 "ok": bool(report["ok"]),
+                "inventory_ok": report.get("inventory_ok", bool(report["ok"])),
                 "counts": report["counts"],
+                "policy_categories": report["policy_categories"],
+                "unreadable_policy_categories": report.get(
+                    "unreadable_policy_categories", {}
+                ),
+                "unreadable_count": len(report.get("unreadable", [])),
+                "runtime_ok": report.get("runtime_ok"),
+                "runtime_uncovered_count": (
+                    len(report.get("runtime_bindings", {}).get("uncovered_references", []))
+                    if isinstance(report.get("runtime_bindings"), dict)
+                    else None
+                ),
+                "masked_scan_ok": report.get("secret_ok"),
+                "masked_findings_count": (
+                    report.get("secret_scan", {}).get("findings_count")
+                    if isinstance(report.get("secret_scan"), dict)
+                    else None
+                ),
+                "masked_unreadable_count": (
+                    len(report.get("secret_scan", {}).get("unreadable", []))
+                    if isinstance(report.get("secret_scan"), dict)
+                    else None
+                ),
+                "action_catalog_count": len(report.get("action_catalog", [])),
+                "duplicate_groups": report["counts"].get("duplicate_groups"),
+                "unreviewed_duplicate_groups": report["counts"].get(
+                    "unreviewed_duplicate_groups"
+                ),
                 "generated_at": report.get("generated_at"),
             },
             request_id=request_id,
@@ -1015,6 +1043,24 @@ class MachineService:
             "summary": self._inventory_summary(inventory),
             "machine": self.machine_to_dict(machine, inventory),
         }
+
+    def list_inventory_history(
+        self,
+        machine_id: str,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        result = list_platform_events(
+            self.session,
+            action="machine_inventory_reported",
+            resource_type="machine",
+            resource_id=machine.machine_id,
+            limit=limit,
+            offset=offset,
+        )
+        return {"machine_id": machine.machine_id, **result}
 
     def list_machine_scripts(
         self,

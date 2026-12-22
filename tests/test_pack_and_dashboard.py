@@ -170,6 +170,9 @@ def test_dashboard_assets_and_serving(client):
         "machine-runtime-findings",
         "machine-secret-findings",
         "machine-inventory-notes",
+        "盘点上报历史",
+        "machine-history-total",
+        "machine-history-rows",
         "用户与 Token 管理",
         "user-admin-panel",
         "user-create-form",
@@ -208,6 +211,9 @@ def test_dashboard_assets_and_serving(client):
     assert "machine-inventory-notes" in js_text
     assert "unreadable_policy_categories" in js_text
     assert "duplicate_groups" in js_text
+    assert "machine-history-rows" in js_text
+    assert "/inventory/history" in js_text
+    assert "renderMachineHistory" in js_text
     assert "/ack" in js_text
     assert "/resolve" in js_text
     assert "manual_close" in js_text

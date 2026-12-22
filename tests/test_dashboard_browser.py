@@ -360,7 +360,8 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             page.wait_for_function(
                 "document.querySelector('#machine-detail-title').textContent.includes('ui-host')"
                 " && document.querySelectorAll('#machine-script-rows tr').length === 3"
-                " && document.querySelectorAll('#machine-action-rows tr').length === 1",
+                " && document.querySelectorAll('#machine-action-rows tr').length === 1"
+                " && document.querySelector('#machine-history-rows').textContent.includes('scanned 3 / managed 1 / unmanaged 0')",
                 timeout=10000,
             )
             assert "/home/ops/missing.sh" in page.locator("#machine-runtime-findings").inner_text()
@@ -372,6 +373,9 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             assert '"unreviewed_paths"' in notes_text and "/home/ops/c.sh" in notes_text
             action_table = page.locator("#machine-action-rows").inner_text()
             assert "test.echo" in action_table and "否" in action_table
+            assert page.locator("#machine-history-total").inner_text() == "共 1 条盘点上报历史"
+            history_table = page.locator("#machine-history-rows").inner_text()
+            assert "scanned 3 / managed 1 / unmanaged 0" in history_table
             page.screenshot(path=str(screenshot_machine), full_page=True)
 
             page.locator("#machine-filter-status").fill("ignored")
