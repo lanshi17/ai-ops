@@ -459,8 +459,14 @@ differences. All three endpoints enforce
 `machine_scope` 403 and unknown machine 404 like the other machine reads.
 The Dashboard history table appends `首次上报` / `变更 +N/-M status K meta M
 manifest L catalog C counts D` / `无变更` from the aggregate audit summary when
-present; older events just
-show the prior summary. PostgreSQL migration `0004_machine_inventory_snapshots.sql`
+present; older events just show the prior summary. Each new inventory audit
+event also records the integer `snapshot_id` (no paths or secrets), and the
+Dashboard history table shows a Snapshot column with a “查看差异” button for
+that event. Clicking the button calls
+`GET /api/v1/machines/{id}/inventory/diff?to_snapshot_id=<id>` and displays the
+comparison JSON in the machine detail panel; for a machine's first snapshot the
+diff shows `available:false`. Old events without `snapshot_id` show `-` and no
+button. PostgreSQL migration `0004_machine_inventory_snapshots.sql`
 is idempotent; existing SQLite databases get the new table automatically via
 `create_all`.
 

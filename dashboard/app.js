@@ -915,7 +915,7 @@
     if (items.length === 0) {
       var emptyRow = element("tr");
       var emptyCell = element("td", "暂无盘点上报历史", "");
-      emptyCell.colSpan = 8;
+      emptyCell.colSpan = 9;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
       return;
@@ -945,6 +945,20 @@
         details.action_catalog_count === undefined || details.action_catalog_count === null
           ? "-"
           : String(details.action_catalog_count)));
+      var snapshotCell = element("td");
+      var snapshotId = details.snapshot_id;
+      if (Number.isInteger(snapshotId) && snapshotId > 0) {
+        snapshotCell.appendChild(element("span", String(snapshotId)));
+        var diffButton = element("button", "查看差异", "secondary machine-diff-button");
+        diffButton.type = "button";
+        diffButton.addEventListener("click", function () {
+          loadMachineDiff(data.machine_id || state.selectedMachineId, snapshotId);
+        });
+        snapshotCell.appendChild(diffButton);
+      } else {
+        snapshotCell.textContent = "-";
+      }
+      row.appendChild(snapshotCell);
       var change = details.inventory_changes || null;
       var changeSuffix = "";
       if (change) {
@@ -989,6 +1003,26 @@
       clearChildren(byId("machine-history-rows"));
       byId("machine-history-total").textContent =
         "盘点历史加载失败: " + error.message;
+    }
+  }
+
+  function renderMachineDiff(data) {
+    byId("machine-diff").textContent = JSON.stringify(data, null, 2);
+  }
+
+  async function loadMachineDiff(machineId, toSnapshotId) {
+    if (!machineId || !Number.isInteger(toSnapshotId) || toSnapshotId <= 0) {
+      byId("machine-diff").textContent = "差异加载失败: invalid snapshot id";
+      return;
+    }
+    try {
+      var data = await apiRequest(
+        "/api/v1/machines/" + encodeURIComponent(machineId) +
+        "/inventory/diff?to_snapshot_id=" + encodeURIComponent(String(toSnapshotId))
+      );
+      renderMachineDiff(data);
+    } catch (error) {
+      byId("machine-diff").textContent = "差异加载失败: " + error.message;
     }
   }
 
@@ -1082,6 +1116,7 @@
   async function openMachine(machineId) {
     state.selectedMachineId = machineId;
     byId("machine-detail-panel").classList.remove("hidden");
+    byId("machine-diff").textContent = "选择历史记录的“查看差异”显示快照对比";
     try {
       var results = await Promise.all([
         apiRequest("/api/v1/machines/" + encodeURIComponent(machineId)),

@@ -377,6 +377,13 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             history_table = page.locator("#machine-history-rows").inner_text()
             assert "scanned 3 / managed 1 / unmanaged 0" in history_table
             assert "首次上报" in history_table
+            assert page.locator("#machine-diff").inner_text() == "选择历史记录的“查看差异”显示快照对比"
+            page.locator("#machine-history-rows .machine-diff-button").click()
+            page.wait_for_function(
+                "document.querySelector('#machine-diff').textContent.includes('\"available\": false')",
+                timeout=10000,
+            )
+            assert "Snapshot" in page.locator("#machine-detail-panel .table-wrap").first.locator("thead").inner_text()
             page.screenshot(path=str(screenshot_machine), full_page=True)
 
             page.locator("#machine-filter-status").fill("ignored")

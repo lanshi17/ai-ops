@@ -173,6 +173,8 @@ def test_dashboard_assets_and_serving(client):
         "盘点上报历史",
         "machine-history-total",
         "machine-history-rows",
+        "快照差异",
+        "machine-diff",
         "用户与 Token 管理",
         "user-admin-panel",
         "user-create-form",
@@ -217,6 +219,10 @@ def test_dashboard_assets_and_serving(client):
     assert "inventory_changes" in js_text
     assert "scripts_metadata_changed" in js_text
     assert "action_catalog_changed" in js_text
+    assert "machine-diff" in js_text
+    assert "machine-diff-button" in js_text
+    assert "/inventory/diff?to_snapshot_id=" in js_text
+    assert "renderMachineDiff" in js_text
     assert "/ack" in js_text
     assert "/resolve" in js_text
     assert "manual_close" in js_text

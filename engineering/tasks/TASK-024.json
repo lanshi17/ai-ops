@@ -1,0 +1,22 @@
+{
+  "acceptance": [
+    "record_inventory 先保存/刷新快照再写审计事件，details 附加整数 snapshot_id；旧事件缺字段兼容；无路径/密钥泄漏。",
+    "Dashboard 历史表增加 Snapshot 列与查看差异按钮（textContent），点击调用 diff?to_snapshot_id= 并展示 JSON；打开机器重置提示；失败显示错误；静态/Node/E2E 覆盖。",
+    "本机真实上传 snapshot_id=6，历史最新事件 snapshot_id=6，旧 19 条可读；diff to=6 changed=false；5 Incident 去重；Actions 21；无 token 泄漏。",
+    "文档/契约/任务/证据/完整 pytest/真实机器/Postgres/文档检查/Compose/EPE verify 并提交。"
+  ],
+  "changeset": "CHANGE-024",
+  "id": "TASK-024",
+  "objective": "将盘点历史事件关联 snapshot_id，并在 Dashboard 机器详情提供快照列与“查看差异”按钮调用 /inventory/diff。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-ORCHESTRATION",
+    "MOD-INCIDENT",
+    "MOD-DASHBOARD",
+    "TASK-024"
+  ],
+  "type": "feature"
+}

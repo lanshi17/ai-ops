@@ -150,12 +150,14 @@ def test_inventory_history_tracks_uploads_and_redacts_details(client):
         headers=headers,
     )
     assert first.status_code == 200, first.text
+    first_snapshot = first.json()["snapshot_id"]
     second = client.post(
         "/api/v1/machines/host-history/inventory",
         json=_report("host-history", scanned=3, managed=2, with_gap=False),
         headers=headers,
     )
     assert second.status_code == 200, second.text
+    second_snapshot = second.json()["snapshot_id"]
     history = client.get(
         "/api/v1/machines/host-history/inventory/history", headers=headers
     )
@@ -180,6 +182,7 @@ def test_inventory_history_tracks_uploads_and_redacts_details(client):
     assert newest["details"]["masked_findings_count"] == 0
     assert newest["details"]["action_catalog_count"] == 0
     assert newest["details"]["unreadable_count"] == 0
+    assert newest["details"]["snapshot_id"] == second_snapshot
     assert older["details"]["counts"]["scanned"] == 2
     assert older["details"]["counts"]["unmanaged"] == 1
     assert older["details"]["runtime_ok"] is False
@@ -196,6 +199,7 @@ def test_inventory_history_tracks_uploads_and_redacts_details(client):
     assert older["details"]["unreviewed_duplicate_groups"] == 0
     assert older["details"]["inventory_ok"] is True
     assert older["details"]["ok"] is False
+    assert older["details"]["snapshot_id"] == first_snapshot
     rendered = json.dumps(body)
     assert "/home/ops" not in rendered
     assert "/usr/local/bin" not in rendered

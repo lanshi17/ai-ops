@@ -1207,6 +1207,27 @@ class MachineService:
         inventory.uploaded_at = now
         inventory.received_at = now
         machine.last_seen_at = now
+        report_sha256 = hashlib.sha256(
+            json.dumps(
+                report,
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+        snapshot = MachineInventorySnapshot(
+            machine_id=machine.machine_id,
+            generated_at=report.get("generated_at"),
+            ok=bool(report["ok"]),
+            counts=report["counts"],
+            policy_categories=report["policy_categories"],
+            uploaded_by=actor,
+            received_at=now,
+            report=report,
+            report_sha256=report_sha256,
+        )
+        self.session.add(snapshot)
+        self.session.flush()
         event = record_platform_event(
             self.session,
             actor=actor,
@@ -1246,31 +1267,11 @@ class MachineService:
                     "unreviewed_duplicate_groups"
                 ),
                 "inventory_changes": inventory_changes["summary"],
+                "snapshot_id": snapshot.id,
                 "generated_at": report.get("generated_at"),
             },
             request_id=request_id,
         )
-        report_sha256 = hashlib.sha256(
-            json.dumps(
-                report,
-                ensure_ascii=False,
-                sort_keys=True,
-                separators=(",", ":"),
-            ).encode("utf-8")
-        ).hexdigest()
-        snapshot = MachineInventorySnapshot(
-            machine_id=machine.machine_id,
-            generated_at=report.get("generated_at"),
-            ok=bool(report["ok"]),
-            counts=report["counts"],
-            policy_categories=report["policy_categories"],
-            uploaded_by=actor,
-            received_at=now,
-            report=report,
-            report_sha256=report_sha256,
-        )
-        self.session.add(snapshot)
-        self.session.flush()
         existing_snapshots = self.session.scalars(
             select(MachineInventorySnapshot)
             .where(MachineInventorySnapshot.machine_id == machine.machine_id)
