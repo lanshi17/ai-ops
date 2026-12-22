@@ -461,6 +461,56 @@ def test_inventory_policy_excludes_classified_noise_and_rejects_invalid(tmp_path
     assert "schema_version must be 1" in error_output["error"]
 
 
+def test_security_blocked_policy_overrides_duplicate_copy_classification(tmp_path, capsys):
+    root = tmp_path / "root"
+    root.mkdir()
+    secret_original = root / "secret-original.py"
+    secret_original.write_text("print('contains reviewed hardcoded secret')\n", encoding="utf-8")
+    secret_copy = root / "secret-copy.py"
+    secret_copy.write_text(
+        "print('contains reviewed hardcoded secret')\n", encoding="utf-8"
+    )
+    benign_a = root / "benign-a.sh"
+    benign_a.write_text("#!/usr/bin/env bash\necho benign\n", encoding="utf-8")
+    benign_b = root / "benign-b.sh"
+    benign_b.write_text("#!/usr/bin/env bash\necho benign\n", encoding="utf-8")
+    policy = write_manifest(
+        tmp_path / "policy-security.yaml",
+        {
+            "schema_version": 1,
+            "exclude": [
+                {
+                    "pattern": str(secret_copy),
+                    "category": "security_blocked",
+                    "reason": "hardcoded credential; duplicate copy must not be onboarded",
+                },
+                {
+                    "pattern": str(benign_b),
+                    "category": "dev_tooling",
+                    "reason": "non-security policy should remain duplicate until reviewed",
+                },
+            ],
+        },
+    )
+    exit_code = inventory_main(
+        ["--policy", str(policy), "--root", str(root)]
+    )
+    assert exit_code == 0
+    inventory = json.loads(capsys.readouterr().out)
+    assert inventory["ok"] is True
+    by_path = {item["path"]: item for item in inventory["scripts"]}
+    assert by_path[str(secret_copy.resolve())]["status"] == "ignored"
+    assert by_path[str(secret_copy.resolve())]["policy_category"] == "security_blocked"
+    assert "hardcoded credential" in by_path[str(secret_copy.resolve())]["policy_reason"]
+    assert by_path[str(secret_original.resolve())]["status"] == "duplicate"
+    assert by_path[str(benign_a.resolve())]["status"] == "duplicate"
+    assert by_path[str(benign_b.resolve())]["status"] == "duplicate"
+    assert "policy_category" not in by_path[str(benign_b.resolve())]
+    assert inventory["counts"]["ignored"] == 1
+    assert inventory["counts"]["duplicate"] == 3
+    assert inventory["policy_categories"] == {"security_blocked": 1}
+
+
 def test_runtime_binding_audit_detects_uncovered_and_classifies_references(tmp_path, capsys):
     scripts_dir = tmp_path / "scripts"
     scripts_dir.mkdir()

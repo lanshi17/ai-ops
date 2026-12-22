@@ -1,0 +1,92 @@
+schema_version: 1
+id: EVIDENCE-009
+run_id: RUN-20261222-task007
+task_id: TASK-007
+changeset_id: CHANGE-007
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- CONTRACT-INCIDENT-API
+- TASK-007
+checker: pytest
+checker_version: 9.2.0
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T11:59:35Z'
+finished_at: '2026-12-22T11:59:40Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 1ea10c2460f3f5215265e5b47078b805d055e3d65ae9f1f7ebcfa00f236bfafb
+  - path: docs/operations.md
+    sha256: ad8fa7161c2e5353d09e18288a3c80e0f9dd3397a94e06b5376da2014e64b950
+  - path: docs/plans/implementation/03-contracts/incident-api.md
+    sha256: c3aa474355094503b03d9ac8d64b0f654866757f977585e6f83106d24a0fb6d0
+  - path: src/aiops/machine_report.py
+    sha256: 5f42e27036316aac64f79e0c83aca6a1c743e1c8103159c2802fe93c63545e46
+  - path: src/aiops/script_inventory.py
+    sha256: 08254b183544d69ce71a8e976b37cd39c64778d39eb58ce8edef048f81646fca
+  - path: tests/test_machine_reporting.py
+    sha256: 95201041ea87dd0dd4b3cb0cedde0ec89577350b87a2088a95be5201845e7029
+  - path: tests/test_script_management.py
+    sha256: 1e506d87f4cecf56c3176eee329c4a204de558ab09d47769dc17004404fa1418
+  digest: 10d4dc871341026e210cfff971a9c6d72a9601b5a93c6aee5ba5cc4988aefbd0
+artifacts:
+- path: data/full-pytest-task007.log
+  sha256: fe03d7f3fd4ea4ba4c5ca8f174d75c345768accb2d9fef2d13bda40319465ac4
+  ephemeral: false
+- path: data/focused-task007.log
+  sha256: 95f349a502615d2f3cfa697941dcd7305ccb4f54eef801050b99d06b5146bff5
+  ephemeral: false
+- path: data/machine-real-task007.log
+  sha256: dcc36104aac23bd6822eac5b0bfe5769ba672ac2403df748ac07e2e05e68647b
+  ephemeral: false
+- path: data/local-onboarding-task007.log
+  sha256: a722ab9849037d1aadce9cab44a6e4c72222ef407f8bae633fc3e45ec9bfeb73
+  ephemeral: false
+- path: data/local-machine-emit-run1.json
+  sha256: b5f08ec94a75e49a47c8f00b48221818a622ff0581a164295e1ff5c2a7b03a64
+  ephemeral: false
+- path: data/local-machine-emit-run2.json
+  sha256: 5fe3386f964617c1b38a5a550c2594fca15deef26cbff455894c4520e8bbb40d
+  ephemeral: false
+- path: data/local-machine-onboard-task007-state.json
+  sha256: 7f23b0f9f8d387b0360f3ae91d26ea8ab0f0c23e9d9c83a6b3fa0a14069b0002
+  ephemeral: false
+- path: data/local-machine-report.json
+  sha256: acd53b68d3bd7ddc8315641485abb28ddb78e0c1060f99bef4a5a6743b84a5e8
+  ephemeral: false
+- path: data/local-machine-runtime-finding.json
+  sha256: 752b32551cdcb6d0fef537bcc4d87c178abecc9a6db4d4748fb83afe2710e866
+  ephemeral: false
+- path: data/docs-check-task007.log
+  sha256: 1a08019d908f6fcdc95a2b4ec20ece2e7788b67249b8ec4933f66c47d5e31edb
+  ephemeral: false
+- path: data/epe-check-task007.txt
+  sha256: 7b516db1b0fd120370f2b45b8a7373d3a638758de236e6fde14c5ed9542e0564
+  ephemeral: false
+- path: data/epe-verify-task007.txt
+  sha256: c385fa97277c1a9f461e672f227246c28748950837366bc886faf5b78dbc39c1
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: local SQLite onboarding on data/aiops.db; two upload+emit runs; first created
+    5 incidents, second deduplicated 5; temporary token from env not recorded; no
+    secret files read; no host/script/systemd modifications
+provenance:
+  commit: ad587b79bc4aceebf936d7089af220245f2b13a8
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

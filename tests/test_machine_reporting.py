@@ -17,7 +17,9 @@ from aiops.machine_report import (
     EXIT_USAGE,
     MachineReportError,
     UploadError,
+    build_audit_incidents,
     build_machine_report,
+    emit_machine_incidents,
     main,
     upload_machine_report,
 )
@@ -383,3 +385,322 @@ def test_machine_report_cli_upload_paths(tmp_path, monkeypatch, capsys):
     assert calls[0]["token"] == "synthetic-secret-value"
     assert calls[0]["timeout"] == 15.0
     assert calls[0]["report"]["machine_id"] == "test-host"
+
+
+def test_build_audit_incidents_is_stable_and_groups_security_copies():
+    report = {
+        "machine_id": "test-host",
+        "generated_at": "2026-12-22T11:50:00Z",
+        "runtime_bindings": {
+            "uncovered_references": [
+                {
+                    "source_type": "systemd",
+                    "unit": "/etc/systemd/system/gap.service",
+                    "directive": "ExecStart",
+                    "script_path_candidate": "/home/ops/missing.sh",
+                    "inventory_classification": "missing_path",
+                },
+                {
+                    "source_type": "cron",
+                    "file": "/etc/cron.d/jobs",
+                    "script_path_candidate": "/home/ops/drift.sh",
+                    "inventory_classification": "managed_drift",
+                },
+            ]
+        },
+        "manifest_scripts": [
+            {
+                "action": "test.read",
+                "path": "/home/ops/managed.sh",
+                "reference": "scripts/managed.sh",
+                "status": "drift",
+                "expected_sha256": "0" * 64,
+                "actual_sha256": "1" * 64,
+            },
+            {"action": "test.ok", "path": "/home/ops/ok.sh", "status": "ok"},
+        ],
+        "scripts": [
+            {
+                "path": "/home/ops/secret-a.py",
+                "status": "ignored",
+                "policy_category": "security_blocked",
+                "policy_reason": "hardcoded credential; do not onboard",
+                "sha256": "a" * 64,
+            },
+            {
+                "path": "/home/ops/secret-b.py",
+                "status": "ignored",
+                "policy_category": "security_blocked",
+                "policy_reason": "hardcoded credential; do not onboard",
+                "sha256": "a" * 64,
+            },
+            {
+                "path": "/home/ops/ddns.sh",
+                "status": "ignored",
+                "policy_category": "security_blocked",
+                "policy_reason": "hardcoded credential; do not onboard",
+                "sha256": "b" * 64,
+            },
+            {
+                "path": "/home/ops/route.sh",
+                "status": "ignored",
+                "policy_category": "runtime_drift",
+                "policy_reason": "installed copy differs",
+                "sha256": "c" * 64,
+            },
+            {
+                "path": "/home/ops/vendor.sh",
+                "status": "ignored",
+                "policy_category": "third_party_tools",
+                "policy_reason": "vendor",
+                "sha256": "d" * 64,
+            },
+        ],
+    }
+    incidents = build_audit_incidents(report)
+    assert len(incidents) == 6
+    by_name: dict[str, list[dict]] = {}
+    for incident in incidents:
+        assert incident["source"] == "script-audit"
+        assert incident["service"] == "script-management"
+        assert incident["target"] == "test-host"
+        assert incident["machine_id"] == "test-host"
+        assert incident["fingerprint"].startswith("script-audit-")
+        assert len(incident["fingerprint"]) == len("script-audit-") + 32
+        assert incident["alert"]["machine_id"] == "test-host"
+        by_name.setdefault(incident["alert"]["alert_name"], []).append(incident)
+
+    runtime = by_name["ScriptRuntimeReferenceUncovered"]
+    assert {item["alert"]["classification"] for item in runtime} == {
+        "missing_path",
+        "managed_drift",
+    }
+    assert {item["severity"] for item in runtime} == {"medium", "high"}
+    manifest = by_name["ScriptManifestIntegrityFailure"]
+    assert len(manifest) == 1
+    assert manifest[0]["severity"] == "high"
+    security = by_name["ScriptSecurityBlocked"]
+    assert len(security) == 2
+    assert {item["severity"] for item in security} == {"high"}
+    grouped = next(
+        item for item in security if item["alert"]["sha256"] == "a" * 64
+    )
+    assert grouped["alert"]["paths"] == [
+        "/home/ops/secret-a.py",
+        "/home/ops/secret-b.py",
+    ]
+    drift = by_name["ScriptRuntimeDrift"]
+    assert len(drift) == 1
+    assert drift[0]["severity"] == "medium"
+    assert len({item["fingerprint"] for item in incidents}) == len(incidents)
+    assert [item["fingerprint"] for item in build_audit_incidents(report)] == [
+        item["fingerprint"] for item in incidents
+    ]
+    # Vendor-policy scripts are not emitted; no raw secret value is present.
+    assert all(
+        item["alert"].get("path") != "/home/ops/vendor.sh"
+        and "/home/ops/vendor.sh" not in item["alert"].get("paths", [])
+        for item in incidents
+    )
+    assert all("d" * 64 not in json.dumps(item) for item in incidents)
+
+
+def test_emit_machine_incidents_create_dedup_and_error_paths():
+    incidents = [
+        {
+            "source": "script-audit",
+            "service": "script-management",
+            "target": "test-host",
+            "machine_id": "test-host",
+            "severity": "medium",
+            "fingerprint": "script-audit-" + "a" * 32,
+            "alert": {"alert_name": "First"},
+        },
+        {
+            "source": "script-audit",
+            "service": "script-management",
+            "target": "test-host",
+            "machine_id": "test-host",
+            "severity": "high",
+            "fingerprint": "script-audit-" + "b" * 32,
+            "alert": {"alert_name": "Second"},
+        },
+    ]
+    seen: list[dict] = []
+    responses = iter(
+        [
+            httpx.Response(
+                201,
+                json={
+                    "incident_id": "INC-2026-A",
+                    "fingerprint": incidents[0]["fingerprint"],
+                    "status": "RECEIVED",
+                    "severity": "medium",
+                    "duplicate": False,
+                },
+            ),
+            httpx.Response(
+                200,
+                json={
+                    "incident_id": "INC-2026-B",
+                    "fingerprint": incidents[1]["fingerprint"],
+                    "status": "RECEIVED",
+                    "severity": "high",
+                    "duplicate": True,
+                },
+            ),
+        ]
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(
+            {
+                "url": str(request.url),
+                "authorization": request.headers.get("Authorization"),
+                "body": json.loads(request.content.decode("utf-8")),
+            }
+        )
+        return next(responses)
+
+    result = emit_machine_incidents(
+        incidents,
+        api_url="http://api.test/",
+        token="synthetic-token",
+        transport=httpx.MockTransport(handler),
+    )
+    assert result["total"] == 2
+    assert result["created"] == 1
+    assert result["deduplicated"] == 1
+    assert [item["incident_id"] for item in result["items"]] == [
+        "INC-2026-A",
+        "INC-2026-B",
+    ]
+    assert all(
+        item["url"] == "http://api.test/api/v1/incidents"
+        and item["authorization"] == "Bearer synthetic-token"
+        for item in seen
+    )
+    assert [item["body"] for item in seen] == incidents
+
+    def no_requests(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("empty incident list must not call the API")
+
+    empty = emit_machine_incidents(
+        [],
+        api_url="http://api.test",
+        token="token",
+        transport=httpx.MockTransport(no_requests),
+    )
+    assert empty == {"total": 0, "created": 0, "deduplicated": 0, "items": []}
+
+    def reject(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            401,
+            json={"code": "UNAUTHENTICATED", "message": "Missing or invalid API token"},
+        )
+
+    with pytest.raises(UploadError) as exc_info:
+        emit_machine_incidents(
+            incidents[:1],
+            api_url="http://api.test",
+            token="bad-token",
+            transport=httpx.MockTransport(reject),
+        )
+    assert exc_info.value.code == "UNAUTHENTICATED"
+    assert exc_info.value.status_code == 401
+    assert "bad-token" not in exc_info.value.message
+
+    def broken(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection failed", request=request)
+
+    with pytest.raises(MachineReportError, match="incident request failed"):
+        emit_machine_incidents(
+            incidents[:1],
+            api_url="http://api.test",
+            token="token",
+            transport=httpx.MockTransport(broken),
+        )
+
+
+def test_machine_report_cli_emit_incidents_paths(tmp_path, monkeypatch, capsys):
+    scripts, manifest, unit_dir, cron_dir = setup_workspace(tmp_path)
+    base_args = [
+        "--machine-id",
+        "test-host",
+        "--manifest",
+        str(manifest),
+        "--root",
+        str(scripts),
+        "--unit-dir",
+        str(unit_dir),
+        "--cron-dir",
+        str(cron_dir),
+        "--api-url",
+        "http://api.test",
+        "--api-token-env",
+        "TEST_AIOPS_TOKEN",
+    ]
+    monkeypatch.setenv("TEST_AIOPS_TOKEN", "synthetic-secret-value")
+    missing_upload = main(base_args + ["--emit-incidents"])
+    assert missing_upload == EXIT_USAGE
+    assert "requires --upload" in json.loads(capsys.readouterr().out)["error"]
+
+    calls: list[dict] = []
+
+    def fake_upload(report, *, api_url, token, timeout):
+        calls.append({"kind": "upload", "report": report, "token": token})
+        return {
+            "inventory_summary": {"ok": True, "runtime_ok": True},
+            "latest_inventory": {"ok": True, "runtime_ok": True},
+        }
+
+    def fake_emit(incidents, *, api_url, token, timeout):
+        calls.append({"kind": "emit", "incidents": incidents, "token": token})
+        return {
+            "total": len(incidents),
+            "created": len(incidents),
+            "deduplicated": 0,
+            "items": [
+                {
+                    "incident_id": "INC-2026-EMIT",
+                    "fingerprint": item["fingerprint"],
+                    "created": True,
+                    "deduplicated": False,
+                }
+                for item in incidents
+            ],
+        }
+
+    monkeypatch.setattr(machine_report, "upload_machine_report", fake_upload)
+    monkeypatch.setattr(machine_report, "emit_machine_incidents", fake_emit)
+
+    hidden = scripts / "unmanaged.sh"
+    hidden.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    (unit_dir / "hidden.service").write_text(
+        f"[Service]\nExecStart=/bin/bash {hidden}\n",
+        encoding="utf-8",
+    )
+    code = main(base_args + ["--upload", "--emit-incidents"])
+    assert code == EXIT_ISSUES  # report has one uncovered runtime reference
+    stdout = capsys.readouterr().out
+    assert "synthetic-secret-value" not in stdout
+    result = json.loads(stdout)
+    assert result["uploaded"] is True
+    assert result["incidents"]["created"] == 1
+    assert result["incidents"]["items"][0]["incident_id"] == "INC-2026-EMIT"
+    assert [call["kind"] for call in calls] == ["upload", "emit"]
+    assert calls[1]["incidents"][0]["alert"]["kind"] == "runtime_binding_uncovered"
+    assert calls[1]["incidents"][0]["severity"] == "medium"
+
+    def fake_emit_error(incidents, *, api_url, token, timeout):
+        raise UploadError("UNAUTHENTICATED", "Missing or invalid API token", 401)
+
+    monkeypatch.setattr(machine_report, "emit_machine_incidents", fake_emit_error)
+    code_error = main(base_args + ["--upload", "--emit-incidents"])
+    assert code_error == EXIT_ISSUES
+    error_stdout = capsys.readouterr().out
+    assert "synthetic-secret-value" not in error_stdout
+    error_result = json.loads(error_stdout)
+    assert error_result["uploaded"] is True
+    assert error_result["incidents_uploaded"] is False
+    assert error_result["error"]["code"] == "UNAUTHENTICATED"

@@ -192,13 +192,13 @@ default `AIOPS_API_TOKEN`), never from a CLI argument or output log:
   --policy data/scripts-inventory-policy.yaml \
   --root ~/scripts --root /usr/local/bin \
   --output data/host-a-report.json \
-  --upload --api-url http://127.0.0.1:8080
+  --upload --emit-incidents --api-url http://127.0.0.1:8080
 ```
 
 The combined report keeps the inventory schema version 1 fields and adds
 `inventory_ok`, `runtime_ok`, `runtime_bindings`, and combined `ok`. Exit codes:
 `0` report and optional upload succeeded; `1` report has inventory/runtime
-issues or the API rejected the upload (report is still written to `--output`);
+issues or the API rejected the upload/incident request (report is still written to `--output`);
 `2` usage/config/manifest/transport error. The API validates
 `runtime_bindings` (schema version 1, reference/classification counts,
 uncovered list) and stores the summary; systemd/cron units referencing missing
@@ -208,6 +208,29 @@ untracked `data/machines.yaml` registers `lanshi-ms-7d99` (aliases `local`,
 `localhost`) with the existing `data/scripts-manifest.yaml`; the real local
 report and runtime finding are under gitignored `data/` and are not copied into
 this repository.
+
+`--emit-incidents` requires `--upload`; after the report upload succeeds, the
+CLI creates or deduplicates one Incident per actionable finding through
+`POST /api/v1/incidents` with `source=script-audit`,
+`service=script-management`, `target`/`machine_id` set to the machine ID, and a
+stable `script-audit-<digest>` fingerprint. Runtime uncovered references and
+`runtime_drift` policy items are `medium`; manifest drift/missing/unreadable
+and `security_blocked` policy items are `high`. Alert payloads carry only
+category/path/unit/report metadata and recommended actions — never secret
+values; the CLI prints created/deduplicated counts and never prints the Token.
+Re-running the report does not duplicate Incidents; it increments the existing
+Incident dedup count. This loop only records findings in the platform Incident
+lifecycle; it does not modify scripts, systemd units, or host state.
+
+Inventory screening policy precedence: managed manifest paths remain first;
+then a matching `security_blocked` policy rule is applied even for duplicate
+copies so credential-bearing duplicates cannot be hidden as ordinary
+duplicates; other policy categories still apply after duplicate review. On the
+current control host, the added rules classify known credential-bearing panel
+copies as `security_blocked`, and the generated report creates five local
+script-audit Incidents (three security-blocked, one runtime drift, one missing
+systemd script path), which remain visible in the Incident Dashboard for
+owner-approved remediation.
 
 Incident creation accepts optional `machine_id`; if omitted, a target matching
 a registered machine ID/name/address/alias resolves to it. Unknown or disabled
@@ -326,7 +349,10 @@ exclude:
 
 `pattern` is matched against the resolved absolute script path with shell
 glob semantics (`fnmatch`). Managed scripts take precedence over policy rules;
-duplicates remain `duplicate` for canonical-copy review. The inventory output
+`security_blocked` rules take precedence over duplicate classification so
+credential-bearing copies cannot hide as ordinary duplicates, while other
+policy categories still apply after duplicate review (duplicates remain
+`duplicate` for canonical-copy review). The inventory output
 adds `policy`, `policy_rule_count`, `counts.ignored`, `policy_categories`, and
 per-script `policy_category` / `policy_reason` fields. Keep the real policy
 file under gitignored `data/` and pass `--policy data/scripts-inventory-policy.yaml`

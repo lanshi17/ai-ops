@@ -1,0 +1,19 @@
+schema_version: 1
+id: TASK-007
+type: feature
+objective: 将机器脚本审计发现接入 Incident 生命周期，并让 security_blocked 策略优先于重复副本分类。
+acceptance:
+- 盘点策略中 security_blocked 规则优先于 duplicate 分类，managed 仍第一，其余策略仍在 duplicate 后；正负向测试覆盖。
+- 机器报告可转换为稳定 Incident payload（runtime uncovered、manifest 异常、security_blocked/runtime_drift），fingerprint 稳定且不含密钥值。
+- --emit-incidents 必须与 --upload 联用，通过环境变量 Token 调用 Incident API，返回创建/去重数量，错误返回明确退出码；测试覆盖。
+- 真实本机重新生成/上传报告并创建 5 个 script-audit Incident，重跑去重且不修改主机/脚本；不读取受保护 secret 文件。
+- 文档、任务、证据与完整验证同步，EPE 审批缺失时如实记录。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- CONTRACT-INCIDENT-API
+- TASK-007
+changeset: CHANGE-007
+status: planned
+revision: 1

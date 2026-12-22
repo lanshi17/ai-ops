@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -35,6 +36,176 @@ class UploadError(RuntimeError):
         self.code = code
         self.message = message
         self.status_code = status_code
+
+
+def _audit_fingerprint(key: str) -> str:
+    return "script-audit-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:32]
+
+
+def build_audit_incidents(report: dict[str, Any]) -> list[dict[str, Any]]:
+    """Translate actionable machine report findings into IncidentCreate payloads."""
+
+    machine_id = report.get("machine_id")
+    if not isinstance(machine_id, str) or not MACHINE_ID_RE.fullmatch(machine_id):
+        raise MachineReportError("report machine_id is invalid")
+    generated_at = report.get("generated_at") if isinstance(report.get("generated_at"), str) else None
+    incidents: list[dict[str, Any]] = []
+
+    def add(
+        key: str,
+        *,
+        severity: str,
+        alert_name: str,
+        alert: dict[str, Any],
+    ) -> None:
+        payload: dict[str, Any] = {
+            "source": "script-audit",
+            "service": "script-management",
+            "target": machine_id,
+            "machine_id": machine_id,
+            "severity": severity,
+            "fingerprint": _audit_fingerprint(key),
+            "alert": {
+                "alert_name": alert_name,
+                "machine_id": machine_id,
+                "report_generated_at": generated_at,
+                **alert,
+            },
+        }
+        if generated_at:
+            payload["occurred_at"] = generated_at
+        incidents.append(payload)
+
+    runtime = report.get("runtime_bindings")
+    if isinstance(runtime, dict):
+        for reference in runtime.get("uncovered_references", []):
+            if not isinstance(reference, dict):
+                continue
+            classification = str(reference.get("inventory_classification") or "unknown")
+            path = str(reference.get("script_path_candidate") or "")
+            source_type = str(reference.get("source_type") or "unknown")
+            locator = str(reference.get("unit") or reference.get("file") or "")
+            key = "|".join(
+                [
+                    "runtime",
+                    machine_id,
+                    source_type,
+                    locator,
+                    path,
+                    classification,
+                ]
+            )
+            add(
+                key,
+                severity=(
+                    "high"
+                    if classification in {"managed_drift", "script_not_in_inventory"}
+                    else "medium"
+                ),
+                alert_name="ScriptRuntimeReferenceUncovered",
+                alert={
+                    "kind": "runtime_binding_uncovered",
+                    "classification": classification,
+                    "path": path,
+                    "source_type": source_type,
+                    "locator": locator,
+                    "directive": reference.get("directive"),
+                    "recommended_action": (
+                        "Review the systemd/cron reference and remediate or record an "
+                        "owner-approved disposition; this audit did not modify the host."
+                    ),
+                },
+            )
+
+    for entry in report.get("manifest_scripts", []):
+        if not isinstance(entry, dict):
+            continue
+        status = entry.get("status")
+        if status not in {"drift", "missing", "unreadable"}:
+            continue
+        action = str(entry.get("action") or "")
+        path = str(entry.get("path") or "")
+        key = "|".join(["manifest", machine_id, action, path, str(status)])
+        add(
+            key,
+            severity="high",
+            alert_name="ScriptManifestIntegrityFailure",
+            alert={
+                "kind": "manifest_integrity",
+                "status": status,
+                "action": action,
+                "path": path,
+                "reference": entry.get("reference"),
+                "expected_sha256": entry.get("expected_sha256"),
+                "actual_sha256": entry.get("actual_sha256"),
+                "recommended_action": (
+                    "Review script integrity, update the manifest only after approval, "
+                    "and block execution until resolved."
+                ),
+            },
+        )
+
+    security_groups: dict[str, dict[str, Any]] = {}
+    for item in report.get("scripts", []):
+        if not isinstance(item, dict) or item.get("status") != "ignored":
+            continue
+        category = item.get("policy_category")
+        if category not in {"security_blocked", "runtime_drift"}:
+            continue
+        path = str(item.get("path") or "")
+        reason = item.get("policy_reason") or ""
+        if category == "security_blocked":
+            group = str(item.get("sha256") or path)
+            bucket = security_groups.setdefault(
+                group,
+                {
+                    "paths": set(),
+                    "reason": reason,
+                    "sha256": item.get("sha256"),
+                },
+            )
+            bucket["paths"].add(path)
+            if reason and not bucket["reason"]:
+                bucket["reason"] = reason
+            continue
+        key = "|".join(["policy", machine_id, category, path])
+        add(
+            key,
+            severity="medium",
+            alert_name="ScriptRuntimeDrift",
+            alert={
+                "kind": "runtime_drift",
+                "category": category,
+                "path": path,
+                "reason": reason,
+                "recommended_action": (
+                    "Review the installed script drift and approved canonical path; "
+                    "remediation requires owner approval."
+                ),
+            },
+        )
+
+    for group_key in sorted(security_groups):
+        bucket = security_groups[group_key]
+        paths = sorted(bucket["paths"])
+        key = "|".join(["policy", machine_id, "security_blocked", group_key])
+        add(
+            key,
+            severity="high",
+            alert_name="ScriptSecurityBlocked",
+            alert={
+                "kind": "security_blocked",
+                "category": "security_blocked",
+                "paths": paths,
+                "sha256": bucket["sha256"],
+                "reason": str(bucket["reason"])[:500],
+                "recommended_action": (
+                    "Rotate/remove hardcoded credentials and review all copies; do not "
+                    "onboard or execute until an owner-approved remediation is verified."
+                ),
+            },
+        )
+    return incidents
 
 
 def _resolve_manifest(
@@ -172,6 +343,91 @@ def upload_machine_report(
     return body
 
 
+def emit_machine_incidents(
+    incidents: list[dict[str, Any]],
+    *,
+    api_url: str,
+    token: str,
+    timeout: float = 15.0,
+    transport: httpx.BaseTransport | None = None,
+) -> dict[str, Any]:
+    if not token:
+        raise MachineReportError("API token is empty")
+    if timeout <= 0:
+        raise MachineReportError("timeout must be positive")
+    url = api_url.rstrip("/") + "/api/v1/incidents"
+    headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {token}",
+    }
+    created = 0
+    deduplicated = 0
+    items: list[dict[str, Any]] = []
+    try:
+        with httpx.Client(
+            transport=transport,
+            timeout=timeout,
+            trust_env=False,
+        ) as client:
+            for incident in incidents:
+                response = client.post(url, json=incident, headers=headers)
+                if response.status_code >= 400:
+                    code = "HTTP_ERROR"
+                    message = f"HTTP {response.status_code}"
+                    try:
+                        body = response.json()
+                    except ValueError:
+                        body = None
+                    if isinstance(body, dict):
+                        code = str(body.get("code") or code)
+                        message = str(body.get("message") or message)
+                    raise UploadError(
+                        code,
+                        redact_text(message, max_length=300),
+                        response.status_code,
+                    )
+                try:
+                    body = response.json()
+                except ValueError as exc:
+                    raise UploadError(
+                        "INVALID_RESPONSE",
+                        "incident response was not valid JSON",
+                        response.status_code,
+                    ) from exc
+                if not isinstance(body, dict):
+                    raise UploadError(
+                        "INVALID_RESPONSE",
+                        "incident response must be a JSON object",
+                        response.status_code,
+                    )
+                is_created = response.status_code == 201
+                if is_created:
+                    created += 1
+                else:
+                    deduplicated += 1
+                items.append(
+                    {
+                        "incident_id": body.get("incident_id"),
+                        "fingerprint": body.get("fingerprint") or incident.get("fingerprint"),
+                        "status": body.get("status"),
+                        "severity": body.get("severity") or incident.get("severity"),
+                        "created": is_created,
+                        "deduplicated": not is_created,
+                    }
+                )
+    except httpx.HTTPError as exc:
+        raise MachineReportError(
+            f"incident request failed: {type(exc).__name__}"
+        ) from exc
+    return {
+        "total": len(incidents),
+        "created": created,
+        "deduplicated": deduplicated,
+        "items": items,
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
@@ -230,6 +486,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Upload the report to /api/v1/machines/{machine_id}/inventory",
     )
     parser.add_argument(
+        "--emit-incidents",
+        action="store_true",
+        help=(
+            "Create/deduplicate Incidents for actionable findings after a successful "
+            "--upload"
+        ),
+    )
+    parser.add_argument(
         "--api-url",
         default=os.environ.get("AIOPS_INCIDENT_API_URL") or "http://127.0.0.1:8080",
         help="Incident API base URL (default: AIOPS_INCIDENT_API_URL or 127.0.0.1:8080)",
@@ -269,6 +533,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return fail(
             f"environment variable {args.api_token_env} is required with --upload"
         )
+    if args.emit_incidents and not args.upload:
+        return fail("--emit-incidents requires --upload")
     try:
         report = build_machine_report(
             machine_id=args.machine_id,
@@ -331,21 +597,57 @@ def main(argv: Sequence[str] | None = None) -> int:
     except MachineReportError as exc:
         return fail(str(exc))
 
+    incident_result: dict[str, Any] | None = None
+    if args.emit_incidents:
+        try:
+            incident_payloads = build_audit_incidents(report)
+            incident_result = emit_machine_incidents(
+                incident_payloads,
+                api_url=args.api_url,
+                token=token,
+                timeout=args.request_timeout,
+            )
+        except UploadError as exc:
+            sys.stdout.write(
+                json.dumps(
+                    {
+                        "ok": False,
+                        "machine_id": args.machine_id,
+                        "report_ok": report["ok"],
+                        "uploaded": True,
+                        "incidents_uploaded": False,
+                        "error": {
+                            "code": exc.code,
+                            "message": exc.message,
+                            "status_code": exc.status_code,
+                        },
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
+            return EXIT_ISSUES
+        except MachineReportError as exc:
+            return fail(str(exc))
+
+    output_payload: dict[str, Any] = {
+        "ok": bool(report["ok"]),
+        "machine_id": args.machine_id,
+        "report_ok": bool(report["ok"]),
+        "inventory_ok": bool(report["inventory_ok"]),
+        "runtime_ok": report["runtime_ok"],
+        "uploaded": True,
+        "upload": {
+            "inventory_summary": upload.get("inventory_summary"),
+            "latest_inventory": upload.get("latest_inventory"),
+        },
+        "report": report,
+    }
+    if incident_result is not None:
+        output_payload["incidents"] = incident_result
     sys.stdout.write(
         json.dumps(
-            {
-                "ok": bool(report["ok"]),
-                "machine_id": args.machine_id,
-                "report_ok": bool(report["ok"]),
-                "inventory_ok": bool(report["inventory_ok"]),
-                "runtime_ok": report["runtime_ok"],
-                "uploaded": True,
-                "upload": {
-                    "inventory_summary": upload.get("inventory_summary"),
-                    "latest_inventory": upload.get("latest_inventory"),
-                },
-                "report": report,
-            },
+            output_payload,
             ensure_ascii=False,
             sort_keys=True,
         )
