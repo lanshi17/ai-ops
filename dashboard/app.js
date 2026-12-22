@@ -945,10 +945,24 @@
         details.action_catalog_count === undefined || details.action_catalog_count === null
           ? "-"
           : String(details.action_catalog_count)));
+      var change = details.inventory_changes || null;
+      var changeSuffix = "";
+      if (change) {
+        if (change.available === false) {
+          changeSuffix = " · 首次上报";
+        } else if (change.changed === true) {
+          changeSuffix = " · 变更 +" + String(change.scripts_added || 0) +
+            "/-" + String(change.scripts_removed || 0) +
+            " status " + String(change.scripts_status_changed || 0) +
+            " counts " + String(change.counts_changes || 0);
+        } else {
+          changeSuffix = " · 无变更";
+        }
+      }
       row.appendChild(element("td",
         "scanned " + String(counts.scanned || 0) +
         " / managed " + String(counts.managed || 0) +
-        " / unmanaged " + String(counts.unmanaged || 0)));
+        " / unmanaged " + String(counts.unmanaged || 0) + changeSuffix));
       tbody.appendChild(row);
     });
   }

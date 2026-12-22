@@ -417,6 +417,45 @@ with `action_catalog_count=21`, `masked_findings_count=4`,
 `duplicate_groups=9`/`unreviewed_duplicate_groups=0` and the same 5
 script-audit Incidents deduplicated.
 
+Each successful inventory upload also stores a versioned snapshot in
+`machine_inventory_snapshots` (retained per machine up to the newest 20
+`SNAPSHOT_RETENTION` entries) and computes `inventory_changes` against the
+previous report: added/removed/changed-status scripts, manifest added/removed/
+changed actions, action catalog added/removed entries, count changes and
+runtime/masked-scan state flips. The upload response adds `snapshot_id` and
+`inventory_changes` (`available:false, first_report:true` on first upload);
+the platform audit history event retains only the aggregate
+`inventory_changes` summary (no script paths). Query retained snapshots and
+diffs with:
+
+```bash
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/inventory/snapshots?limit=20"
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/inventory/snapshots/1"
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/inventory/diff"
+```
+
+`/inventory/snapshots` accepts `limit` (1–100) and `offset`, returns sanitized
+snapshot summaries (`snapshot_id`, `received_at`, `generated_at`, `ok`,
+`counts`, `policy_categories`, `uploaded_by`, `report_sha256`) without the
+full report; the detail endpoint returns the stored report JSON for authorized
+machine readers. `/inventory/diff` compares the newest two snapshots by
+default, or explicit `from_snapshot_id`/`to_snapshot_id` belonging to the same
+machine; unknown snapshots return 404 and there is no diff until a previous
+snapshot exists (`available:false`). When no prior inventory exists at all,
+the upload diff is `available:false, first_report:true`; on an upgraded
+database with an existing latest inventory, the first snapshot diff compares
+against that stored report so `available:true` and `changed` reflects real
+differences. All three endpoints enforce
+`machine_scope` 403 and unknown machine 404 like the other machine reads.
+The Dashboard history table appends `首次上报` / `变更 +N/-M status K counts C`
+/ `无变更` from the aggregate audit summary when present; older events just
+show the prior summary. PostgreSQL migration `0004_machine_inventory_snapshots.sql`
+is idempotent; existing SQLite databases get the new table automatically via
+`create_all`.
+
 Incident detail in the Dashboard shows the raw `alert` audit payload (including
 script-audit path/unit/reason/recommended action metadata), a “查看机器详情”
 button when `machine_id` is present, and for non-terminal Incidents

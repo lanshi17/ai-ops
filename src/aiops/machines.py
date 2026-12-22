@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import replace
@@ -9,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .errors import ApiError
@@ -22,7 +23,7 @@ from .machine_config import (
     MachineRegistry,
     load_machine_registry,
 )
-from .models import Machine, MachineInventory
+from .models import Machine, MachineInventory, MachineInventorySnapshot
 from .platform_audit import list_platform_events, record_platform_event
 from .runners.base import HOST_RE
 from .security import as_utc, isoformat_z, utcnow
@@ -96,6 +97,156 @@ ACTION_CATALOG_KEYS = {
     "machine_id",
     "manifest_reference",
 }
+SNAPSHOT_RETENTION = 20
+
+
+def compute_inventory_diff(
+    previous: dict[str, Any] | None,
+    current: dict[str, Any],
+) -> dict[str, Any]:
+    """Compare two sanitized inventory reports for change tracking."""
+
+    empty = {
+        "available": previous is not None,
+        "first_report": previous is None,
+        "changed": False,
+        "scripts_added": [],
+        "scripts_removed": [],
+        "scripts_status_changed": [],
+        "manifest_added": [],
+        "manifest_removed": [],
+        "manifest_changed": [],
+        "action_catalog_added": [],
+        "action_catalog_removed": [],
+        "counts_changes": [],
+        "runtime_ok_changed": False,
+        "masked_scan_ok_changed": False,
+    }
+    if previous is None:
+        empty["summary"] = {
+            "available": False,
+            "first_report": True,
+            "changed": False,
+            "scripts_added": 0,
+            "scripts_removed": 0,
+            "scripts_status_changed": 0,
+            "manifest_added": 0,
+            "manifest_removed": 0,
+            "manifest_changed": 0,
+            "action_catalog_added": 0,
+            "action_catalog_removed": 0,
+            "counts_changes": 0,
+            "runtime_ok_changed": False,
+            "masked_scan_ok_changed": False,
+        }
+        return empty
+
+    def status_map(report: dict[str, Any], key: str) -> dict[str, str]:
+        return {
+            str(item.get("path")): str(item.get("status") or "")
+            for item in report.get(key, [])
+            if isinstance(item, dict) and item.get("path")
+        }
+
+    def manifest_map(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        return {
+            str(item.get("action")): {
+                "status": item.get("status"),
+                "actual_sha256": item.get("actual_sha256"),
+            }
+            for item in report.get("manifest_scripts", [])
+            if isinstance(item, dict) and item.get("action")
+        }
+
+    prev_scripts = status_map(previous, "scripts")
+    cur_scripts = status_map(current, "scripts")
+    scripts_added = sorted(set(cur_scripts) - set(prev_scripts))
+    scripts_removed = sorted(set(prev_scripts) - set(cur_scripts))
+    scripts_status_changed = [
+        {"path": path, "from": prev_scripts[path], "to": cur_scripts[path]}
+        for path in sorted(set(prev_scripts) & set(cur_scripts))
+        if prev_scripts[path] != cur_scripts[path]
+    ]
+    prev_manifest = manifest_map(previous)
+    cur_manifest = manifest_map(current)
+    manifest_added = sorted(set(cur_manifest) - set(prev_manifest))
+    manifest_removed = sorted(set(prev_manifest) - set(cur_manifest))
+    manifest_changed = [
+        {
+            "action": action,
+            "from": prev_manifest[action],
+            "to": cur_manifest[action],
+        }
+        for action in sorted(set(prev_manifest) & set(cur_manifest))
+        if prev_manifest[action] != cur_manifest[action]
+    ]
+    prev_catalog = {
+        str(item.get("name"))
+        for item in previous.get("action_catalog", [])
+        if isinstance(item, dict) and item.get("name")
+    }
+    cur_catalog = {
+        str(item.get("name"))
+        for item in current.get("action_catalog", [])
+        if isinstance(item, dict) and item.get("name")
+    }
+    catalog_added = sorted(cur_catalog - prev_catalog)
+    catalog_removed = sorted(prev_catalog - cur_catalog)
+    prev_counts = previous.get("counts") if isinstance(previous.get("counts"), dict) else {}
+    cur_counts = current.get("counts") if isinstance(current.get("counts"), dict) else {}
+    counts_changes = [
+        {"key": key, "from": prev_counts.get(key), "to": cur_counts.get(key)}
+        for key in sorted(set(prev_counts) | set(cur_counts))
+        if prev_counts.get(key) != cur_counts.get(key)
+    ]
+    runtime_changed = previous.get("runtime_ok") != current.get("runtime_ok")
+    masked_changed = previous.get("secret_ok") != current.get("secret_ok")
+    changed = bool(
+        scripts_added
+        or scripts_removed
+        or scripts_status_changed
+        or manifest_added
+        or manifest_removed
+        or manifest_changed
+        or catalog_added
+        or catalog_removed
+        or counts_changes
+        or runtime_changed
+        or masked_changed
+    )
+    result = {
+        "available": True,
+        "first_report": False,
+        "changed": changed,
+        "scripts_added": scripts_added,
+        "scripts_removed": scripts_removed,
+        "scripts_status_changed": scripts_status_changed,
+        "manifest_added": manifest_added,
+        "manifest_removed": manifest_removed,
+        "manifest_changed": manifest_changed,
+        "action_catalog_added": catalog_added,
+        "action_catalog_removed": catalog_removed,
+        "counts_changes": counts_changes,
+        "runtime_ok_changed": runtime_changed,
+        "masked_scan_ok_changed": masked_changed,
+    }
+    result["summary"] = {
+        "available": True,
+        "first_report": False,
+        "changed": changed,
+        "scripts_added": len(scripts_added),
+        "scripts_removed": len(scripts_removed),
+        "scripts_status_changed": len(scripts_status_changed),
+        "manifest_added": len(manifest_added),
+        "manifest_removed": len(manifest_removed),
+        "manifest_changed": len(manifest_changed),
+        "action_catalog_added": len(catalog_added),
+        "action_catalog_removed": len(catalog_removed),
+        "counts_changes": len(counts_changes),
+        "runtime_ok_changed": runtime_changed,
+        "masked_scan_ok_changed": masked_changed,
+    }
+    return result
 
 
 def _clean_text(value: Any, field_name: str, *, max_length: int = 256) -> str:
@@ -959,6 +1110,12 @@ class MachineService:
         )
         now = utcnow()
         inventory = self._inventory_for(machine.machine_id)
+        previous_report = (
+            inventory.report
+            if inventory is not None and isinstance(inventory.report, dict)
+            else None
+        )
+        inventory_changes = compute_inventory_diff(previous_report, report)
         if inventory is None:
             inventory = MachineInventory(
                 machine_id=machine.machine_id,
@@ -1017,10 +1174,42 @@ class MachineService:
                 "unreviewed_duplicate_groups": report["counts"].get(
                     "unreviewed_duplicate_groups"
                 ),
+                "inventory_changes": inventory_changes["summary"],
                 "generated_at": report.get("generated_at"),
             },
             request_id=request_id,
         )
+        report_sha256 = hashlib.sha256(
+            json.dumps(
+                report,
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+        snapshot = MachineInventorySnapshot(
+            machine_id=machine.machine_id,
+            generated_at=report.get("generated_at"),
+            ok=bool(report["ok"]),
+            counts=report["counts"],
+            policy_categories=report["policy_categories"],
+            uploaded_by=actor,
+            received_at=now,
+            report=report,
+            report_sha256=report_sha256,
+        )
+        self.session.add(snapshot)
+        self.session.flush()
+        existing_snapshots = self.session.scalars(
+            select(MachineInventorySnapshot)
+            .where(MachineInventorySnapshot.machine_id == machine.machine_id)
+            .order_by(
+                MachineInventorySnapshot.received_at.desc(),
+                MachineInventorySnapshot.id.desc(),
+            )
+        ).all()
+        for extra in existing_snapshots[SNAPSHOT_RETENTION:]:
+            self.session.delete(extra)
         self.session.commit()
         machine_dict = self.machine_to_dict(machine, inventory)
         return {
@@ -1028,6 +1217,8 @@ class MachineService:
             "machine": machine_dict,
             "inventory": report,
             "inventory_summary": self._inventory_summary(inventory),
+            "snapshot_id": snapshot.id,
+            "inventory_changes": inventory_changes,
             "audit_event_id": event.id,
             "idempotent": False,
         }
@@ -1061,6 +1252,144 @@ class MachineService:
             offset=offset,
         )
         return {"machine_id": machine.machine_id, **result}
+
+    @staticmethod
+    def _snapshot_summary(snapshot: MachineInventorySnapshot) -> dict[str, Any]:
+        return {
+            "snapshot_id": snapshot.id,
+            "machine_id": snapshot.machine_id,
+            "generated_at": snapshot.generated_at,
+            "ok": bool(snapshot.ok),
+            "counts": snapshot.counts,
+            "policy_categories": snapshot.policy_categories,
+            "uploaded_by": snapshot.uploaded_by,
+            "received_at": isoformat_z(snapshot.received_at),
+            "report_sha256": snapshot.report_sha256,
+        }
+
+    def list_inventory_snapshots(
+        self,
+        machine_id: str,
+        *,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        limit = max(1, min(int(limit), 100))
+        offset = max(0, int(offset))
+        condition = MachineInventorySnapshot.machine_id == machine.machine_id
+        total = int(
+            self.session.scalar(
+                select(func.count())
+                .select_from(MachineInventorySnapshot)
+                .where(condition)
+            )
+            or 0
+        )
+        rows = self.session.scalars(
+            select(MachineInventorySnapshot)
+            .where(condition)
+            .order_by(
+                MachineInventorySnapshot.received_at.desc(),
+                MachineInventorySnapshot.id.desc(),
+            )
+            .offset(offset)
+            .limit(limit)
+        ).all()
+        items = [self._snapshot_summary(row) for row in rows]
+        return {
+            "machine_id": machine.machine_id,
+            "items": items,
+            "snapshots": items,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        }
+
+    def get_inventory_snapshot(
+        self, machine_id: str, snapshot_id: int
+    ) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        snapshot = self.session.scalar(
+            select(MachineInventorySnapshot).where(
+                MachineInventorySnapshot.machine_id == machine.machine_id,
+                MachineInventorySnapshot.id == snapshot_id,
+            )
+        )
+        if snapshot is None:
+            raise ApiError(
+                "NOT_FOUND",
+                f"Inventory snapshot not found: {machine_id}/{snapshot_id}",
+            )
+        return {
+            "machine_id": machine.machine_id,
+            "snapshot": self._snapshot_summary(snapshot),
+            "inventory": snapshot.report,
+        }
+
+    def get_inventory_diff(
+        self,
+        machine_id: str,
+        *,
+        from_snapshot_id: int | None = None,
+        to_snapshot_id: int | None = None,
+    ) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        rows = self.session.scalars(
+            select(MachineInventorySnapshot)
+            .where(MachineInventorySnapshot.machine_id == machine.machine_id)
+            .order_by(
+                MachineInventorySnapshot.received_at.desc(),
+                MachineInventorySnapshot.id.desc(),
+            )
+        ).all()
+        if not rows:
+            raise ApiError(
+                "NOT_FOUND",
+                f"No inventory snapshots available for machine: {machine.machine_id}",
+            )
+        by_id = {row.id: row for row in rows}
+        if to_snapshot_id is not None:
+            target = by_id.get(to_snapshot_id)
+            if target is None:
+                raise ApiError(
+                    "NOT_FOUND",
+                    f"Inventory snapshot not found: {machine_id}/{to_snapshot_id}",
+                )
+        else:
+            target = rows[0]
+        if from_snapshot_id is not None:
+            previous = by_id.get(from_snapshot_id)
+            if previous is None:
+                raise ApiError(
+                    "NOT_FOUND",
+                    f"Inventory snapshot not found: {machine_id}/{from_snapshot_id}",
+                )
+        else:
+            index = next(
+                idx for idx, row in enumerate(rows) if row.id == target.id
+            )
+            previous = rows[index + 1] if index + 1 < len(rows) else None
+        if previous is None:
+            return {
+                "machine_id": machine.machine_id,
+                "available": False,
+                "from_snapshot_id": None,
+                "to_snapshot_id": target.id,
+                "from_snapshot": None,
+                "to_snapshot": self._snapshot_summary(target),
+                "changes": None,
+            }
+        changes = compute_inventory_diff(previous.report or {}, target.report or {})
+        return {
+            "machine_id": machine.machine_id,
+            "available": True,
+            "from_snapshot_id": previous.id,
+            "to_snapshot_id": target.id,
+            "from_snapshot": self._snapshot_summary(previous),
+            "to_snapshot": self._snapshot_summary(target),
+            "changes": changes,
+        }
 
     def list_machine_scripts(
         self,

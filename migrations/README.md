@@ -8,6 +8,8 @@ platform audit events, and the optional `incidents.machine_id` link; it is also
 idempotent (`IF NOT EXISTS` plus a guarded foreign-key constraint).
 `postgres/0003_machine_scope.sql` adds the per-user `machine_scope` JSONB list
 for non-admin fleet isolation and is idempotent.
+`postgres/0004_machine_inventory_snapshots.sql` adds bounded per-machine
+inventory report snapshots for history/diff and is idempotent.
 
 ```bash
 # Apply all migrations using the platform Python package

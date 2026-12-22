@@ -867,6 +867,44 @@ def create_app(
             machine_id, limit=limit, offset=offset
         )
 
+    @app.get("/api/v1/machines/{machine_id}/inventory/snapshots")
+    def machine_inventory_snapshots(
+        machine_id: str,
+        limit: int = Query(default=20, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
+        return machines.list_inventory_snapshots(
+            machine_id, limit=limit, offset=offset
+        )
+
+    @app.get("/api/v1/machines/{machine_id}/inventory/snapshots/{snapshot_id}")
+    def machine_inventory_snapshot_detail(
+        machine_id: str,
+        snapshot_id: int,
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
+        return machines.get_inventory_snapshot(machine_id, snapshot_id)
+
+    @app.get("/api/v1/machines/{machine_id}/inventory/diff")
+    def machine_inventory_diff(
+        machine_id: str,
+        from_snapshot_id: int | None = Query(default=None, ge=1),
+        to_snapshot_id: int | None = Query(default=None, ge=1),
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
+        return machines.get_inventory_diff(
+            machine_id,
+            from_snapshot_id=from_snapshot_id,
+            to_snapshot_id=to_snapshot_id,
+        )
+
     @app.get("/api/v1/machines/{machine_id}/scripts")
     def list_machine_scripts(
         machine_id: str,

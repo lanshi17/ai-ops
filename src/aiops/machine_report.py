@@ -725,6 +725,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "upload": {
             "inventory_summary": upload.get("inventory_summary"),
             "latest_inventory": upload.get("latest_inventory"),
+            "snapshot_id": upload.get("snapshot_id"),
+            "inventory_changes": upload.get("inventory_changes"),
         },
         "report": report,
     }

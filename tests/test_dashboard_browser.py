@@ -376,6 +376,7 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             assert page.locator("#machine-history-total").inner_text() == "共 1 条盘点上报历史"
             history_table = page.locator("#machine-history-rows").inner_text()
             assert "scanned 3 / managed 1 / unmanaged 0" in history_table
+            assert "首次上报" in history_table
             page.screenshot(path=str(screenshot_machine), full_page=True)
 
             page.locator("#machine-filter-status").fill("ignored")

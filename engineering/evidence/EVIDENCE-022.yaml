@@ -1,0 +1,108 @@
+schema_version: 1
+id: EVIDENCE-022
+run_id: RUN-20261222-task020
+task_id: TASK-020
+changeset_id: CHANGE-020
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- MOD-DASHBOARD
+- TASK-020
+checker: pytest+postgres+browser
+checker_version: 9.2.0/postgres16/playwright
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T14:32:42Z'
+finished_at: '2026-12-22T14:32:49Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 7aeb42fdb6037f373345dcc8438a482d386da9af6a93dee28a00f1e3b84850f2
+  - path: dashboard/app.js
+    sha256: ebe1535cbbccdb8fa524243753ef151b0f98122b6da254a1b4411a509c722a01
+  - path: docs/operations.md
+    sha256: 0521edfb9ddfb6bbf8044089f3c2122fb0b7a5cd405311c0921a5ea1969fcd40
+  - path: docs/plans/implementation/03-contracts/incident-api.md
+    sha256: d819b2c5c78eb180b87770ef2122818176f9d4c0f96cd750c992c410eeb4a49f
+  - path: migrations/README.md
+    sha256: eb4ba764525431b83054cef93a1784a30305b8d71f91da2849a7882be9cabe27
+  - path: migrations/postgres/0004_machine_inventory_snapshots.sql
+    sha256: ebbe04988f6f3568fa52f2140ae5edb8adb200b0d3866612a6c2530faa6a233f
+  - path: src/aiops/api.py
+    sha256: 71e810b17e447cacc6df1647d56912d88432bc8c1cf3850272be3baac0f5938b
+  - path: src/aiops/machine_report.py
+    sha256: c1682590e75f19153eb820f1599d18039774e6deff680c1c2ebf6f4c564db222
+  - path: src/aiops/machines.py
+    sha256: 41e0fbf57fa43a8a2f40a6a1ee7e9a49613b25b1c359e0cd0f4cc4646e563c8e
+  - path: src/aiops/models.py
+    sha256: 4d8153302959fa8a920d54e67b05cd767ae2bc02421eb3314bfa85cbe5e563c3
+  - path: tests/test_dashboard_browser.py
+    sha256: 52bbe451f4f978ca975ca23c88b488a0f65e733552e4b09800e991f1dbb18346
+  - path: tests/test_inventory_snapshots.py
+    sha256: 53e396c95709ab634c396b7076554b638aee83592461e2383f69b9fec7ac6f68
+  - path: tests/test_machine_reporting.py
+    sha256: 62bea2f091470a78c798686cb4d4b3996e312f1b7e3769d777d1db2071f04fb1
+  - path: tests/test_pack_and_dashboard.py
+    sha256: 4431be2c860b86aa4032b02039cc1bc7a97c2f83ea440c713dce74a8c8ca92bc
+  - path: tests/test_persistence.py
+    sha256: afe1222d5cfb02c1d31c147d6c150e84a8a18add6e46fdd1143c269be43ba82e
+  digest: 3a2333f075f2f19aa37d47babeb33c2ab10193d1828585c48f588c954ba6a39c
+artifacts:
+- path: data/full-pytest-task020.log
+  sha256: 01bb572ad57454638d57ecf4160a13cf59a60d01037115e0ac301be1be705296
+  ephemeral: false
+- path: data/focused-task020.log
+  sha256: 8f105f86d40b23abad9779aeb57dcb36f2e69e17c7c7a6b015086d4b5cc01e90
+  ephemeral: false
+- path: data/browser-task020.log
+  sha256: 151bc30ea862b60c4d595730ef20ac929d8fb3a3827513f9b6366d5e9edfd89f
+  ephemeral: false
+- path: data/postgres-task020.log
+  sha256: 9207f4271830cf191f7be2ec343b2e01719b5ad91f58007346397b5cd1f374a2
+  ephemeral: false
+- path: data/local-onboarding-task020.log
+  sha256: ece5ee2d24d07455122ff64ca4e800b1862a4ce532575b87e3289048962e3c66
+  ephemeral: false
+- path: data/local-inventory-snapshots-task020.json
+  sha256: 9b73eddbff5a779ce814502c1f432cb5d6c65f99b02131b8fb82d1dc6a7ef1a9
+  ephemeral: false
+- path: data/local-history-check-task020.json
+  sha256: cab8d6b85873db646eea95d40cc6c8702c963f98f2608e52ba7d54626683962e
+  ephemeral: false
+- path: data/local-machine-emit-task020-run3.json
+  sha256: fdeaf83ae888543dd90cd9d793470f0255012902e883567e2abb801cba804c6e
+  ephemeral: false
+- path: data/docs-check-task020.log
+  sha256: 1f6ba482a97099ba7d3876c8ee2a76d7fe69cec14a0ff27d4d20b15a5db31ba4
+  ephemeral: false
+- path: data/epe-check-task020.txt
+  sha256: 599f9d55bfca0223fbb95bed2149d04745fc405304b8e00224f93a7807fcfa70
+  ephemeral: false
+- path: data/epe-verify-task020.txt
+  sha256: d07819785dcfa6abdc8024eb37fb10d9d5e6efa3f198b278121fa4796372c140
+  ephemeral: false
+- path: data/machine-real-task020.log
+  sha256: e40bc7167b2cb9d0283cb81cba1d77171c7d3efaed379a3462c1a5036aae96fe
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: inventory snapshot retention/diff verified locally and ephemeral Postgres;
+    existing local DB baseline compared against previous inventory; no host edits
+    or protected file reads
+provenance:
+  commit: b1dc6f26f9adaf73617c3a878937d7a3750f2b14
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

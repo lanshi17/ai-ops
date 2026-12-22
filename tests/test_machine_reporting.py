@@ -351,6 +351,13 @@ def test_machine_report_cli_upload_paths(tmp_path, monkeypatch, capsys):
         return {
             "inventory_summary": {"ok": True, "runtime_ok": True},
             "latest_inventory": {"ok": True, "runtime_ok": True},
+            "snapshot_id": 7,
+            "inventory_changes": {
+                "available": True,
+                "first_report": False,
+                "changed": False,
+                "summary": {"changed": False},
+            },
         }
 
     monkeypatch.setattr(machine_report, "upload_machine_report", fake_upload)
@@ -381,6 +388,8 @@ def test_machine_report_cli_upload_paths(tmp_path, monkeypatch, capsys):
     assert result["ok"] is True
     assert result["machine_id"] == "test-host"
     assert result["upload"]["inventory_summary"]["ok"] is True
+    assert result["upload"]["snapshot_id"] == 7
+    assert result["upload"]["inventory_changes"]["changed"] is False
     assert calls[0]["api_url"] == "http://api.test"
     assert calls[0]["token"] == "synthetic-secret-value"
     assert calls[0]["timeout"] == 15.0
@@ -702,6 +711,8 @@ def test_machine_report_cli_emit_incidents_paths(tmp_path, monkeypatch, capsys):
         return {
             "inventory_summary": {"ok": True, "runtime_ok": True},
             "latest_inventory": {"ok": True, "runtime_ok": True},
+            "snapshot_id": 8,
+            "inventory_changes": {"available": True, "changed": False},
         }
 
     def fake_emit(incidents, *, api_url, token, timeout):
@@ -736,6 +747,7 @@ def test_machine_report_cli_emit_incidents_paths(tmp_path, monkeypatch, capsys):
     assert "synthetic-secret-value" not in stdout
     result = json.loads(stdout)
     assert result["uploaded"] is True
+    assert result["upload"]["snapshot_id"] == 8
     assert result["incidents"]["created"] == 1
     assert result["incidents"]["items"][0]["incident_id"] == "INC-2026-EMIT"
     assert [call["kind"] for call in calls] == ["upload", "emit"]

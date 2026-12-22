@@ -217,6 +217,36 @@ class MachineInventory(Base):
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
 
+class MachineInventorySnapshot(Base):
+    __tablename__ = "machine_inventory_snapshots"
+    __table_args__ = (
+        Index(
+            "ix_machine_inventory_snapshots_machine_received",
+            "machine_id",
+            "received_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    machine_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("machines.machine_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    generated_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    counts: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    policy_categories: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+    uploaded_by: Mapped[str] = mapped_column(String(128), nullable=False, default="system")
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    report: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    report_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
 class PlatformAuditEvent(Base):
     __tablename__ = "platform_audit_events"
     __table_args__ = (
