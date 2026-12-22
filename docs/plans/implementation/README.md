@@ -70,6 +70,7 @@ SPEC-001
 | P4 执行域 Runners | `src/aiops/runners/` | `tests/test_runners.py` |
 | P5 Dashboard / 审计 / 重启恢复 | `dashboard/`、`/api/v1/audit/events`、幂等存储 | `tests/test_pack_and_dashboard.py`、`tests/test_persistence.py` |
 | 部署与运维 | `deploy/`、`docs/operations.md`、`README.md` | 文档链接/路径检查与 Compose 配置检查 |
+| 多用户/多机器扩展（draft TASK-005） | `src/aiops/identity.py`、`src/aiops/machines.py`、`src/aiops/machine_config.py`、`src/aiops/platform_audit.py`、`src/aiops/action_wrapper/machine_router.py`、`migrations/postgres/0002_multi_user_machines.sql` | `tests/test_multi_user_machine.py`、`tests/test_machine_actions.py`、`tests/test_persistence.py` |
 
 实际实现决策记录在 [ADR-001](08-decisions/ADR-001-platform-boundaries.md) 的
 “实现记录”节；未完成的 ADR 确认和真实部署演练仍属于后续治理动作。

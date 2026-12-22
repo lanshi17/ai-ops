@@ -3,6 +3,8 @@
 
   var state = {
     token: "",
+    principal: null,
+    machines: [],
     incidents: [],
     selectedIncidentId: null,
     offset: 0,
@@ -72,7 +74,8 @@
       ["service", "filter-service"],
       ["severity", "filter-severity"],
       ["status", "filter-status"],
-      ["fingerprint", "filter-fingerprint"]
+      ["fingerprint", "filter-fingerprint"],
+      ["machine_id", "filter-machine"]
     ];
     fields.forEach(function (pair) {
       var value = byId(pair[1]).value.trim();
@@ -111,7 +114,7 @@
     if (state.incidents.length === 0) {
       var emptyRow = element("tr");
       var emptyCell = element("td", "没有匹配的 Incident", "");
-      emptyCell.colSpan = 7;
+      emptyCell.colSpan = 8;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
       return;
@@ -124,6 +127,7 @@
       row.appendChild(element("td", incident.severity, "badge " + incident.severity));
       row.appendChild(element("td", incident.service));
       row.appendChild(element("td", incident.target));
+      row.appendChild(element("td", incident.machine_id || "-"));
       row.appendChild(element("td", String(incident.duplicate_count || 0)));
       row.appendChild(element("td", formatTime(incident.created_at)));
       row.addEventListener("click", function () {
@@ -176,6 +180,7 @@
       ["来源", incident.source],
       ["Service", incident.service],
       ["Target", incident.target],
+      ["Machine", incident.machine_id || "-"],
       ["等级", incident.severity],
       ["Fingerprint", incident.fingerprint],
       ["重复次数", incident.duplicate_count],
@@ -265,7 +270,9 @@
   }
 
   async function submitDecision(incidentId, approval, decision) {
-    var operator = window.prompt("请输入操作者身份（operator）");
+    var operator = state.principal && state.principal.auth_method === "user_token"
+      ? state.principal.username
+      : window.prompt("请输入操作者身份（operator）");
     if (!operator || !operator.trim()) return;
     var payload = {
       approval_id: approval.approval_id,
@@ -336,6 +343,106 @@
     setMessage(state.token ? "Token 已保存到本标签页会话。" : "Token 已清空。");
   }
 
+  async function loadWhoami() {
+    if (!state.token) {
+      state.principal = null;
+      byId("current-user").textContent = "未认证";
+      return;
+    }
+    try {
+      var data = await apiRequest("/api/v1/auth/whoami");
+      state.principal = data;
+      byId("current-user").textContent = (data.display_name || data.username) + " · " + data.role;
+    } catch (error) {
+      state.principal = null;
+      byId("current-user").textContent = "未认证";
+    }
+  }
+
+  function renderMachines() {
+    var tbody = byId("machine-rows");
+    clearChildren(tbody);
+    if (state.machines.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "暂无机器", "");
+      emptyCell.colSpan = 7;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+    }
+    state.machines.forEach(function (machine) {
+      var row = element("tr");
+      row.appendChild(element("td", machine.machine_id));
+      row.appendChild(element("td", machine.name));
+      row.appendChild(element("td", machine.transport));
+      row.appendChild(element("td", machine.environment));
+      var statusCell = element("td");
+      statusCell.appendChild(element("span", machine.status, "badge " + machine.status));
+      row.appendChild(statusCell);
+      row.appendChild(element("td", formatTime(machine.last_seen_at)));
+      var inventory = machine.latest_inventory;
+      var inventoryText = inventory
+        ? ((inventory.ok ? "一致" : "异常") + " · managed " + ((inventory.counts || {}).managed || 0))
+        : "-";
+      row.appendChild(element("td", inventoryText));
+      tbody.appendChild(row);
+    });
+  }
+
+  function populateMachineFilter() {
+    var select = byId("filter-machine");
+    var current = select.value;
+    clearChildren(select);
+    select.appendChild(element("option", "全部"));
+    select.firstChild.value = "";
+    state.machines.forEach(function (machine) {
+      var option = element("option", machine.machine_id);
+      option.value = machine.machine_id;
+      select.appendChild(option);
+    });
+    if (current && state.machines.some(function (item) { return item.machine_id === current; })) {
+      select.value = current;
+    }
+  }
+
+  async function loadMachines() {
+    if (!state.token) {
+      return;
+    }
+    try {
+      var data = await apiRequest("/api/v1/machines");
+      state.machines = Array.isArray(data.items) ? data.items : [];
+      renderMachines();
+      populateMachineFilter();
+    } catch (error) {
+      setMessage("机器加载失败: " + error.message);
+    }
+  }
+
+  async function registerMachine(event) {
+    event.preventDefault();
+    var tags = byId("machine-tags").value.split(",")
+      .map(function (item) { return item.trim(); })
+      .filter(function (item) { return item; });
+    var payload = {
+      machine_id: byId("machine-id").value.trim(),
+      name: byId("machine-name").value.trim() || null,
+      address: byId("machine-address").value.trim() || null,
+      transport: byId("machine-transport").value,
+      environment: byId("machine-environment").value.trim() || "production",
+      tags: tags,
+      ssh_user: byId("machine-ssh-user").value.trim() || null,
+      ssh_key_env: byId("machine-ssh-key-env").value.trim() || null,
+      manifest_path: byId("machine-manifest").value.trim() || null
+    };
+    try {
+      await apiRequest("/api/v1/machines", { method: "POST", body: payload });
+      setMessage("机器已注册: " + payload.machine_id);
+      await loadMachines();
+    } catch (error) {
+      setMessage("机器注册失败: " + error.message);
+    }
+  }
+
   function restoreToken() {
     try {
       var saved = window.sessionStorage.getItem("aiops_api_token");
@@ -351,13 +458,18 @@
   function bindEvents() {
     byId("save-token").addEventListener("click", function () {
       saveToken();
+      loadWhoami();
+      loadMachines();
       loadIncidents();
     });
     byId("refresh-all").addEventListener("click", function () {
       loadIncidents();
+      loadMachines();
       if (state.selectedIncidentId) openIncident(state.selectedIncidentId);
       loadAudit();
     });
+    byId("refresh-machines").addEventListener("click", loadMachines);
+    byId("machine-form").addEventListener("submit", registerMachine);
     byId("filters").addEventListener("submit", function (event) {
       event.preventDefault();
       state.offset = 0;
@@ -382,10 +494,10 @@
     restoreToken();
     bindEvents();
     if (state.token) {
-      loadIncidents();
+      loadWhoami();
+      loadMachines().then(loadIncidents);
     } else {
       setMessage("请输入 Incident API Token。");
     }
   });
 })();
-

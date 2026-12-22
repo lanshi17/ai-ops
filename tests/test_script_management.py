@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,7 @@ from aiops.action_wrapper.script_manifest import (
     load_script_manifest,
 )
 from aiops.script_inventory import main as inventory_main
+from aiops.runtime_binding import main as runtime_audit_main
 
 from conftest import make_settings
 
@@ -457,3 +459,112 @@ def test_inventory_policy_excludes_classified_noise_and_rejects_invalid(tmp_path
     error_output = json.loads(capsys.readouterr().out)
     assert error_output["ok"] is False
     assert "schema_version must be 1" in error_output["error"]
+
+
+def test_runtime_binding_audit_detects_uncovered_and_classifies_references(tmp_path, capsys):
+    scripts_dir = tmp_path / "scripts"
+    scripts_dir.mkdir()
+    managed = scripts_dir / "managed.sh"
+    managed.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    ignored = scripts_dir / "ignored.py"
+    ignored.write_text("print('ignored')\n", encoding="utf-8")
+    hidden = scripts_dir / "not-scanned.sh"
+    hidden.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    unit_dir = tmp_path / "systemd"
+    unit_dir.mkdir()
+    (unit_dir / "managed.service").write_text(
+        f"[Service]\nExecStart=/bin/bash {managed}\n", encoding="utf-8"
+    )
+    (unit_dir / "ignored.service").write_text(
+        f"[Service]\nExecStart=/usr/bin/python3 {ignored}\n", encoding="utf-8"
+    )
+    (unit_dir / "hidden.service").write_text(
+        f"[Service]\nExecStart=/bin/bash {hidden}\n", encoding="utf-8"
+    )
+    cron_dir = tmp_path / "cron.d"
+    cron_dir.mkdir()
+    (cron_dir / "jobs").write_text(
+        f"0 5 * * * root /bin/bash {managed} --flag\n", encoding="utf-8"
+    )
+    external_tool = tmp_path / "external-tool"
+    external_tool.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    os.chmod(external_tool, 0o755)
+    external_link = scripts_dir / "external-tool"
+    external_link.symlink_to(external_tool)
+    (unit_dir / "external.service").write_text(
+        f"[Service]\nExecStart={external_link}\n", encoding="utf-8"
+    )
+    inventory = tmp_path / "inventory.json"
+    inventory.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "scripts": [
+                    {"path": str(managed.resolve()), "status": "managed"},
+                    {"path": str(ignored.resolve()), "status": "ignored"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    exit_code = runtime_audit_main(
+        [
+            "--inventory",
+            str(inventory),
+            "--unit-dir",
+            str(unit_dir),
+            "--cron-dir",
+            str(cron_dir),
+        ]
+    )
+    assert exit_code == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["ok"] is False
+    assert report["references_count"] == 5
+    assert report["classification_counts"]["managed"] == 2
+    assert report["classification_counts"]["policy_ignored"] == 1
+    assert report["classification_counts"]["script_not_in_inventory"] == 1
+    assert report["classification_counts"]["symlink_other"] == 1
+    assert len(report["uncovered_references"]) == 2
+    uncovered_paths = {item["script_path_candidate"] for item in report["uncovered_references"]}
+    assert str(hidden) in uncovered_paths
+    assert str(external_link) in uncovered_paths
+
+    # uv-tool symlink target and obvious binaries are classified without failing the audit
+    uv_tools = tmp_path / ".local/share/uv/tools"
+    uv_tools.mkdir(parents=True)
+    uv_target = uv_tools / "tool-script"
+    uv_target.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    os.chmod(uv_target, 0o755)
+    uv_link = scripts_dir / "uv-tool"
+    uv_link.symlink_to(uv_target)
+    (unit_dir / "uv.service").write_text(
+        f"[Service]\nExecStart={uv_link}\n", encoding="utf-8"
+    )
+    (unit_dir / "hidden.service").unlink()
+    (unit_dir / "external.service").unlink()
+    binary = tmp_path / "binary-tool"
+    binary.write_bytes(b"\x7fELF")
+    os.chmod(binary, 0o755)
+    (unit_dir / "binary.service").write_text(
+        f"[Service]\nExecStart={binary}\n", encoding="utf-8"
+    )
+    exit_code = runtime_audit_main(
+        [
+            "--inventory",
+            str(inventory),
+            "--unit-dir",
+            str(unit_dir),
+            "--cron-dir",
+            str(cron_dir),
+        ]
+    )
+    assert exit_code == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["ok"] is True
+    assert report["classification_counts"]["symlink_external_tool"] == 1
+    assert report["classification_counts"]["binary_or_non_script"] == 1
+    assert report["uncovered_references"] == []
+
+    assert runtime_audit_main([]) == 2
+    assert "inventory" in capsys.readouterr().err

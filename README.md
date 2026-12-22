@@ -5,13 +5,15 @@
 ## 已实现范围
 
 - **Incident API（FastAPI + SQLAlchemy/PostgreSQL）**：告警创建/按 fingerprint 并发去重、状态机、时间线、审批绑定（action + params hash）、过期校验、幂等请求、审计查询/JSONL 导出、Prometheus 文本指标；本地 SQLite 与 PostgreSQL 迁移均支持。
+- **多用户与 RBAC**：数据库用户（`admin` / `operator` / `viewer`）与可撤销/可过期的 API Token；Token 仅保存 SHA-256 摘要、明文只在创建时返回一次；用户 Token 自动绑定操作者并阻止请求体冒充；`AIOPS_API_TOKEN` 继续作为部署/StackStorm 服务管理员凭据。
+- **多机器注册与作用域**：机器注册表（machine_id、地址、local/ssh、环境、标签、启停、心跳与最近盘点摘要），启动时从 `AIOPS_MACHINE_REGISTRY` 幂等同步；Incident 可关联并按 `machine_id` 过滤，审计与恢复工作流载荷携带机器标识；各机器只读盘点可通过 API 上报。
 - **事件接入**：Alertmanager 与 Zabbix Webhook 规范化、大小限制、脱敏和去重，支持 `/api/v1/webhooks/alertmanager` 与 `/api/v1/webhooks/zabbix`。
 - **执行域 Runner**：Linux（Local/SSH 可选）、Docker（SDK，可注入测试客户端）、Kubernetes（Python Client，可注入测试客户端），均只接受注册操作与校验参数。
-- **本机脚本纳管与盘点**：Action Wrapper 支持 `AIOPS_SCRIPT_MANIFEST` 外部清单纳管部署主机上散落的既有脚本（不复制、不重写；SHA-256 完整性校验；内置 Action 路径覆盖与自定义只读 Action），`python -m aiops.script_inventory` 只读扫描并报告 managed/unmanaged/duplicates/drift；真实本机测试见 `tests/test_machine_scripts_real.py`，说明见 [docs/operations.md](docs/operations.md)。
+- **本机脚本纳管与盘点**：Action Wrapper 支持 `AIOPS_SCRIPT_MANIFEST` 外部清单纳管部署主机上散落的既有脚本（不复制、不重写；SHA-256 完整性校验；内置 Action 路径覆盖与自定义只读 Action），`AIOPS_MACHINE_REGISTRY` 为每台机器路由独立清单并在 SSH 机器上用固定 argv + 远程 `sha256sum` 校验执行；`python -m aiops.script_inventory` 与 `aiops-runtime-audit` 只读盘点/核验 systemd/cron 绑定；真实本机测试见 `tests/test_machine_scripts_real.py`，说明见 [docs/operations.md](docs/operations.md)。
 - **OpenClaw Adapter**：上下文脱敏与大小限制、调用 `/v1/responses` 可配置、严格 JSON Schema 验证、Action 白名单与本地风险/人工审批重判；拒绝未知 Action、非法输出与越权低风险声明。
 - **人工审批回调**：notification-hub 通知模板、`actions + callback_url` 绑定、HMAC-SHA256 签名/时间窗/过期/幂等/绑定校验；confirm/cancel 映射 approve/reject，支持 takeover 与 close。
 - **StackStorm Pack**：`aiops`（Incident/动作/审批/Rules/Orquesta workflows）与 `ops_ai`（`ops_ai.openclaw_diagnose`），含契约 JSON Schema。
-- **Incident Dashboard**：只读故障中心、时间线、审批卡片、AI 摘要与审计查询；已拒绝/过期/非待审批动作不显示为可执行。
+- **Incident Dashboard**：故障中心、机器中心/筛选与注册、时间线、审批卡片、AI 摘要与审计查询；已拒绝/过期/非待审批动作不显示为可执行。
 - **部署与治理**：`deploy/docker-compose.yml`（Incident API + PostgreSQL）、Dockerfile、StackStorm/OpenClaw/notification-hub 集成说明与迁移脚本。
 
 ## 目录结构
@@ -25,7 +27,7 @@
 | `migrations/postgres/` | PostgreSQL 初始迁移（可重复执行） |
 | `dashboard/` | 轻量 Incident Dashboard 静态应用（由 API 在 `/dashboard/` 托管） |
 | `stackstorm/packs/` | StackStorm `aiops` 与 `ops_ai` Pack（actions/rules/workflows/schemas） |
-| `deploy/` | Compose、Dockerfile、环境变量示例与 StackStorm 集成说明 |
+| `deploy/` | Compose、Dockerfile、环境变量示例、机器注册/脚本清单示例与 StackStorm 集成说明 |
 | `docs/operations.md` | 运行、配置、迁移、备份/恢复演练、可观测性与回退说明 |
 | `docs/plans/` | 任务记录、落地方案与 ADR 入口 |
 | `engineering/` | EPE 治理配置与任务/证据记录 |
@@ -34,7 +36,7 @@
 ## 状态与边界
 
 - 设计：`SPEC-001`、`docs/plans/implementation/` 架构/契约/组件文档与 ADR-001 已按仓库所有者 2026-12-21 指令标记为 `approved`。OpenClaw 版本/响应结构、StackStorm 镜像版本与生产灰度仍需负责人在部署前确认。
-- 已落地：平台代码、契约测试、Pack、Dashboard 与部署模板；已跟踪 notification-hub 保持原样并复用。
+- 已落地：平台代码、契约测试、Pack、Dashboard 与部署模板；多用户 RBAC、机器注册/盘点、按机器脚本路由与机器中心 Dashboard 已实现，设计增量见 draft `ADR-002` 与 `TASK-005`（等待仓库所有者批准）；已跟踪 notification-hub 保持原样并复用。
 - 真实主机、密钥、生产数据不进入仓库；AI 只提供分析与建议，执行必须经 Action 白名单和本地策略/审批。
 
 ## 运行与测试

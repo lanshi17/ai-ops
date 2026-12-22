@@ -3,7 +3,8 @@
 Scope: local development, first-phase deployment and drill procedures for the
 platform code in this repository. `SPEC-001`, the implementation architecture
 docs and ADR-001 are marked `approved` by repository owner instruction
-(2026-12-21); procedures that touch production hosts, containers, firewalls,
+(2026-12-21). The multi-user/multi-machine expansion (`ADR-002`, `TASK-005`) is
+draft pending owner approval; procedures that touch production hosts, containers, firewalls,
 certificates or secret stores still require explicit authorization under
 `AGENTS.md`.
 
@@ -12,13 +13,14 @@ certificates or secret stores still require explicit authorization under
 | Unit | Path / dependency | Responsibility |
 | --- | --- | --- |
 | Incident API | `src/aiops/api.py`, `src/aiops/service.py` | Incident state, dedup, timeline, approvals, audit, callbacks |
+| Identity and machines | `src/aiops/identity.py`, `src/aiops/machines.py`, `src/aiops/machine_config.py` | Users/tokens/RBAC, machine registry, heartbeats, inventory reports, platform audit |
 | Action Wrapper | `src/aiops/action_wrapper/` | Contract JSON, registry, idempotency, existing script wrappers |
 | Execution runners | `src/aiops/runners/` | Allowlisted Linux/Local/SSH, Docker, Kubernetes operations |
 | OpenClaw adapter | `src/aiops/ai/` | Redacted context, OpenResponses call, schema and local risk policy |
 | Approval integration | `src/aiops/approvals/` | notification-hub payload, callback normalization |
 | StackStorm packs | `stackstorm/packs/aiops`, `stackstorm/packs/ops_ai` | Rules, actions and Orquesta workflows |
-| Dashboard | `dashboard/`, served at `/dashboard/` | Read-only incident center, approval cards, audit view |
-| PostgreSQL migration | `migrations/postgres/0001_initial.sql` | Incident/event/approval/idempotency/callback tables |
+| Dashboard | `dashboard/`, served at `/dashboard/` | Incident center, machine center/registration, approval cards, audit view |
+| PostgreSQL migration | `migrations/postgres/0001_initial.sql`, `0002_multi_user_machines.sql` | Incident/event/approval/idempotency/callback plus users/tokens/machines/inventory/platform-audit tables |
 | Compose | `deploy/docker-compose.yml` | Incident API + PostgreSQL only; other units are separate |
 
 The notification-hub service is an external deployment unit; integrate through its
@@ -34,6 +36,9 @@ evidence.
 | --- | --- | --- |
 | `AIOPS_DATABASE_URL` | Incident API, migration | `postgresql+psycopg://...` in deployment; SQLite allowed for local tests |
 | `AIOPS_API_TOKEN` | Incident API / StackStorm actions | Independent service bearer token |
+| `AIOPS_MACHINE_REGISTRY` | Incident API / Action Wrapper | Optional machine routing YAML; API syncs metadata on startup, Wrapper resolves target → machine manifest/transport; template [machines.example.yaml](../deploy/machines.example.yaml) |
+| `AIOPS_MACHINE_OFFLINE_SECONDS` | Incident API | Heartbeat freshness threshold for `online`/`offline` status; default 300 |
+| `AIOPS_MACHINE_ID` | Script inventory CLI | Optional default machine identifier written into inventory reports |
 | `AIOPS_WEBHOOK_TOKEN` | Webhook receivers | Falls back to `AIOPS_API_TOKEN` if unset |
 | `AIOPS_CALLBACK_SECRET` | Callback verification | Must match notification-hub `CALLBACK_SIGNING_SECRET` (or its fallback token) |
 | `AIOPS_CALLBACK_TOLERANCE_SECONDS` | Callback verification | Default 300 seconds |
@@ -47,13 +52,14 @@ evidence.
 | `AIOPS_SCRIPT_MANIFEST` | Action Wrapper / script inventory | Optional machine-local YAML manifest mapping existing scripts to Actions; keep host paths in an untracked file such as `data/scripts-manifest.yaml`; template: [scripts.manifest.example.yaml](../deploy/scripts.manifest.example.yaml) |
 | `AIOPS_SCRIPT_ROOTS` | Script inventory CLI | Comma-separated default scan roots when `--root` is not supplied |
 | `AIOPS_SCRIPT_INVENTORY_POLICY` | Script inventory CLI | Optional YAML exclusion policy (`--policy` overrides it); matched non-managed scripts are reported as `ignored` with category/reason instead of `unmanaged` |
+| `AIOPS_SCRIPT_INVENTORY_PATH` | Runtime binding audit CLI | Policy-resolved inventory JSON consumed by `aiops-runtime-audit` when `--inventory` is omitted |
 | `AIOPS_STACKSTORM_RECOVERY_WEBHOOK_URL` | Approval recovery trigger | StackStorm `aiops/approval-recovery` webhook |
 | `AIOPS_NOTIFICATION_HUB_URL` / `AIOPS_NOTIFICATION_HUB_TOKEN` | Notification actions | Existing notification-hub `/notify` API |
 | `AIOPS_NOTIFICATION_CHANNEL` / `AIOPS_DASHBOARD_URL` | Notification template | Channel and handling link |
 | `AIOPS_OPENCLAW_BASE_URL` / `AIOPS_OPENCLAW_API_KEY` | OpenClaw adapter | Separate `ops-agent` credentials; never model-controlled |
 | `AIOPS_OPENCLAW_AGENT_ID` / `AIOPS_OPENCLAW_RESPONSES_PATH` | OpenClaw adapter | Default `ops-agent` and `/v1/responses`; verify against deployed version |
 | `AIOPS_OPENCLAW_TIMEOUT_SECONDS` / `AIOPS_OPENCLAW_MAX_RESPONSE_BYTES` | OpenClaw adapter | Bounded call and response |
-| `AIOPS_SSH_USER` / `AIOPS_SSH_KEY_PATH` | Linux SSH runner | Secret reference names only, not values |
+| `AIOPS_SSH_USER` / `AIOPS_SSH_KEY_PATH` | Linux SSH runner / remote script fallback | Secret reference names only, not values; per-machine registry can set `ssh_user`, `ssh_port` and `ssh_key_env` (env var name) |
 
 ## Local development and tests
 
@@ -76,9 +82,133 @@ Open `http://127.0.0.1:8080/dashboard/` and enter the token in the dashboard
 field (stored only in that tab's `sessionStorage`). API docs are at `/docs`;
 health is `/health`; Prometheus text metrics are at `/metrics`.
 
+## Multi-user and multi-machine management
+
+`AIOPS_API_TOKEN` is the deployment/StackStorm service token and maps to a
+`service` admin principal. Create per-user accounts and Tokens through the
+admin API; per-user Tokens are shown once at creation and only their SHA-256
+digest is kept in the database:
+
+```bash
+# Confirm the current principal (service token or user token).
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  http://127.0.0.1:8080/api/v1/auth/whoami
+
+# Create the owner account, then a Token for the dashboard/CLI. The response
+# contains the plaintext token once; store it in a secret manager, not in git.
+curl -fsS -X POST -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"username":"owner","display_name":"Owner","role":"admin"}' \
+  http://127.0.0.1:8080/api/v1/users
+curl -fsS -X POST -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"label":"dashboard","expires_at":"2027-01-01T00:00:00Z"}' \
+  http://127.0.0.1:8080/api/v1/users/USR-REPLACE/tokens
+
+# Revoke a Token or deactivate an account immediately.
+curl -fsS -X DELETE -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  http://127.0.0.1:8080/api/v1/users/USR-REPLACE/tokens/tok-REPLACE
+curl -fsS -X PATCH -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  -H "Content-Type: application/json" -d '{"active":false}' \
+  http://127.0.0.1:8080/api/v1/users/USR-REPLACE
+```
+
+Roles: `viewer` can read Incidents, timeline, approvals, machines, inventory and
+machine audit; `operator` can create/ack/resolve/transition/report Incidents
+and approve/reject and report machine heartbeat/inventory; `admin` additionally
+manages users, Tokens, machines and reads `/api/v1/audit/platform`. When a user
+Token is used, any supplied `operator`/`approved_by` must match its username;
+omitting it fills the authenticated username. The last active admin user cannot
+be deactivated or demoted. Never put Token values in audit payloads or logs;
+platform administration events are stored redacted and queried with
+`GET /api/v1/audit/platform`.
+
+Machine routing is described by an untracked schema-version-1 YAML file copied
+from [`deploy/machines.example.yaml`](../deploy/machines.example.yaml). Each
+machine has a stable `machine_id`, address, `local` or `ssh` transport,
+environment/tags/aliases, enable flag, optional SSH reference names, and
+its own script manifest. When `AIOPS_MACHINE_REGISTRY` is set, the Incident API
+idempotently syncs machine metadata into the database on startup; configure the
+same variable on the Wrapper host for execution routing. This example uses
+placeholder hosts only — keep real hostnames, manifests, SHA-256 values and
+environment variable names in local deployment files, never secrets in the
+repository:
+
+When using `deploy/docker-compose.yml`, mount the untracked config directory
+read-only with `AIOPS_CONFIG_DIR` and set `AIOPS_MACHINE_REGISTRY=/config/machines.yaml`
+in the deployment env file (the default mount is the tracked `deploy/` example
+directory). The Wrapper host still needs its own copy of the file and referenced
+machine-local manifests.
+
+```bash
+cp deploy/machines.example.yaml data/machines.yaml
+AIOPS_MACHINE_REGISTRY=data/machines.yaml \
+  .venv/bin/uvicorn aiops.main:app --host 127.0.0.1 --port 8080
+
+# Machine management API (admin writes, authenticated reads).
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  http://127.0.0.1:8080/api/v1/machines
+curl -fsS -X POST -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"machine_id":"host-a","address":"host-a.example.invalid","transport":"ssh","environment":"production","tags":["linux"],"aliases":["prod-a"]}' \
+  http://127.0.0.1:8080/api/v1/machines
+curl -fsS -X POST -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  http://127.0.0.1:8080/api/v1/machines/host-a/heartbeat
+```
+
+On each machine, run the read-only inventory (never executes discovered
+scripts, never uploads secrets) and post its JSON report to the platform. The
+report must use schema version 1, match the path `machine_id` and contain
+counts/lists validated by the API; uploads update `last_seen_at` and become
+the machine's latest inventory summary:
+
+```bash
+.venv/bin/aiops-scripts \
+  --machine-id host-a \
+  --manifest data/machines/host-a.manifest.yaml \
+  --root ~/scripts --root /usr/local/bin \
+  --output data/host-a-inventory.json
+curl -fsS -X POST -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data-binary @data/host-a-inventory.json \
+  http://127.0.0.1:8080/api/v1/machines/host-a/inventory
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  http://127.0.0.1:8080/api/v1/machines/host-a/inventory
+```
+
+Incident creation accepts optional `machine_id`; if omitted, a target matching
+a registered machine ID/name/address/alias resolves to it. Unknown or disabled
+explicit machines return `MACHINE_NOT_FOUND`/`MACHINE_DISABLED`; unmatched
+legacy targets still work with `machine_id: null`. Use:
+
+```bash
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  "http://127.0.0.1:8080/api/v1/incidents?machine_id=host-a"
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  "http://127.0.0.1:8080/api/v1/audit/events?machine_id=host-a"
+```
+
+The Dashboard pulls `/api/v1/machines` into the machine filter and a machine
+center table, and shows the current authenticated user. Its registration form
+posts metadata only; execution routing still lives in `AIOPS_MACHINE_REGISTRY`
+on the Wrapper host. Per-machine script Actions are available only on that
+machine's manifest: a target mapped to an SSH machine runs remote
+`sha256sum` (when a digest is declared) plus fixed-argv `bash` through the
+configured SSH account; missing/disabled/unknown machines and unregistered
+script Actions are rejected before execution. Built-in Linux/Docker/K8s runner
+actions still require `AIOPS_LINUX_ALLOWED_HOSTS` / container / namespace
+allowlists. Deduplication remains keyed by `source + fingerprint`, so alert
+producers covering multiple machines should include the machine/instance
+identity in their fingerprint. The registry file is the routing source of
+truth: on startup its machine metadata overwrites API edits for machines
+listed in the file, while API-only machines remain unchanged. Existing SSH
+code follows the deployment's host-key policy; production should pin host keys
+and use a least-privilege account.
+
 ## Database migrations and backup
 
-Apply the idempotent PostgreSQL migration before starting the API:
+Apply the idempotent PostgreSQL migrations (`0001_initial.sql` and
+`0002_multi_user_machines.sql`) before starting the API:
 
 ```bash
 python -m aiops.migrate --database-url "$AIOPS_DATABASE_URL"
@@ -168,6 +298,24 @@ adds `policy`, `policy_rule_count`, `counts.ignored`, `policy_categories`, and
 per-script `policy_category` / `policy_reason` fields. Keep the real policy
 file under gitignored `data/` and pass `--policy data/scripts-inventory-policy.yaml`
 or set `AIOPS_SCRIPT_INVENTORY_POLICY`.
+
+To catch scripts started by systemd or cron that were never scanned, run:
+
+```bash
+.venv/bin/aiops-runtime-audit \
+  --inventory data/machine-scripts-inventory-policy-resolved.json \
+  --unit-dir /etc/systemd/system \
+  --unit-dir /home/$USER/.config/systemd/user \
+  --cron-dir /etc/cron.d \
+  --output data/runtime-binding-audit.json
+```
+
+It reads only `ExecStart`/`ExecStop`/`ExecReload` directives and cron commands
+(never environment/secret lines), compares referenced local script paths with
+the inventory status map, and exits `1` when an existing script or missing path
+is not covered by `managed`, `duplicate`, `ignored` or a known external
+binary/symlink classification. Systemd/cron journal files are not executed or
+modified.
 
 ## Notification and callback flow
 

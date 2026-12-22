@@ -197,6 +197,23 @@ def test_postgres_migration_file_is_idempotent_and_complete():
     assert sql.count("CREATE INDEX IF NOT EXISTS") >= 6
 
 
+def test_postgres_multi_user_machine_migration_is_idempotent_and_complete():
+    sql = (
+        REPO / "migrations" / "postgres" / "0002_multi_user_machines.sql"
+    ).read_text(encoding="utf-8")
+    for table in (
+        "users",
+        "user_tokens",
+        "machines",
+        "machine_inventories",
+        "platform_audit_events",
+    ):
+        assert f"CREATE TABLE IF NOT EXISTS {table}" in sql
+    assert "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS machine_id" in sql
+    assert "fk_incidents_machine_id" in sql
+    assert sql.count("CREATE INDEX IF NOT EXISTS") >= 8
+
+
 def test_migrate_fails_closed_when_no_sql_migrations_exist(tmp_path):
     with pytest.raises(SystemExit, match="No PostgreSQL migration files"):
         apply_migrations(
@@ -211,8 +228,8 @@ def test_migrate_fails_closed_when_no_sql_migrations_exist(tmp_path):
 )
 def test_postgres_migration_and_api_integration(tmp_path):
     postgres_url = os.environ["AIOPS_TEST_POSTGRES_URL"]
-    assert apply_migrations(postgres_url) == 1
-    assert apply_migrations(postgres_url) == 1  # idempotent re-run
+    assert apply_migrations(postgres_url) == 2
+    assert apply_migrations(postgres_url) == 2  # idempotent re-run
     settings = make_settings(
         tmp_path,
         database_url=postgres_url.replace("postgresql://", "postgresql+psycopg://", 1),
@@ -230,5 +247,15 @@ def test_postgres_migration_and_api_integration(tmp_path):
             )
             assert timeline.status_code == 200
             assert timeline.json()["total"] == 1
+            machine = client.post(
+                "/api/v1/machines",
+                json={
+                    "machine_id": "pg-host",
+                    "address": "pg-host.example.invalid",
+                    "transport": "ssh",
+                },
+                headers=headers,
+            )
+            assert machine.status_code == 200, machine.text
     finally:
         app.state.engine.dispose()

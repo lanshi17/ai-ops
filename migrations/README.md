@@ -2,7 +2,10 @@
 
 `postgres/0001_initial.sql` creates the Incident API tables and is idempotent
 (`CREATE TABLE/INDEX IF NOT EXISTS`), so it can be applied to an empty database
-or re-applied to an existing schema.
+or re-applied to an existing schema. `postgres/0002_multi_user_machines.sql`
+adds users, hashed API tokens, the machine registry, inventory reports,
+platform audit events, and the optional `incidents.machine_id` link; it is also
+idempotent (`IF NOT EXISTS` plus a guarded foreign-key constraint).
 
 ```bash
 # Apply all migrations using the platform Python package
@@ -16,4 +19,3 @@ and can set `AIOPS_SKIP_CREATE_ALL=1` in the deployment wrapper.
 
 Backup and restore drill commands are documented in `docs/operations.md`; they
 are never executed automatically by the platform.
-

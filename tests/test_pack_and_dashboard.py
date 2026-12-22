@@ -153,10 +153,13 @@ def test_dashboard_assets_and_serving(client):
     html = page.text
     for expected in (
         "故障事件中心",
+        "机器中心",
         "时间线",
         "审批卡片",
         "审计查询",
         "incident-rows",
+        "machine-rows",
+        "filter-machine",
         "audit-rows",
         "app.js",
         "styles.css",
@@ -175,6 +178,9 @@ def test_dashboard_assets_and_serving(client):
     assert "approvalActionable" in js_text
     assert "audit/events" in js_text
     assert "sessionStorage" in js_text
+    assert "auth/whoami" in js_text
+    assert "machine_id" in js_text
+    assert "innerHTML" not in js_text
 
 
 def test_dashboard_frontend_blocks_non_actionable_approvals():

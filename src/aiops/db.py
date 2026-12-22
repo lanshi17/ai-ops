@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -36,3 +36,19 @@ def create_db_engine(database_url: str) -> Engine:
 
 def create_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
+
+
+def ensure_sqlite_compatibility(engine: Engine) -> None:
+    """Add the optional incident machine column to pre-existing SQLite dev DBs."""
+
+    if engine.dialect.name != "sqlite":
+        return
+    inspector = inspect(engine)
+    if "incidents" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("incidents")}
+    if "machine_id" not in columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE incidents ADD COLUMN machine_id VARCHAR(64)")
+            )

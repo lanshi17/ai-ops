@@ -57,6 +57,7 @@ def build_approval_notification(
         120,
     )
     target = _short(incident.get("target"), 160)
+    machine_id = _short(incident.get("machine_id"), 64) if incident.get("machine_id") else None
     severity = _short(incident.get("severity"), 32)
     diagnosis = incident.get("ai_diagnosis") if isinstance(incident.get("ai_diagnosis"), dict) else {}
     ai_summary = _short(
@@ -82,11 +83,15 @@ def build_approval_notification(
     fix_summary = _short(remediation_result, 500)
     link = dashboard_url.rstrip("/") + f"/#incident/{incident_id}"
     title = f"[AIOps 审批] {severity} {alert_name} · {incident_id}"[:200]
-    content = "\n".join(
+    lines = [
+        f"Incident: {incident_id}",
+        f"告警: {alert_name}",
+        f"目标: {target}",
+    ]
+    if machine_id:
+        lines.append(f"机器: {machine_id}")
+    lines.extend(
         [
-            f"Incident: {incident_id}",
-            f"告警: {alert_name}",
-            f"目标: {target}",
             f"等级: {severity}",
             f"确定性修复结果: {fix_summary}",
             f"AI 诊断摘要: {ai_summary}",
@@ -101,6 +106,7 @@ def build_approval_notification(
             "Incident API 会校验签名、过期时间、动作和参数摘要。",
         ]
     )
+    content = "\n".join(lines)
     if len(content) > MAX_CONTENT:
         content = content[: MAX_CONTENT - 15] + "\n...[TRUNCATED]"
     metadata = redact_data(
@@ -113,6 +119,7 @@ def build_approval_notification(
             "severity": severity,
             "service": incident.get("service"),
             "target": incident.get("target"),
+            "machine_id": incident.get("machine_id"),
         }
     )
     while len(json.dumps(metadata, ensure_ascii=False).encode("utf-8")) > MAX_METADATA_BYTES:

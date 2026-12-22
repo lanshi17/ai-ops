@@ -53,3 +53,18 @@ Related: `SPEC-001`, `MOD-INCIDENT`
 - 审批参数摘要不一致时不能恢复工作流。
 - 重复回调返回幂等结果且不重复执行 Action。
 - 每次状态变化都有时间线事件和操作者来源。
+
+## Multi-user and multi-machine delta (draft, TASK-005)
+
+Status: draft — owner approval pending; existing v1 endpoints remain compatible.
+
+- Authentication: `AIOPS_API_TOKEN` remains a deployment/service admin bearer token. Database users have `admin`, `operator` or `viewer` roles. User tokens are opaque strings returned in plaintext once at creation; only the SHA-256 digest and short prefix are stored. Expired, revoked or inactive-user tokens receive `401 UNAUTHENTICATED`. Read endpoints allow any authenticated role; Incident writes/approvals require `operator` or `admin`; user/token/machine management and platform audit require `admin`.
+- Actor binding: for user tokens the authenticated username is authoritative. Request fields `operator` / `approved_by` must be omitted or match that username; mismatches return `403 FORBIDDEN`. Legacy service tokens retain explicit StackStorm/callback operator labels.
+- New endpoints:
+  - `GET /api/v1/auth/whoami`
+  - `POST/GET /api/v1/users`, `GET/PATCH /api/v1/users/{user_id}`, `GET/POST /api/v1/users/{user_id}/tokens`, `DELETE /api/v1/users/{user_id}/tokens/{token_id}`
+  - `GET/POST /api/v1/machines`, `GET/PATCH /api/v1/machines/{machine_id}`, `POST /api/v1/machines/{machine_id}/heartbeat`, `GET/POST /api/v1/machines/{machine_id}/inventory`
+  - `GET /api/v1/audit/platform`
+- Incident machine scope: `POST /api/v1/incidents` accepts optional `machine_id`; explicit unknown/disabled machines fail with `MACHINE_NOT_FOUND` / `MACHINE_DISABLED`. Otherwise a target matching a registered machine identifier resolves to it; unmatched legacy targets keep `machine_id: null`. `GET /api/v1/incidents` and `GET /api/v1/audit/events` accept `machine_id` filters. Recovery workflow payloads include `machine_id`.
+- Machine inventory uploads accept schema version 1 inventory JSON produced by `aiops-scripts` (plus `machine_id`), reject unknown fields/invalid counts/oversized bodies, store the latest report per machine and update `last_seen_at`.
+- Platform administration mutations write redacted `platform_audit_events`; plaintext tokens are never stored there.

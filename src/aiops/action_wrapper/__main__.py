@@ -8,7 +8,6 @@ import sys
 from typing import Sequence
 
 from ..config import Settings
-from .registry import build_default_registry
 from .wrapper import ActionWrapper, format_single_json
 
 
@@ -19,8 +18,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     settings = Settings.from_env()
     if args.list_actions:
-        registry = build_default_registry(settings)
-        sys.stdout.write(format_single_json({"actions": registry.describe()}) + "\n")
+        wrapper = ActionWrapper(settings=settings)
+        sys.stdout.write(format_single_json(wrapper.catalog()) + "\n")
         return 0
     wrapper = ActionWrapper(settings=settings)
     if args.input:
@@ -48,4 +47,3 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

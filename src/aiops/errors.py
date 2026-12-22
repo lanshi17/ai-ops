@@ -11,6 +11,8 @@ ERROR_STATUS: dict[str, int] = {
     "FORBIDDEN": 403,
     "NOT_FOUND": 404,
     "INCIDENT_NOT_FOUND": 404,
+    "MACHINE_NOT_FOUND": 404,
+    "MACHINE_DISABLED": 409,
     "UNKNOWN_ACTION_ID": 404,
     "METHOD_NOT_ALLOWED": 405,
     "CONFLICT": 409,
@@ -86,4 +88,3 @@ def error_payload(
     if details is not None:
         body["details"] = details
     return body
-

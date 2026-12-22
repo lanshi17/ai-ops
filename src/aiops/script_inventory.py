@@ -12,6 +12,7 @@ import fnmatch
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -143,6 +144,7 @@ def build_inventory(
     roots: Sequence[str | Path],
     manifest_path: str | Path | None = None,
     policy_path: str | Path | None = None,
+    machine_id: str | None = None,
     max_depth: int = 3,
 ) -> dict[str, Any]:
     manifest_entries: dict[str, Any] = {}
@@ -280,6 +282,8 @@ def build_inventory(
             policy_categories[category] = policy_categories.get(category, 0) + 1
     return {
         "schema_version": 1,
+        "machine_id": machine_id,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "manifest": resolved_manifest_path,
         "policy": resolved_policy_path,
         "policy_rule_count": len(policy_rules),
@@ -309,6 +313,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Optional inventory exclusion policy YAML (default: AIOPS_SCRIPT_INVENTORY_POLICY)",
     )
     parser.add_argument(
+        "--machine-id",
+        default=os.environ.get("AIOPS_MACHINE_ID") or None,
+        help="Machine identifier included in the report for central upload",
+    )
+    parser.add_argument(
         "--root",
         action="append",
         default=[],
@@ -336,6 +345,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             roots=roots,
             manifest_path=args.manifest,
             policy_path=args.policy,
+            machine_id=args.machine_id,
             max_depth=args.max_depth,
         )
     except (ScriptManifestError, InventoryPolicyError, FileNotFoundError, OSError) as exc:

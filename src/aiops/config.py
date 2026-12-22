@@ -74,6 +74,8 @@ class Settings:
     prod_scripts_enabled: bool = True
     repository_root: str = str(REPO_ROOT)
     script_manifest: str | None = None
+    machine_registry: str | None = None
+    machine_offline_seconds: int = 300
     notification_hub_url: str = "http://127.0.0.1:8788"
     notification_hub_token: str | None = None
     notification_channel: str | None = None
@@ -124,6 +126,8 @@ class Settings:
             prod_scripts_enabled=_env_bool("AIOPS_PROD_SCRIPTS_ENABLED", True),
             repository_root=os.environ.get("AIOPS_REPOSITORY_ROOT", str(REPO_ROOT)),
             script_manifest=os.environ.get("AIOPS_SCRIPT_MANIFEST") or None,
+            machine_registry=os.environ.get("AIOPS_MACHINE_REGISTRY") or None,
+            machine_offline_seconds=_env_int("AIOPS_MACHINE_OFFLINE_SECONDS", 300),
             notification_hub_url=os.environ.get(
                 "AIOPS_NOTIFICATION_HUB_URL", "http://127.0.0.1:8788"
             ),

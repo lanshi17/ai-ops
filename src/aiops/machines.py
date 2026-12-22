@@ -1,0 +1,658 @@
+"""Machine registry, inventory reporting, and heartbeat domain service."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .errors import ApiError
+from .machine_config import ENV_NAME_RE, ENVIRONMENT_RE, MACHINE_ID_RE, MachineRegistry
+from .models import Machine, MachineInventory
+from .platform_audit import record_platform_event
+from .runners.base import HOST_RE
+from .security import as_utc, isoformat_z, utcnow
+
+TARGET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$")
+INVENTORY_TOP_LEVEL_KEYS = {
+    "schema_version",
+    "machine_id",
+    "generated_at",
+    "manifest",
+    "policy",
+    "policy_rule_count",
+    "roots",
+    "counts",
+    "policy_categories",
+    "manifest_scripts",
+    "duplicate_groups",
+    "scripts",
+    "unreadable",
+    "ok",
+}
+
+
+def _clean_text(value: Any, field_name: str, *, max_length: int = 256) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ApiError("VALIDATION_ERROR", f"{field_name} must be a non-empty string")
+    text = value.strip()
+    if any(ord(char) < 32 or ord(char) == 127 for char in text):
+        raise ApiError("VALIDATION_ERROR", f"{field_name} must not contain control characters")
+    if len(text) > max_length:
+        raise ApiError("VALIDATION_ERROR", f"{field_name} exceeds {max_length} characters")
+    return text
+
+
+def _string_list(value: Any, field_name: str) -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ApiError("VALIDATION_ERROR", f"{field_name} must be a list of strings")
+    items: list[str] = []
+    for item in value:
+        text = _clean_text(item, field_name, max_length=64)
+        if text not in items:
+            items.append(text)
+    return items
+
+
+def machine_status(machine: Machine, *, offline_seconds: int = 300, now: datetime | None = None) -> str:
+    if not machine.enabled:
+        return "disabled"
+    if machine.last_seen_at is None:
+        return "registered"
+    current = now or utcnow()
+    if as_utc(machine.last_seen_at) >= current - timedelta(seconds=max(1, int(offline_seconds))):
+        return "online"
+    return "offline"
+
+
+class MachineService:
+    def __init__(self, session: Session, *, offline_seconds: int = 300) -> None:
+        self.session = session
+        self.offline_seconds = offline_seconds
+
+    def _get_machine(self, machine_id: str) -> Machine:
+        machine = self.session.scalar(select(Machine).where(Machine.machine_id == machine_id))
+        if machine is None:
+            raise ApiError("MACHINE_NOT_FOUND", f"Machine not found: {machine_id}")
+        return machine
+
+    def _inventory_for(self, machine_id: str) -> MachineInventory | None:
+        return self.session.scalar(
+            select(MachineInventory).where(MachineInventory.machine_id == machine_id)
+        )
+
+    @staticmethod
+    def _inventory_summary(inventory: MachineInventory | None) -> dict[str, Any] | None:
+        if inventory is None:
+            return None
+        return {
+            "schema_version": inventory.schema_version,
+            "generated_at": inventory.generated_at,
+            "received_at": isoformat_z(inventory.received_at),
+            "uploaded_by": inventory.uploaded_by,
+            "ok": bool(inventory.ok),
+            "counts": inventory.counts,
+            "policy_categories": inventory.policy_categories,
+            "policy": inventory.policy,
+            "policy_rule_count": inventory.policy_rule_count,
+        }
+
+    def machine_to_dict(self, machine: Machine, inventory: MachineInventory | None = None) -> dict[str, Any]:
+        return {
+            "machine_id": machine.machine_id,
+            "name": machine.name,
+            "address": machine.address,
+            "transport": machine.transport,
+            "environment": machine.environment,
+            "tags": list(machine.tags or []),
+            "aliases": list(machine.aliases or []),
+            "enabled": bool(machine.enabled),
+            "status": machine_status(machine, offline_seconds=self.offline_seconds),
+            "description": machine.description,
+            "ssh_user": machine.ssh_user,
+            "ssh_port": machine.ssh_port,
+            "ssh_key_env": machine.ssh_key_env,
+            "manifest_path": machine.manifest_path,
+            "registered_via": machine.registered_via,
+            "created_at": isoformat_z(machine.created_at),
+            "updated_at": isoformat_z(machine.updated_at),
+            "last_seen_at": isoformat_z(machine.last_seen_at),
+            "latest_inventory": self._inventory_summary(inventory),
+        }
+
+    def _check_identifier_conflicts(self, candidate: Machine) -> None:
+        identifiers = {
+            candidate.machine_id,
+            candidate.name,
+            candidate.address,
+            *(candidate.aliases or []),
+        }
+        for existing in self.session.scalars(select(Machine)).all():
+            if existing is candidate:
+                continue
+            existing_ids = {
+                existing.machine_id,
+                existing.name,
+                existing.address,
+                *(existing.aliases or []),
+            }
+            overlap = sorted(identifiers & existing_ids)
+            if overlap:
+                raise ApiError(
+                    "CONFLICT",
+                    f"Machine identifier already used by {existing.machine_id}: {', '.join(overlap)}",
+                )
+
+    def resolve(self, identifier: str) -> Machine | None:
+        for machine in self.session.scalars(select(Machine)).all():
+            identifiers = {
+                machine.machine_id,
+                machine.name,
+                machine.address,
+                *(machine.aliases or []),
+            }
+            if identifier in identifiers:
+                return machine
+        return None
+
+    def list_machines(
+        self,
+        *,
+        enabled: bool | None = None,
+        transport: str | None = None,
+        environment: str | None = None,
+        tag: str | None = None,
+    ) -> dict[str, Any]:
+        inventories = {
+            row.machine_id: row
+            for row in self.session.scalars(select(MachineInventory)).all()
+        }
+        items: list[dict[str, Any]] = []
+        for machine in self.session.scalars(
+            select(Machine).order_by(Machine.machine_id.asc())
+        ).all():
+            if enabled is not None and bool(machine.enabled) != enabled:
+                continue
+            if transport and machine.transport != transport:
+                continue
+            if environment and machine.environment != environment:
+                continue
+            if tag and tag not in (machine.tags or []):
+                continue
+            items.append(self.machine_to_dict(machine, inventories.get(machine.machine_id)))
+        return {"items": items, "machines": items, "total": len(items)}
+
+    def get_machine(self, machine_id: str) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        machine_dict = self.machine_to_dict(machine, self._inventory_for(machine.machine_id))
+        return {**machine_dict, "machine": machine_dict}
+
+    def create_machine(
+        self,
+        *,
+        machine_id: str,
+        name: str | None,
+        address: str | None,
+        transport: str,
+        environment: str = "production",
+        tags: list[str] | None = None,
+        aliases: list[str] | None = None,
+        enabled: bool = True,
+        description: str | None = None,
+        ssh_user: str | None = None,
+        ssh_port: int = 22,
+        ssh_key_env: str | None = None,
+        manifest_path: str | None = None,
+        actor: str,
+        actor_role: str,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
+        if not isinstance(machine_id, str) or not MACHINE_ID_RE.fullmatch(machine_id):
+            raise ApiError(
+                "VALIDATION_ERROR",
+                f"machine_id must match {MACHINE_ID_RE.pattern}",
+            )
+        if transport not in {"local", "ssh"}:
+            raise ApiError("VALIDATION_ERROR", "transport must be local or ssh")
+        clean_name = _clean_text(name or machine_id, "name", max_length=128)
+        clean_address = _clean_text(
+            address or ("localhost" if transport == "local" else ""),
+            "address",
+            max_length=255,
+        )
+        if not HOST_RE.fullmatch(clean_address):
+            raise ApiError("VALIDATION_ERROR", "address is not a valid host")
+        clean_environment = _clean_text(environment or "production", "environment", max_length=64)
+        if not ENVIRONMENT_RE.fullmatch(clean_environment):
+            raise ApiError("VALIDATION_ERROR", "environment must match ^[a-z0-9][a-z0-9_.-]{0,63}$")
+        clean_tags = _string_list(tags, "tags")
+        clean_aliases = _string_list(aliases, "aliases")
+        for alias in clean_aliases:
+            if not TARGET_RE.fullmatch(alias):
+                raise ApiError("VALIDATION_ERROR", f"invalid alias: {alias}")
+        clean_description = (
+            _clean_text(description, "description", max_length=2000) if description is not None else None
+        )
+        clean_ssh_user = _clean_text(ssh_user, "ssh_user", max_length=128) if ssh_user is not None else None
+        if isinstance(ssh_port, bool) or not isinstance(ssh_port, int) or not 1 <= ssh_port <= 65535:
+            raise ApiError("VALIDATION_ERROR", "ssh_port must be between 1 and 65535")
+        if ssh_key_env is not None and (
+            not isinstance(ssh_key_env, str) or not ENV_NAME_RE.fullmatch(ssh_key_env)
+        ):
+            raise ApiError("VALIDATION_ERROR", "ssh_key_env must be an environment variable name")
+        clean_manifest = (
+            _clean_text(manifest_path, "manifest_path", max_length=1024)
+            if manifest_path is not None
+            else None
+        )
+        machine = Machine(
+            machine_id=machine_id,
+            name=clean_name,
+            address=clean_address,
+            transport=transport,
+            environment=clean_environment,
+            tags=clean_tags,
+            aliases=clean_aliases,
+            enabled=bool(enabled),
+            description=clean_description,
+            ssh_user=clean_ssh_user,
+            ssh_port=ssh_port,
+            ssh_key_env=ssh_key_env,
+            manifest_path=clean_manifest,
+            registered_via="api",
+            created_at=utcnow(),
+            updated_at=utcnow(),
+        )
+        self._check_identifier_conflicts(machine)
+        self.session.add(machine)
+        self.session.flush()
+        event = record_platform_event(
+            self.session,
+            actor=actor,
+            actor_role=actor_role,
+            action="machine_registered",
+            resource_type="machine",
+            resource_id=machine.machine_id,
+            details={
+                "name": machine.name,
+                "address": machine.address,
+                "transport": machine.transport,
+                "environment": machine.environment,
+            },
+            request_id=request_id,
+        )
+        self.session.commit()
+        machine_dict = self.machine_to_dict(machine)
+        return {
+            **machine_dict,
+            "machine": machine_dict,
+            "audit_event_id": event.id,
+            "idempotent": False,
+        }
+
+    def update_machine(
+        self,
+        machine_id: str,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        enabled: bool | None = None,
+        environment: str | None = None,
+        tags: list[str] | None = None,
+        aliases: list[str] | None = None,
+        actor: str,
+        actor_role: str,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        changes: dict[str, Any] = {}
+        if name is not None:
+            clean_name = _clean_text(name, "name", max_length=128)
+            if clean_name != machine.name:
+                changes["name"] = {"from": machine.name, "to": clean_name}
+                machine.name = clean_name
+        if description is not None:
+            clean_description = _clean_text(description, "description", max_length=2000)
+            if clean_description != machine.description:
+                changes["description"] = {"from": machine.description, "to": clean_description}
+                machine.description = clean_description
+        if enabled is not None and bool(enabled) != bool(machine.enabled):
+            changes["enabled"] = {"from": bool(machine.enabled), "to": bool(enabled)}
+            machine.enabled = bool(enabled)
+        if environment is not None:
+            clean_environment = _clean_text(environment, "environment", max_length=64)
+            if not ENVIRONMENT_RE.fullmatch(clean_environment):
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "environment must match ^[a-z0-9][a-z0-9_.-]{0,63}$",
+                )
+            if clean_environment != machine.environment:
+                changes["environment"] = {"from": machine.environment, "to": clean_environment}
+                machine.environment = clean_environment
+        if tags is not None:
+            clean_tags = _string_list(tags, "tags")
+            if clean_tags != list(machine.tags or []):
+                changes["tags"] = {"from": list(machine.tags or []), "to": clean_tags}
+                machine.tags = clean_tags
+        if aliases is not None:
+            clean_aliases = _string_list(aliases, "aliases")
+            for alias in clean_aliases:
+                if not TARGET_RE.fullmatch(alias):
+                    raise ApiError("VALIDATION_ERROR", f"invalid alias: {alias}")
+            if clean_aliases != list(machine.aliases or []):
+                changes["aliases"] = {"from": list(machine.aliases or []), "to": clean_aliases}
+                previous = list(machine.aliases or [])
+                machine.aliases = clean_aliases
+                try:
+                    self._check_identifier_conflicts(machine)
+                except ApiError:
+                    machine.aliases = previous
+                    raise
+        if not changes:
+            machine_dict = self.machine_to_dict(
+                machine, self._inventory_for(machine.machine_id)
+            )
+            return {**machine_dict, "machine": machine_dict, "idempotent": True}
+        self._check_identifier_conflicts(machine)
+        machine.updated_at = utcnow()
+        event = record_platform_event(
+            self.session,
+            actor=actor,
+            actor_role=actor_role,
+            action="machine_updated",
+            resource_type="machine",
+            resource_id=machine.machine_id,
+            details={"changes": changes},
+            request_id=request_id,
+        )
+        self.session.commit()
+        machine_dict = self.machine_to_dict(
+            machine, self._inventory_for(machine.machine_id)
+        )
+        return {
+            **machine_dict,
+            "machine": machine_dict,
+            "audit_event_id": event.id,
+            "idempotent": False,
+        }
+
+    def heartbeat(self, machine_id: str) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        machine.last_seen_at = utcnow()
+        self.session.commit()
+        machine_dict = self.machine_to_dict(
+            machine, self._inventory_for(machine.machine_id)
+        )
+        return {**machine_dict, "machine": machine_dict, "heartbeat": True}
+
+    @staticmethod
+    def _validate_inventory_payload(
+        payload: Any,
+        *,
+        machine_id: str,
+        max_bytes: int,
+    ) -> dict[str, Any]:
+        if not isinstance(payload, dict):
+            raise ApiError("VALIDATION_ERROR", "Inventory report must be a JSON object")
+        try:
+            size = len(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        except (TypeError, ValueError) as exc:
+            raise ApiError("VALIDATION_ERROR", "Inventory report must be JSON-serializable") from exc
+        if size > max_bytes:
+            raise ApiError(
+                "REQUEST_TOO_LARGE",
+                "Inventory report exceeds configured limit",
+                details={"max_bytes": max_bytes},
+            )
+        if payload.get("schema_version") != 1:
+            raise ApiError("VALIDATION_ERROR", "inventory schema_version must be 1")
+        unknown = set(payload) - INVENTORY_TOP_LEVEL_KEYS
+        if unknown:
+            raise ApiError(
+                "VALIDATION_ERROR",
+                "inventory report contains unknown fields",
+                details={"unknown": sorted(unknown)},
+            )
+        report_machine = payload.get("machine_id")
+        if report_machine is not None and report_machine != machine_id:
+            raise ApiError(
+                "VALIDATION_ERROR",
+                "inventory machine_id does not match the request path",
+            )
+        counts = payload.get("counts")
+        if not isinstance(counts, dict):
+            raise ApiError("VALIDATION_ERROR", "inventory counts must be an object")
+        clean_counts: dict[str, int] = {}
+        for key, value in counts.items():
+            if not isinstance(key, str) or not key:
+                raise ApiError("VALIDATION_ERROR", "inventory count keys must be non-empty strings")
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ApiError("VALIDATION_ERROR", "inventory count values must be non-negative integers")
+            clean_counts[key] = value
+        policy_categories = payload.get("policy_categories", {})
+        if not isinstance(policy_categories, dict) or not all(
+            isinstance(key, str) and isinstance(value, int) and not isinstance(value, bool) and value >= 0
+            for key, value in policy_categories.items()
+        ):
+            raise ApiError(
+                "VALIDATION_ERROR",
+                "inventory policy_categories must map strings to non-negative integers",
+            )
+        policy_rule_count = payload.get("policy_rule_count", 0)
+        if isinstance(policy_rule_count, bool) or not isinstance(policy_rule_count, int) or policy_rule_count < 0:
+            raise ApiError("VALIDATION_ERROR", "policy_rule_count must be a non-negative integer")
+        for optional_text_key in ("manifest", "policy", "generated_at"):
+            value = payload.get(optional_text_key)
+            if value is not None and not isinstance(value, str):
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    f"inventory {optional_text_key} must be a string or null",
+                )
+        roots = payload.get("roots", [])
+        if not isinstance(roots, list) or not all(isinstance(item, str) for item in roots):
+            raise ApiError("VALIDATION_ERROR", "inventory roots must be a list of strings")
+        duplicate_groups = payload.get("duplicate_groups", [])
+        if not isinstance(duplicate_groups, list) or not all(
+            isinstance(item, dict) for item in duplicate_groups
+        ):
+            raise ApiError(
+                "VALIDATION_ERROR", "inventory duplicate_groups must be a list of objects"
+            )
+        for list_key in ("manifest_scripts", "scripts", "unreadable"):
+            entries = payload.get(list_key)
+            if entries is None and list_key in {"scripts", "manifest_scripts"}:
+                raise ApiError("VALIDATION_ERROR", f"inventory {list_key} must be a list")
+            if entries is None:
+                continue
+            if not isinstance(entries, list):
+                raise ApiError("VALIDATION_ERROR", f"inventory {list_key} must be a list")
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    raise ApiError("VALIDATION_ERROR", f"inventory {list_key} entries must be objects")
+                if not isinstance(entry.get("path"), str) or not entry["path"]:
+                    raise ApiError("VALIDATION_ERROR", f"inventory {list_key} entry requires path")
+                if list_key != "unreadable" and (
+                    not isinstance(entry.get("status"), str) or not entry["status"]
+                ):
+                    raise ApiError("VALIDATION_ERROR", f"inventory {list_key} entry requires status")
+        ok = payload.get("ok")
+        if not isinstance(ok, bool):
+            raise ApiError("VALIDATION_ERROR", "inventory ok must be a boolean")
+        generated_at = payload.get("generated_at")
+        if generated_at is not None and not isinstance(generated_at, str):
+            raise ApiError("VALIDATION_ERROR", "inventory generated_at must be a string")
+        selected: dict[str, Any] = {
+            "schema_version": 1,
+            "machine_id": machine_id,
+            "generated_at": generated_at,
+            "manifest": payload.get("manifest"),
+            "policy": payload.get("policy"),
+            "policy_rule_count": policy_rule_count,
+            "roots": roots,
+            "counts": clean_counts,
+            "policy_categories": policy_categories,
+            "manifest_scripts": payload.get("manifest_scripts", []),
+            "duplicate_groups": duplicate_groups,
+            "scripts": payload.get("scripts", []),
+            "unreadable": payload.get("unreadable", []),
+            "ok": ok,
+        }
+        return selected
+
+    def record_inventory(
+        self,
+        machine_id: str,
+        payload: Any,
+        *,
+        actor: str,
+        actor_role: str,
+        request_id: str | None = None,
+        max_bytes: int = 1_048_576,
+    ) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        report = self._validate_inventory_payload(
+            payload, machine_id=machine.machine_id, max_bytes=max_bytes
+        )
+        now = utcnow()
+        inventory = self._inventory_for(machine.machine_id)
+        if inventory is None:
+            inventory = MachineInventory(
+                machine_id=machine.machine_id,
+                received_at=now,
+                uploaded_at=now,
+                uploaded_by=actor,
+            )
+            self.session.add(inventory)
+        inventory.schema_version = 1
+        inventory.generated_at = report.get("generated_at")
+        inventory.ok = bool(report["ok"])
+        inventory.counts = report["counts"]
+        inventory.policy_categories = report["policy_categories"]
+        inventory.policy = report.get("policy")
+        inventory.policy_rule_count = int(report["policy_rule_count"])
+        inventory.report = report
+        inventory.uploaded_by = actor
+        inventory.uploaded_at = now
+        inventory.received_at = now
+        machine.last_seen_at = now
+        event = record_platform_event(
+            self.session,
+            actor=actor,
+            actor_role=actor_role,
+            action="machine_inventory_reported",
+            resource_type="machine",
+            resource_id=machine.machine_id,
+            details={
+                "ok": bool(report["ok"]),
+                "counts": report["counts"],
+                "generated_at": report.get("generated_at"),
+            },
+            request_id=request_id,
+        )
+        self.session.commit()
+        machine_dict = self.machine_to_dict(machine, inventory)
+        return {
+            **machine_dict,
+            "machine": machine_dict,
+            "inventory": report,
+            "inventory_summary": self._inventory_summary(inventory),
+            "audit_event_id": event.id,
+            "idempotent": False,
+        }
+
+    def get_inventory(self, machine_id: str) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        inventory = self._inventory_for(machine.machine_id)
+        if inventory is None:
+            raise ApiError("NOT_FOUND", f"Inventory not found for machine: {machine_id}")
+        return {
+            "machine_id": machine.machine_id,
+            "inventory": inventory.report,
+            "summary": self._inventory_summary(inventory),
+            "machine": self.machine_to_dict(machine, inventory),
+        }
+
+    def sync_registry(self, registry: MachineRegistry) -> dict[str, Any]:
+        created: list[str] = []
+        updated: list[str] = []
+        unchanged: list[str] = []
+        now = utcnow()
+        for definition in registry.machines:
+            machine = self.session.scalar(
+                select(Machine).where(Machine.machine_id == definition.machine_id)
+            )
+            desired = {
+                "name": definition.name,
+                "address": definition.address,
+                "transport": definition.transport,
+                "environment": definition.environment,
+                "tags": list(definition.tags),
+                "aliases": list(definition.aliases),
+                "enabled": definition.enabled,
+                "description": definition.description,
+                "ssh_user": definition.ssh_user,
+                "ssh_port": definition.ssh_port,
+                "ssh_key_env": definition.ssh_key_env,
+                "manifest_path": str(definition.manifest_path) if definition.manifest_path else None,
+            }
+            if machine is None:
+                machine = Machine(
+                    machine_id=definition.machine_id,
+                    registered_via="registry",
+                    created_at=now,
+                    updated_at=now,
+                    last_seen_at=None,
+                    **desired,
+                )
+                self._check_identifier_conflicts(machine)
+                self.session.add(machine)
+                self.session.flush()
+                created.append(machine.machine_id)
+                record_platform_event(
+                    self.session,
+                    actor="registry",
+                    actor_role="system",
+                    action="machine_synced",
+                    resource_type="machine",
+                    resource_id=machine.machine_id,
+                    details={"created": True, "transport": machine.transport, "address": machine.address},
+                )
+                continue
+            changed: dict[str, Any] = {}
+            for field_name, value in desired.items():
+                current = getattr(machine, field_name)
+                if field_name in {"tags", "aliases"}:
+                    current = list(current or [])
+                if current != value:
+                    changed[field_name] = {"from": current, "to": value}
+                    setattr(machine, field_name, value)
+            if changed:
+                self._check_identifier_conflicts(machine)
+                machine.registered_via = "registry"
+                machine.updated_at = now
+                updated.append(machine.machine_id)
+                record_platform_event(
+                    self.session,
+                    actor="registry",
+                    actor_role="system",
+                    action="machine_synced",
+                    resource_type="machine",
+                    resource_id=machine.machine_id,
+                    details={"created": False, "changes": changed},
+                )
+            else:
+                unchanged.append(machine.machine_id)
+        self.session.commit()
+        return {
+            "ok": True,
+            "created": created,
+            "updated": updated,
+            "unchanged": unchanged,
+            "total": len(registry.machines),
+        }

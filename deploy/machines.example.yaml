@@ -1,0 +1,45 @@
+# Example multi-machine registry for the Action Wrapper and Incident API.
+# Copy to an untracked deployment path (for example data/machines.yaml), set
+# AIOPS_MACHINE_REGISTRY to that path, and replace hostnames, SSH accounts,
+# environment variable references, manifests and SHA-256 digests. Never put
+# private keys or tokens in this file.
+schema_version: 1
+machines:
+  - machine_id: local-host
+    name: local-control-host
+    address: localhost
+    transport: local
+    environment: production
+    tags: [local, control]
+    aliases: [local, localhost]
+    enabled: true
+    description: Control host running the existing machine-local script manifest.
+    manifest: data/scripts-manifest.yaml
+
+  - machine_id: host-a
+    name: host-a
+    address: host-a.example.invalid
+    transport: ssh
+    environment: production
+    tags: [linux, service]
+    aliases: [prod-a]
+    enabled: true
+    description: Example remote Linux host with its own script manifest.
+    ssh_user: ops
+    ssh_port: 22
+    ssh_key_env: AIOPS_SSH_KEY_HOST_A
+    manifest: data/machines/host-a.manifest.yaml
+
+  - machine_id: host-b
+    name: host-b
+    address: host-b.example.invalid
+    transport: ssh
+    environment: production
+    tags: [linux, docker]
+    aliases: [prod-b]
+    enabled: false
+    description: Example disabled remote host retained in the registry.
+    ssh_user: ops
+    ssh_port: 22
+    ssh_key_env: AIOPS_SSH_KEY_HOST_B
+    manifest: data/machines/host-b.manifest.yaml

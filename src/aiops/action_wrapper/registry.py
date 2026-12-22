@@ -6,7 +6,7 @@ import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Protocol
 
 from ..config import Settings
 from ..runners import DockerRunner, KubernetesRunner, LinuxRunner, RunnerError
@@ -136,20 +136,28 @@ def _closed_object(properties: dict[str, Any], required: list[str] | None = None
     }
 
 
-def _script_handler(
-    script_path: Path,
-    argv_builder: Callable[[ActionContext], list[str]],
-    *,
-    enabled: bool,
-    expected_sha256: str | None = None,
-) -> Callable[[ActionContext], dict[str, Any]]:
-    def handler(ctx: ActionContext) -> dict[str, Any]:
-        if not enabled:
-            raise ActionError(
-                "FORBIDDEN_ACTION",
-                "Production scripts are disabled by configuration",
-                exit_code=4,
-            )
+class ScriptExecutor(Protocol):
+    def run(
+        self,
+        script_path: Path,
+        args: list[str],
+        *,
+        timeout: float,
+        expected_sha256: str | None,
+    ) -> dict[str, Any]: ...
+
+
+class LocalScriptExecutor:
+    """Run a manifest script locally with fixed argv and optional digest check."""
+
+    def run(
+        self,
+        script_path: Path,
+        args: list[str],
+        *,
+        timeout: float,
+        expected_sha256: str | None,
+    ) -> dict[str, Any]:
         if not script_path.is_file():
             raise ActionError(
                 "EXECUTION_FAILED",
@@ -172,15 +180,12 @@ def _script_handler(
                     exit_code=6,
                     details={"script": script_path.name},
                 )
-        args = argv_builder(ctx)
-        if not all(isinstance(item, str) for item in args):
-            raise ActionError("VALIDATION_ERROR", "Script arguments must be strings", exit_code=2)
         try:
             completed = subprocess.run(
                 ["bash", str(script_path), *args],
                 capture_output=True,
                 text=True,
-                timeout=ctx.timeout_seconds,
+                timeout=timeout,
                 check=False,
                 shell=False,
                 cwd=str(script_path.parent.parent),
@@ -190,7 +195,7 @@ def _script_handler(
                 "TIMEOUT",
                 "Script action timed out",
                 exit_code=5,
-                details={"timeout_seconds": ctx.timeout_seconds},
+                details={"timeout_seconds": timeout},
             ) from exc
         except OSError as exc:
             raise ActionError("EXECUTION_FAILED", "Script could not be started") from exc
@@ -209,6 +214,34 @@ def _script_handler(
                 details=result,
             )
         return result
+
+
+def _script_handler(
+    script_path: Path,
+    argv_builder: Callable[[ActionContext], list[str]],
+    *,
+    enabled: bool,
+    expected_sha256: str | None = None,
+    executor: ScriptExecutor | None = None,
+) -> Callable[[ActionContext], dict[str, Any]]:
+    script_executor = executor or LocalScriptExecutor()
+
+    def handler(ctx: ActionContext) -> dict[str, Any]:
+        if not enabled:
+            raise ActionError(
+                "FORBIDDEN_ACTION",
+                "Production scripts are disabled by configuration",
+                exit_code=4,
+            )
+        args = argv_builder(ctx)
+        if not all(isinstance(item, str) for item in args):
+            raise ActionError("VALIDATION_ERROR", "Script arguments must be strings", exit_code=2)
+        return script_executor.run(
+            script_path,
+            args,
+            timeout=ctx.timeout_seconds,
+            expected_sha256=expected_sha256,
+        )
 
     return handler
 
@@ -265,7 +298,11 @@ def _runner_error(exc: RunnerError) -> ActionError:
     )
 
 
-def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
+def build_default_registry(
+    settings: Settings | None = None,
+    *,
+    script_executor: ScriptExecutor | None = None,
+) -> ActionRegistry:
     config = settings or Settings()
     registry = ActionRegistry()
     repository_root = Path(config.repository_root).resolve()
@@ -642,6 +679,7 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
                     argv_builder,
                     enabled=config.prod_scripts_enabled,
                     expected_sha256=expected_sha256,
+                    executor=script_executor,
                 ),
                 timeout_seconds=timeout_seconds,
                 risk_level=risk_level,
@@ -672,6 +710,7 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
                     _manifest_argv_builder(entry.argv),
                     enabled=config.prod_scripts_enabled,
                     expected_sha256=entry.sha256,
+                    executor=script_executor,
                 ),
                 timeout_seconds=entry.timeout_seconds if entry.timeout_seconds is not None else 30.0,
                 risk_level=risk_level,

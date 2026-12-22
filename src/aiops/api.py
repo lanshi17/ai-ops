@@ -21,10 +21,14 @@ from . import __version__
 from .action_wrapper.registry import ActionRegistry
 from .approvals.callback import normalize_callback_payload
 from .config import REPO_ROOT, Settings
-from .db import Base, create_db_engine, create_session_factory
+from .db import Base, create_db_engine, create_session_factory, ensure_sqlite_compatibility
 from .errors import ApiError, error_payload
+from .identity import Principal, UserService, require_role
 from .ingest import normalize_webhook
+from .machine_config import load_machine_registry
+from .machines import MachineService
 from .metrics import Metrics
+from .platform_audit import list_platform_events
 from .schemas import (
     AckRequest,
     ApprovalCreateRequest,
@@ -33,9 +37,14 @@ from .schemas import (
     ExecutionReport,
     HealthCheckReport,
     IncidentCreate,
+    MachineCreate,
+    MachineUpdate,
     RejectRequest,
     ResolveRequest,
+    TokenCreate,
     TransitionRequest,
+    UserCreate,
+    UserUpdate,
 )
 from .security import constant_time_equal, new_request_id, verify_callback_signature
 from .service import IncidentService
@@ -69,6 +78,45 @@ def _auth_error(request_id: str) -> JSONResponse:
     )
 
 
+def _bind_actor(
+    payload: Any,
+    principal: Principal,
+    *,
+    fields: tuple[str, ...] = ("operator",),
+    set_fields: tuple[str, ...] = ("operator",),
+    system_default: bool = False,
+    default_actor: str | None = "service",
+) -> None:
+    """Bind request actor fields to the authenticated user principal.
+
+    The legacy deployment/service token keeps the existing workflow behaviour
+    where StackStorm and callbacks may supply an explicit operator label. User
+    tokens are authoritative: matching payload actors are accepted, anything
+    else is rejected, and omitted actors are filled from the token identity.
+    """
+
+    if principal.auth_method == "user_token":
+        for field in fields:
+            value = getattr(payload, field, None)
+            if value is None:
+                continue
+            allowed_system = system_default and value == "system"
+            if value != principal.username and not allowed_system:
+                raise ApiError(
+                    "FORBIDDEN",
+                    f"{field} must match the authenticated user",
+                    details={"authenticated_user": principal.username},
+                )
+        for field in set_fields:
+            if hasattr(payload, field):
+                setattr(payload, field, principal.username)
+        return
+    if default_actor is not None:
+        for field in set_fields:
+            if hasattr(payload, field) and getattr(payload, field, None) is None:
+                setattr(payload, field, default_actor)
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -83,6 +131,17 @@ def create_app(
         init_db = os.environ.get("AIOPS_SKIP_CREATE_ALL") != "1"
     if init_db:
         Base.metadata.create_all(engine)
+        ensure_sqlite_compatibility(engine)
+    if config.machine_registry:
+        registry_config = load_machine_registry(config.machine_registry)
+        sync_session = session_factory()
+        try:
+            MachineService(
+                sync_session,
+                offline_seconds=config.machine_offline_seconds,
+            ).sync_registry(registry_config)
+        finally:
+            sync_session.close()
     metrics = Metrics()
     app = FastAPI(
         title="Unified AIOps Platform — Incident API",
@@ -198,20 +257,41 @@ def create_app(
             headers={"X-Request-ID": request_id},
         )
 
-    def require_auth(
+    def authenticate(
         request: Request,
         authorization: str | None = Header(default=None),
         x_api_key: str | None = Header(default=None, alias="X-API-Key"),
-    ) -> None:
+    ) -> Principal:
         expected = request.app.state.settings.api_token
-        if not expected:
+        provided = _extract_bearer(authorization, x_api_key)
+        if expected and provided and constant_time_equal(provided, expected):
+            principal = Principal(
+                username="service",
+                role="admin",
+                auth_method="service_token",
+                display_name="deployment service token",
+            )
+            request.state.principal = principal
+            return principal
+        if not expected and not provided:
             raise ApiError(
                 "AUTH_NOT_CONFIGURED",
                 "Incident API authentication token is not configured",
             )
-        provided = _extract_bearer(authorization, x_api_key)
-        if not constant_time_equal(provided, expected):
+        if provided:
+            session: Session = request.app.state.session_factory()
+            try:
+                principal = UserService(session).authenticate_token(provided)
+                if principal is not None:
+                    session.commit()
+                    request.state.principal = principal
+                    return principal
+                session.rollback()
+            finally:
+                session.close()
+        if not expected:
             raise ApiError("UNAUTHENTICATED", "Missing or invalid API token")
+        raise ApiError("UNAUTHENTICATED", "Missing or invalid API token")
 
     def require_webhook_auth(
         request: Request,
@@ -245,6 +325,25 @@ def create_app(
             raise
         finally:
             session.close()
+
+    def get_session(request: Request) -> Generator[Session, None, None]:
+        session: Session = request.app.state.session_factory()
+        try:
+            yield session
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.close()
+
+    def get_machine_service(
+        request: Request,
+        session: Session = Depends(get_session),
+    ) -> MachineService:
+        return MachineService(
+            session,
+            offline_seconds=request.app.state.settings.machine_offline_seconds,
+        )
 
     # ---------------------------------------------------------------- health/metrics
 
@@ -280,18 +379,20 @@ def create_app(
 
     # ---------------------------------------------------------------- incidents
 
-    @app.post("/api/v1/incidents", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/incidents")
     def create_incident(
         payload: IncidentCreate,
         request: Request,
+        principal: Principal = Depends(authenticate),
         service: IncidentService = Depends(get_service),
     ) -> JSONResponse:
+        require_role(principal, "operator")
         result, status_code = service.create_incident(
             payload, request_id=_request_id(request)
         )
         return JSONResponse(status_code=status_code, content=result)
 
-    @app.get("/api/v1/incidents", dependencies=[Depends(require_auth)])
+    @app.get("/api/v1/incidents", dependencies=[Depends(authenticate)])
     def list_incidents(
         request: Request,
         service: str | None = Query(default=None),
@@ -299,6 +400,7 @@ def create_app(
         status: str | None = Query(default=None),
         fingerprint: str | None = Query(default=None),
         source: str | None = Query(default=None),
+        machine_id: str | None = Query(default=None),
         from_time: datetime | None = Query(default=None, alias="from"),
         to_time: datetime | None = Query(default=None, alias="to"),
         start: datetime | None = Query(default=None),
@@ -313,57 +415,84 @@ def create_app(
             status=status,
             fingerprint=fingerprint,
             source=source,
+            machine_id=machine_id,
             from_time=from_time or start,
             to_time=to_time or end,
             limit=limit,
             offset=offset,
         )
 
-    @app.get("/api/v1/incidents/{incident_id}", dependencies=[Depends(require_auth)])
+    @app.get("/api/v1/incidents/{incident_id}", dependencies=[Depends(authenticate)])
     def get_incident(
         incident_id: str, api: IncidentService = Depends(get_service)
     ) -> dict[str, Any]:
         return api.get_incident(incident_id)
 
-    @app.post("/api/v1/incidents/{incident_id}/ack", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/incidents/{incident_id}/ack")
     def ack_incident(
         incident_id: str,
         payload: AckRequest,
+        principal: Principal = Depends(authenticate),
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        _bind_actor(payload, principal, default_actor="service")
         return api.ack_incident(incident_id, payload)
 
-    @app.post("/api/v1/incidents/{incident_id}/approve", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/incidents/{incident_id}/approve")
     def approve_incident(
         incident_id: str,
         payload: ApproveRequest,
+        principal: Principal = Depends(authenticate),
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        _bind_actor(
+            payload,
+            principal,
+            fields=("operator", "approved_by"),
+            default_actor=None,
+        )
+        if not payload.actor:
+            payload.operator = "service"
         return api.approve_incident(incident_id, payload)
 
-    @app.post("/api/v1/incidents/{incident_id}/reject", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/incidents/{incident_id}/reject")
     def reject_incident(
         incident_id: str,
         payload: RejectRequest,
+        principal: Principal = Depends(authenticate),
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        _bind_actor(
+            payload,
+            principal,
+            fields=("operator", "approved_by"),
+            default_actor=None,
+        )
+        if not payload.actor:
+            payload.operator = "service"
         return api.reject_incident(incident_id, payload)
 
-    @app.post("/api/v1/incidents/{incident_id}/resolve", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/incidents/{incident_id}/resolve")
     def resolve_incident(
         incident_id: str,
         payload: ResolveRequest,
+        principal: Principal = Depends(authenticate),
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        _bind_actor(payload, principal, default_actor="service")
         return api.resolve_incident(incident_id, payload)
 
-    @app.get("/api/v1/incidents/{incident_id}/timeline", dependencies=[Depends(require_auth)])
+    @app.get("/api/v1/incidents/{incident_id}/timeline", dependencies=[Depends(authenticate)])
     def timeline(
         incident_id: str, api: IncidentService = Depends(get_service)
     ) -> dict[str, Any]:
         return api.get_timeline(incident_id)
 
-    @app.get("/api/v1/incidents/{incident_id}/approvals", dependencies=[Depends(require_auth)])
+    @app.get("/api/v1/incidents/{incident_id}/approvals", dependencies=[Depends(authenticate)])
     def approvals(
         incident_id: str, api: IncidentService = Depends(get_service)
     ) -> dict[str, Any]:
@@ -371,62 +500,289 @@ def create_app(
 
     # ---------------------------------------------------------------- workflow/service endpoints
 
-    @app.post("/api/v1/incidents/{incident_id}/transition", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/incidents/{incident_id}/transition")
     def transition_incident(
         incident_id: str,
         payload: TransitionRequest,
+        principal: Principal = Depends(authenticate),
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        _bind_actor(payload, principal, system_default=True, default_actor=None)
         return api.transition_incident(incident_id, payload)
 
-    @app.post("/api/v1/incidents/{incident_id}/execution", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/incidents/{incident_id}/execution")
     def record_execution(
         incident_id: str,
         payload: ExecutionReport,
+        principal: Principal = Depends(authenticate),
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        _bind_actor(payload, principal, system_default=True, default_actor=None)
         return api.record_execution(incident_id, payload)
 
-    @app.post("/api/v1/incidents/{incident_id}/health-check", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/incidents/{incident_id}/health-check")
     def record_health_check(
         incident_id: str,
         payload: HealthCheckReport,
+        principal: Principal = Depends(authenticate),
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        _bind_actor(payload, principal, system_default=True, default_actor=None)
         return api.record_health_check(incident_id, payload)
 
-    @app.post("/api/v1/incidents/{incident_id}/ai-diagnosis", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/incidents/{incident_id}/ai-diagnosis")
     def record_ai_diagnosis(
         incident_id: str,
         payload: dict[str, Any],
+        principal: Principal = Depends(authenticate),
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        require_role(principal, "operator")
         return api.record_ai_diagnosis(incident_id, payload)
 
-    @app.post("/api/v1/incidents/{incident_id}/approval-requests", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/incidents/{incident_id}/approval-requests")
     def create_approval_request(
         incident_id: str,
         payload: ApprovalCreateRequest,
+        principal: Principal = Depends(authenticate),
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        require_role(principal, "operator")
         return api.create_approval_request(incident_id, payload)
 
-    @app.post("/api/v1/incidents/{incident_id}/approval-actions", dependencies=[Depends(require_auth)])
+    @app.post("/api/v1/incidents/{incident_id}/approval-actions")
     def bind_notification_action(
         incident_id: str,
         payload: BindNotificationActionRequest,
+        principal: Principal = Depends(authenticate),
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        require_role(principal, "operator")
         return api.bind_notification_action(incident_id, payload)
+
+    # ---------------------------------------------------------------- identity/users
+
+    @app.get("/api/v1/auth/whoami")
+    def whoami(principal: Principal = Depends(authenticate)) -> dict[str, Any]:
+        return principal.to_dict()
+
+    @app.post("/api/v1/users")
+    def create_user(
+        payload: UserCreate,
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        require_role(principal, "admin")
+        return UserService(session).create_user(
+            username=payload.username,
+            display_name=payload.display_name,
+            role=payload.role,
+            active=payload.active,
+            actor=principal,
+            request_id=_request_id(request),
+        )
+
+    @app.get("/api/v1/users")
+    def list_users(
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        require_role(principal, "admin")
+        return UserService(session).list_users()
+
+    @app.get("/api/v1/users/{user_id}")
+    def get_user(
+        user_id: str,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        require_role(principal, "admin")
+        return UserService(session).get_user(user_id)
+
+    @app.patch("/api/v1/users/{user_id}")
+    def update_user(
+        user_id: str,
+        payload: UserUpdate,
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        require_role(principal, "admin")
+        return UserService(session).update_user(
+            user_id,
+            display_name=payload.display_name,
+            role=payload.role,
+            active=payload.active,
+            actor=principal,
+            request_id=_request_id(request),
+        )
+
+    @app.get("/api/v1/users/{user_id}/tokens")
+    def list_user_tokens(
+        user_id: str,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        require_role(principal, "admin")
+        return UserService(session).list_tokens(user_id)
+
+    @app.post("/api/v1/users/{user_id}/tokens")
+    def create_user_token(
+        user_id: str,
+        payload: TokenCreate,
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        require_role(principal, "admin")
+        return UserService(session).create_token(
+            user_id,
+            label=payload.label,
+            expires_at=payload.expires_at,
+            actor=principal,
+            request_id=_request_id(request),
+        )
+
+    @app.delete("/api/v1/users/{user_id}/tokens/{token_id}")
+    def revoke_user_token(
+        user_id: str,
+        token_id: str,
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        require_role(principal, "admin")
+        return UserService(session).revoke_token(
+            user_id,
+            token_id,
+            actor=principal,
+            request_id=_request_id(request),
+        )
+
+    # ---------------------------------------------------------------- machines
+
+    @app.get("/api/v1/machines")
+    def list_machines(
+        enabled: bool | None = Query(default=None),
+        transport: str | None = Query(default=None),
+        environment: str | None = Query(default=None),
+        tag: str | None = Query(default=None),
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        return machines.list_machines(
+            enabled=enabled,
+            transport=transport,
+            environment=environment,
+            tag=tag,
+        )
+
+    @app.get("/api/v1/machines/{machine_id}")
+    def get_machine(
+        machine_id: str,
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        return machines.get_machine(machine_id)
+
+    @app.post("/api/v1/machines")
+    def create_machine(
+        payload: MachineCreate,
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        require_role(principal, "admin")
+        return machines.create_machine(
+            machine_id=payload.machine_id,
+            name=payload.name,
+            address=payload.address,
+            transport=payload.transport,
+            environment=payload.environment,
+            tags=payload.tags,
+            aliases=payload.aliases,
+            enabled=payload.enabled,
+            description=payload.description,
+            ssh_user=payload.ssh_user,
+            ssh_port=payload.ssh_port,
+            ssh_key_env=payload.ssh_key_env,
+            manifest_path=payload.manifest_path,
+            actor=principal.username,
+            actor_role=principal.role,
+            request_id=_request_id(request),
+        )
+
+    @app.patch("/api/v1/machines/{machine_id}")
+    def update_machine(
+        machine_id: str,
+        payload: MachineUpdate,
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        require_role(principal, "admin")
+        fields = payload.model_fields_set
+        return machines.update_machine(
+            machine_id,
+            name=payload.name if "name" in fields else None,
+            description=payload.description if "description" in fields else None,
+            enabled=payload.enabled if "enabled" in fields else None,
+            environment=payload.environment if "environment" in fields else None,
+            tags=payload.tags if "tags" in fields else None,
+            aliases=payload.aliases if "aliases" in fields else None,
+            actor=principal.username,
+            actor_role=principal.role,
+            request_id=_request_id(request),
+        )
+
+    @app.post("/api/v1/machines/{machine_id}/heartbeat")
+    def machine_heartbeat(
+        machine_id: str,
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        return machines.heartbeat(machine_id)
+
+    @app.post("/api/v1/machines/{machine_id}/inventory")
+    def report_machine_inventory(
+        machine_id: str,
+        payload: dict[str, Any],
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        return machines.record_inventory(
+            machine_id,
+            payload,
+            actor=principal.username,
+            actor_role=principal.role,
+            request_id=_request_id(request),
+            max_bytes=request.app.state.settings.max_request_bytes,
+        )
+
+    @app.get("/api/v1/machines/{machine_id}/inventory")
+    def get_machine_inventory(
+        machine_id: str,
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        return machines.get_inventory(machine_id)
 
     # ---------------------------------------------------------------- audit
 
-    @app.get("/api/v1/audit/events", dependencies=[Depends(require_auth)])
+    @app.get("/api/v1/audit/events", dependencies=[Depends(authenticate)])
     def audit_events(
         incident_id: str | None = Query(default=None),
         operator: str | None = Query(default=None),
         event_type: str | None = Query(default=None),
         stage: str | None = Query(default=None),
+        machine_id: str | None = Query(default=None),
         from_time: datetime | None = Query(default=None, alias="from"),
         to_time: datetime | None = Query(default=None, alias="to"),
         limit: int = Query(default=100, ge=1, le=500),
@@ -439,6 +795,7 @@ def create_app(
             operator=operator,
             event_type=event_type,
             stage=stage,
+            machine_id=machine_id,
             from_time=from_time,
             to_time=to_time,
             limit=limit,
@@ -453,6 +810,33 @@ def create_app(
                 lines += "\n"
             return Response(content=lines, media_type="application/x-ndjson")
         return result
+
+    @app.get("/api/v1/audit/platform")
+    def platform_audit_events(
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+        actor: str | None = Query(default=None),
+        action: str | None = Query(default=None),
+        resource_type: str | None = Query(default=None),
+        resource_id: str | None = Query(default=None),
+        from_time: datetime | None = Query(default=None, alias="from"),
+        to_time: datetime | None = Query(default=None, alias="to"),
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0),
+    ) -> dict[str, Any]:
+        require_role(principal, "admin")
+        return list_platform_events(
+            session,
+            actor=actor,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            from_time=from_time,
+            to_time=to_time,
+            limit=limit,
+            offset=offset,
+        )
 
     # ---------------------------------------------------------------- webhooks
 

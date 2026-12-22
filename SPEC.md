@@ -121,3 +121,28 @@ Design approval: approved by repository owner instruction (2026-12-21)
 - 脚本纳管首批范围（设计建议 3～5 个代表脚本：Linux 服务修复、Docker 容器修复、K8s 故障处理、日志诊断）待选定。
 - 审批语义如何从 notification-hub 的 confirm/cancel 映射到 approve/reject/takeover/close，以及身份认证与过期策略细节待设计。
 - 平台自身可观测性（Prometheus 指标）与演练/灰度回退方案待细化。
+
+## Multi-user and multi-machine expansion (draft, TASK-005)
+
+Status: draft — owner approval pending. This section adds scope for the
+single-owner/multiple-host deployment without changing the approved baseline
+above.
+
+- REQ-009 支持多用户身份与最小权限：平台账号（`admin`、`operator`、`viewer`）与可撤销/可过期的 API Token；Token 只保存摘要，明文只在创建时返回一次；写操作、审批与机器管理按角色限制，用户 Token 的操作者身份由认证主体决定，不能由请求体冒充。
+- REQ-010 支持多机器统一注册与作用域：机器注册表维护机器 ID、名称、地址、传输方式（local/ssh）、环境、标签、启停状态与最近心跳；Incident 可关联 `machine_id`、按机器筛选，并保留旧版无机器记录的兼容路径。
+- REQ-011 支持按机器路由既有运维脚本：机器注册配置将目标解析为机器身份；每台机器使用独立的脚本清单与 SHA-256 完整性校验；`local` 机器沿用本地 Wrapper，`ssh` 机器通过受控 SSH 执行固定 argv；未在该机器登记的脚本 Action 不得回退到其他机器的脚本。
+- REQ-012 支持机器盘点上报：各机器本地只读盘点结果可通过认证 API 上报并按机器保存摘要，记录 `last_seen_at` 与盘点状态；盘点器与运行时绑定审计保持只读。
+
+Contracts added by this draft:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 用户与 Token API | `/api/v1/auth/whoami`, `/api/v1/users`, `/api/v1/users/{id}/tokens` | 管理员管理用户与 Token；所有写接口要求 `operator` 或 `admin`；Token 摘要存储 |
+| 机器 API | `/api/v1/machines`, `/api/v1/machines/{id}`, `/api/v1/machines/{id}/heartbeat`, `/api/v1/machines/{id}/inventory` | 机器管理与盘点上报；`machine_id` 进入 Incident 与审计筛选 |
+| 机器执行配置 | `AIOPS_MACHINE_REGISTRY` YAML | 目标到机器清单/传输方式的映射；路径与密钥只引用环境变量名 |
+
+Acceptance conditions added:
+
+- AC-12: 管理 Token 可创建/更新/停用用户与 Token；用户 Token 按角色访问且撤销/过期/停用后立即失效；明文 Token 不落库、不出现在列表或审计中。— 验证：身份与 RBAC 测试。
+- AC-13: 可注册多台机器并关联 Incident；按 `machine_id` 过滤 Incident 与审计；机器盘点可上报并返回摘要；旧版单 Token 与无机器 Incident 测试保持通过。— 验证：机器 API、迁移与回归测试。
+- AC-14: 同一脚本 Action 可在不同机器拥有不同清单；目标路由只在对应机器执行，SSH 执行使用固定 argv 与 SHA-256 校验，禁用机器/未知机器/未登记脚本被拒绝。— 验证：Action Wrapper 路由与 SSH 替身测试。

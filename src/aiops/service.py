@@ -18,6 +18,7 @@ from .ai.policy import PolicyResult, review_ai_output
 from .approvals.callback import CallbackEnvelope
 from .config import Settings
 from .errors import ApiError
+from .machines import MachineService
 from .metrics import Metrics
 from .models import (
     CallbackDelivery,
@@ -25,6 +26,7 @@ from .models import (
     Incident,
     IncidentApproval,
     IncidentEvent,
+    Machine,
 )
 from .schemas import (
     AckRequest,
@@ -113,6 +115,7 @@ class IncidentService:
             "source": incident.source,
             "service": incident.service,
             "target": incident.target,
+            "machine_id": incident.machine_id,
             "severity": incident.severity,
             "status": incident.status,
             "fingerprint": incident.fingerprint,
@@ -320,9 +323,39 @@ class IncidentService:
 
     # ------------------------------------------------------------------ incidents
 
+    def _resolve_machine_id(self, data: IncidentCreate) -> str | None:
+        if data.machine_id:
+            machine = self.session.scalar(
+                select(Machine).where(Machine.machine_id == data.machine_id)
+            )
+            if machine is None:
+                raise ApiError(
+                    "MACHINE_NOT_FOUND",
+                    f"Machine not found: {data.machine_id}",
+                )
+            if not machine.enabled:
+                raise ApiError(
+                    "MACHINE_DISABLED",
+                    f"Machine is disabled: {machine.machine_id}",
+                )
+            return machine.machine_id
+        machine = MachineService(
+            self.session,
+            offline_seconds=self.settings.machine_offline_seconds,
+        ).resolve(data.target)
+        if machine is None:
+            return None
+        if not machine.enabled:
+            raise ApiError(
+                "MACHINE_DISABLED",
+                f"Machine is disabled: {machine.machine_id}",
+            )
+        return machine.machine_id
+
     def create_incident(
         self, data: IncidentCreate, *, request_id: str | None = None
     ) -> tuple[dict[str, Any], int]:
+        machine_id = self._resolve_machine_id(data)
         existing = self.session.scalar(
             select(Incident).where(
                 Incident.source == data.source,
@@ -340,6 +373,7 @@ class IncidentService:
             fingerprint=data.fingerprint,
             service=data.service,
             target=data.target,
+            machine_id=machine_id,
             severity=data.severity,
             status=RECEIVED,
             alert=data.alert,
@@ -368,7 +402,11 @@ class IncidentService:
             incident,
             "incident_created",
             stage="intake",
-            input_data={"source": data.source, "fingerprint": data.fingerprint},
+            input_data={
+                "source": data.source,
+                "fingerprint": data.fingerprint,
+                "machine_id": machine_id,
+            },
             output_data={"status": RECEIVED},
             operator="system",
             request_id=request_id,
@@ -425,6 +463,7 @@ class IncidentService:
         status: str | None = None,
         fingerprint: str | None = None,
         source: str | None = None,
+        machine_id: str | None = None,
         from_time: datetime | None = None,
         to_time: datetime | None = None,
         limit: int = 50,
@@ -445,6 +484,8 @@ class IncidentService:
             conditions.append(Incident.fingerprint == fingerprint)
         if source:
             conditions.append(Incident.source == source.lower())
+        if machine_id:
+            conditions.append(Incident.machine_id == machine_id)
         if from_time:
             conditions.append(Incident.created_at >= as_utc(from_time))
         if to_time:
@@ -507,6 +548,7 @@ class IncidentService:
         operator: str | None = None,
         event_type: str | None = None,
         stage: str | None = None,
+        machine_id: str | None = None,
         from_time: datetime | None = None,
         to_time: datetime | None = None,
         limit: int = 100,
@@ -523,6 +565,12 @@ class IncidentService:
             conditions.append(IncidentEvent.event_type == event_type)
         if stage:
             conditions.append(IncidentEvent.stage == stage)
+        if machine_id:
+            conditions.append(
+                IncidentEvent.incident_id.in_(
+                    select(Incident.incident_id).where(Incident.machine_id == machine_id)
+                )
+            )
         if from_time:
             conditions.append(IncidentEvent.created_at >= as_utc(from_time))
         if to_time:
@@ -935,6 +983,7 @@ class IncidentService:
             "approved_params_hash": approval.approved_params_hash,
             "operator": request.actor,
             "target": incident.target,
+            "machine_id": incident.machine_id,
             "requested_at": isoformat_z(now),
         }
         trigger = self._trigger_recovery_workflow(workflow_payload)
@@ -1321,6 +1370,7 @@ class IncidentService:
             input_data={
                 "action": request.action,
                 "target": request.target,
+                "machine_id": incident.machine_id,
                 "exit_code": request.exit_code,
                 "duration_ms": request.duration_ms,
             },
@@ -1375,7 +1425,7 @@ class IncidentService:
             incident,
             "health_check_reported",
             stage="verification",
-            input_data={"action": request.action},
+            input_data={"action": request.action, "machine_id": incident.machine_id},
             output_data={
                 "success": request.success,
                 "result": request.result,

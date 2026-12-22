@@ -1,0 +1,30 @@
+{
+  "acceptance": [
+    "管理员可创建/更新/停用用户与创建/撤销/过期 Token；Token 仅存摘要，明文只返回一次且不进入列表/审计/数据库；旧 AIOPS_API_TOKEN 继续有效。",
+    "viewer 只读，operator 可写 Incident/审批但不能管理用户或机器，admin 可管理用户/Token/机器；用户 Token 操作者身份不可由请求体冒充。",
+    "可注册/查询/更新/启停多台机器并同步机器注册配置，字段/冲突/重复校验生效。",
+    "Incident 可关联 machine_id（显式或 target 解析），未知/禁用机器被拒绝；Incident 与审计支持 machine_id 过滤，恢复工作流载荷携带机器标识，旧无机器路径兼容。",
+    "机器盘点可上报/查询并校验 schema/大小/计数、更新 last_seen_at；aiops-scripts 输出 machine_id。",
+    "Action Wrapper 按机器清单路由本地/SSH 脚本，禁用/未知机器、未登记 Action、SHA-256 漂移、固定 argv 与别名幂等均有测试；无机器配置时旧行为保持。",
+    "PostgreSQL 迁移包含新增表/列且幂等；Dashboard 显示机器中心/筛选；文档链接检查与完整 pytest 通过。"
+  ],
+  "changeset": "CHANGE-005",
+  "id": "TASK-005",
+  "objective": "实现多用户身份/RBAC、机器注册与盘点、Incident 机器作用域及按机器路由的受控脚本 Action，并保持旧版单 Token/本地模式兼容。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "SPEC-001",
+    "ARCH-001",
+    "MOD-CORE",
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "MOD-DASHBOARD",
+    "CONTRACT-INCIDENT-API",
+    "CONTRACT-ACTION-WRAPPER",
+    "TASK-005"
+  ],
+  "type": "feature"
+}

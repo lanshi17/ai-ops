@@ -44,3 +44,13 @@ Related: `SPEC-001`, `MOD-ORCHESTRATION`, `MOD-EXECUTION`
 ## 验证要求
 
 正向测试覆盖合法参数、成功输出和重复调用。负向测试覆盖未知 Action、未授权 target、额外字段、Shell 元字符、超时和脚本非零退出。重复危险 Action 必须由幂等键或锁阻止重复副作用。
+
+## Multi-machine routing delta (draft, TASK-005)
+
+Status: draft — owner approval pending.
+
+- `AIOPS_MACHINE_REGISTRY` optionally points to a schema-version-1 YAML file mapping target identifiers (machine ID, address, name, aliases) to a `local` or `ssh` machine and its own script manifest. Without this variable the existing single-manifest/local behaviour is unchanged.
+- Each machine loads only its own manifest Actions. A manifest script Action registered on another machine cannot be called through a target that resolves to this machine (`UNKNOWN_ACTION`); disabled machines are rejected with `FORBIDDEN_TARGET` before any connection.
+- `local` machines run the fixed-argv local executor. `ssh` machines connect with the configured user/port/key environment reference, run `sha256sum -- <path>` when a digest is declared (mismatch → `SCRIPT_INTEGRITY_ERROR`, exit 6), check existence otherwise, and run `bash` with every argument individually quoted via `shlex.quote`. No user-supplied shell command is accepted.
+- Idempotency keys canonicalise a resolved target to its `machine_id`, so calling the same machine through aliases cannot execute a dangerous Action twice. Output `target` remains the caller-supplied identifier.
+- `--list-actions` keeps the top-level `actions` list and adds `machines` plus `machine_actions` metadata for routed script Actions.

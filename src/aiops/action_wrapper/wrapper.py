@@ -15,6 +15,7 @@ from ..config import Settings
 from ..runners.base import RunnerError, clean_output, run_with_timeout
 from ..security import canonical_json, redact_data
 from .idempotency import ActionIdempotencyStore
+from .machine_router import MachineActionRouter, build_machine_router
 from .registry import (
     ActionContext,
     ActionDefinition,
@@ -57,12 +58,27 @@ class ActionWrapper:
         settings: Settings | None = None,
         idempotency_store: ActionIdempotencyStore | None = None,
         allowed_targets: tuple[str, ...] | set[str] | None = None,
+        machine_router: MachineActionRouter | None = None,
+        ssh_factory: Any | None = None,
     ) -> None:
         self.settings = settings or Settings()
+        self.machine_router = machine_router
+        if (
+            self.machine_router is None
+            and registry is None
+            and self.settings.machine_registry
+        ):
+            self.machine_router = build_machine_router(
+                self.settings,
+                ssh_factory=ssh_factory,
+            )
         self.registry = registry or build_default_registry(self.settings)
-        self.allowed_targets = frozenset(
+        effective_targets = set(
             allowed_targets if allowed_targets is not None else self.settings.allowed_targets
         )
+        if self.machine_router is not None:
+            effective_targets |= set(self.machine_router.config.identifiers())
+        self.allowed_targets = frozenset(effective_targets)
         self.idempotency_store = idempotency_store
         if self.idempotency_store is None and self.settings.action_state_db_path:
             self.idempotency_store = ActionIdempotencyStore(
@@ -188,20 +204,70 @@ class ActionWrapper:
 
     def _validate_action(
         self, action: str, target: str, params: dict[str, Any]
-    ) -> ActionDefinition:
-        definition = self.registry.get(action)
-        if definition is None:
-            raise WrapperFailure(
-                "UNKNOWN_ACTION", f"Action is not registered: {action}", EXIT_UNKNOWN_ACTION
-            )
-        if target not in self.allowed_targets or (
-            definition.targets is not None and target not in definition.targets
-        ):
-            raise WrapperFailure(
-                "FORBIDDEN_TARGET",
-                "Target is not allowlisted for this action",
-                EXIT_FORBIDDEN_TARGET,
-            )
+    ) -> tuple[ActionDefinition, Any | None]:
+        machine = None
+        definition: ActionDefinition | None = None
+        if self.machine_router is not None:
+            machine = self.machine_router.resolve(target)
+        if machine is not None:
+            if not machine.enabled:
+                raise WrapperFailure(
+                    "FORBIDDEN_TARGET",
+                    f"Target machine is disabled: {machine.machine_id}",
+                    EXIT_FORBIDDEN_TARGET,
+                    details={"machine_id": machine.machine_id},
+                )
+            routing = self.machine_router.routing_for(machine)
+            if routing is not None and action in routing.actions:
+                definition = routing.registry.get(action)
+            if definition is None:
+                global_definition = self.registry.get(action)
+                if (
+                    global_definition is not None
+                    and global_definition.source_script is not None
+                ):
+                    raise WrapperFailure(
+                        "UNKNOWN_ACTION",
+                        f"Action is not registered for machine {machine.machine_id}: {action}",
+                        EXIT_UNKNOWN_ACTION,
+                        details={"machine_id": machine.machine_id},
+                    )
+                definition = global_definition
+            if definition is None:
+                raise WrapperFailure(
+                    "UNKNOWN_ACTION",
+                    f"Action is not registered: {action}",
+                    EXIT_UNKNOWN_ACTION,
+                )
+            if definition.targets is not None and (
+                target not in definition.targets
+                and machine.address not in definition.targets
+            ):
+                raise WrapperFailure(
+                    "FORBIDDEN_TARGET",
+                    "Target is not allowlisted for this action",
+                    EXIT_FORBIDDEN_TARGET,
+                )
+        else:
+            if target not in self.allowed_targets:
+                raise WrapperFailure(
+                    "FORBIDDEN_TARGET",
+                    "Target is not allowlisted for this action",
+                    EXIT_FORBIDDEN_TARGET,
+                )
+            definition = self.registry.get(action)
+            if definition is None:
+                raise WrapperFailure(
+                    "UNKNOWN_ACTION",
+                    f"Action is not registered: {action}",
+                    EXIT_UNKNOWN_ACTION,
+                )
+            if definition.targets is not None and target not in definition.targets:
+                raise WrapperFailure(
+                    "FORBIDDEN_TARGET",
+                    "Target is not allowlisted for this action",
+                    EXIT_FORBIDDEN_TARGET,
+                )
         validator = Draft202012Validator(definition.schema)
         errors = sorted(validator.iter_errors(params), key=lambda item: list(item.path))
         if errors:
@@ -218,7 +284,7 @@ class ActionWrapper:
         self._check_unsafe_values(
             params, path="", free_text_fields=definition.free_text_fields
         )
-        return definition
+        return definition, machine
 
     @staticmethod
     def _request_hash(incident_id: str, action: str, target: str, params: dict[str, Any]) -> str:
@@ -255,14 +321,17 @@ class ActionWrapper:
             target = payload.get("target") if isinstance(payload.get("target"), str) else ""
         try:
             incident_id, action, target, params = self._validate_top_level(payload)
-            definition = self._validate_action(action, target, params)
+            definition, machine = self._validate_action(action, target, params)
             if cancel_event is not None and cancel_event.is_set():
                 raise WrapperFailure(
                     "CANCELLED",
                     "Action was cancelled before execution",
                     EXIT_CANCELLED,
                 )
-            request_hash = self._request_hash(incident_id, action, target, params)
+            idempotency_target = machine.machine_id if machine is not None else target
+            request_hash = self._request_hash(
+                incident_id, action, idempotency_target, params
+            )
             idem_key = self._idempotency_key(request_hash)
             decision = None
             if definition.deduplicate and self.idempotency_store is not None:
@@ -293,7 +362,7 @@ class ActionWrapper:
             ctx = ActionContext(
                 incident_id=incident_id,
                 action=action,
-                target=target,
+                target=machine.address if machine is not None else target,
                 params=params,
                 timeout_seconds=float(definition.timeout_seconds),
                 definition=definition,
@@ -428,6 +497,18 @@ class ActionWrapper:
                 except Exception:
                     pass
             return output, exit_code
+
+    def catalog(self) -> dict[str, Any]:
+        """Return Action metadata, including machine-specific registrations."""
+
+        data: dict[str, Any] = {"actions": self.registry.describe()}
+        if self.machine_router is not None:
+            data["machines"] = self.machine_router.describe()
+            data["machine_actions"] = self.machine_router.describe_machine_actions()
+        else:
+            data["machines"] = []
+            data["machine_actions"] = []
+        return data
 
     def execute_stdin(
         self, raw: str, *, cancel_event: Any = None

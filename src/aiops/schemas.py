@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -37,6 +37,7 @@ class IncidentCreate(StrictModel):
     target: str = Field(min_length=1, max_length=256)
     severity: str = Field(min_length=1, max_length=32)
     fingerprint: str = Field(min_length=1, max_length=256)
+    machine_id: str | None = Field(default=None, max_length=64)
     alert: dict[str, Any] = Field(default_factory=dict)
     occurred_at: datetime | None = None
 
@@ -66,6 +67,20 @@ class IncidentCreate(StrictModel):
             raise ValueError(f"severity must be one of {sorted(ALLOWED_SEVERITIES)}")
         return text
 
+    @field_validator("machine_id")
+    @classmethod
+    def validate_machine_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = value.strip().lower()
+        if not text:
+            raise ValueError("machine_id must not be empty")
+        import re
+
+        if not re.fullmatch(r"^[a-z0-9][a-z0-9_.-]{0,63}$", text):
+            raise ValueError("machine_id has invalid format")
+        return text
+
     @field_validator("alert")
     @classmethod
     def validate_alert(cls, value: dict[str, Any]) -> dict[str, Any]:
@@ -85,13 +100,20 @@ class IncidentCreate(StrictModel):
 
 class AckRequest(StrictModel):
     request_id: str = Field(min_length=1, max_length=128)
-    operator: str = Field(min_length=1, max_length=128)
+    operator: str | None = Field(default=None, max_length=128)
     note: str | None = Field(default=None, max_length=1000)
 
-    @field_validator("request_id", "operator")
+    @field_validator("request_id")
     @classmethod
     def clean_text(cls, value: str, info: Any) -> str:
         return _strip_nonempty(value, info.field_name)
+
+    @field_validator("operator")
+    @classmethod
+    def clean_operator(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _strip_nonempty(value, "operator")
 
 
 class ApproveRequest(StrictModel):
@@ -111,8 +133,6 @@ class ApproveRequest(StrictModel):
 
     @model_validator(mode="after")
     def validate_binding(self) -> "ApproveRequest":
-        if not (self.operator or self.approved_by or "").strip():
-            raise ValueError("operator (or approved_by) is required")
         if not self.approved_params_hash and self.approved_params is None:
             raise ValueError("approved_params_hash or approved_params is required")
         if self.expires_at is not None:
@@ -137,12 +157,6 @@ class RejectRequest(StrictModel):
     def clean_approval(cls, value: str) -> str:
         return _strip_nonempty(value, "approval_id")
 
-    @model_validator(mode="after")
-    def validate_actor(self) -> "RejectRequest":
-        if not (self.operator or self.approved_by or "").strip():
-            raise ValueError("operator (or approved_by) is required")
-        return self
-
     @property
     def actor(self) -> str:
         return (self.operator or self.approved_by or "").strip()
@@ -150,16 +164,23 @@ class RejectRequest(StrictModel):
 
 class ResolveRequest(StrictModel):
     request_id: str = Field(min_length=1, max_length=128)
-    operator: str = Field(min_length=1, max_length=128)
+    operator: str | None = Field(default=None, max_length=128)
     resolution: str | dict[str, Any] | None = None
     health_check: dict[str, Any] | bool | str | None = None
     manual_close: bool = False
     note: str | None = Field(default=None, max_length=2000)
 
-    @field_validator("request_id", "operator")
+    @field_validator("request_id")
     @classmethod
     def clean_text(cls, value: str, info: Any) -> str:
         return _strip_nonempty(value, info.field_name)
+
+    @field_validator("operator")
+    @classmethod
+    def clean_operator(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _strip_nonempty(value, "operator")
 
 
 class TransitionRequest(StrictModel):
@@ -302,6 +323,102 @@ class CallbackPayload(StrictModel):
     @classmethod
     def clean_occurred(cls, value: datetime | None) -> datetime | None:
         return as_utc(value) if value is not None else None
+
+
+class UserCreate(StrictModel):
+    username: str = Field(min_length=2, max_length=32)
+    display_name: str | None = Field(default=None, max_length=256)
+    role: Literal["viewer", "operator", "admin"] = "viewer"
+    active: bool = True
+
+    @field_validator("username")
+    @classmethod
+    def clean_username(cls, value: str) -> str:
+        return _strip_nonempty(value, "username").lower()
+
+    @field_validator("display_name")
+    @classmethod
+    def clean_display_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _strip_nonempty(value, "display_name")
+
+
+class UserUpdate(StrictModel):
+    display_name: str | None = Field(default=None, max_length=256)
+    role: Literal["viewer", "operator", "admin"] | None = None
+    active: bool | None = None
+
+    @field_validator("display_name")
+    @classmethod
+    def clean_display_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _strip_nonempty(value, "display_name")
+
+
+class TokenCreate(StrictModel):
+    label: str = Field(min_length=1, max_length=128)
+    expires_at: datetime | None = None
+
+    @field_validator("label")
+    @classmethod
+    def clean_label(cls, value: str) -> str:
+        return _strip_nonempty(value, "label")
+
+    @field_validator("expires_at")
+    @classmethod
+    def clean_expires_at(cls, value: datetime | None) -> datetime | None:
+        return as_utc(value) if value is not None else None
+
+
+class MachineCreate(StrictModel):
+    machine_id: str = Field(min_length=1, max_length=64)
+    name: str | None = Field(default=None, max_length=128)
+    address: str | None = Field(default=None, max_length=255)
+    transport: Literal["local", "ssh"] = "local"
+    environment: str = Field(default="production", min_length=1, max_length=64)
+    tags: list[str] = Field(default_factory=list)
+    aliases: list[str] = Field(default_factory=list)
+    enabled: bool = True
+    description: str | None = Field(default=None, max_length=2000)
+    ssh_user: str | None = Field(default=None, max_length=128)
+    ssh_port: int = Field(default=22, ge=1, le=65535)
+    ssh_key_env: str | None = Field(default=None, max_length=128)
+    manifest_path: str | None = Field(default=None, max_length=1024)
+
+    @field_validator("machine_id")
+    @classmethod
+    def clean_machine_id(cls, value: str) -> str:
+        text = _strip_nonempty(value, "machine_id").lower()
+        import re
+
+        if not re.fullmatch(r"^[a-z0-9][a-z0-9_.-]{0,63}$", text):
+            raise ValueError("machine_id has invalid format")
+        return text
+
+    @field_validator("name", "address", "environment", "description", "ssh_user", "manifest_path")
+    @classmethod
+    def clean_optional_text(cls, value: str | None, info: Any) -> str | None:
+        if value is None:
+            return None
+        return _reject_control_chars(value.strip(), info.field_name)
+
+
+class MachineUpdate(StrictModel):
+    name: str | None = Field(default=None, max_length=128)
+    description: str | None = Field(default=None, max_length=2000)
+    enabled: bool | None = None
+    environment: str | None = Field(default=None, max_length=64)
+    tags: list[str] | None = None
+    aliases: list[str] | None = None
+
+    @field_validator("name", "description", "environment")
+    @classmethod
+    def clean_optional_text(cls, value: str | None, info: Any) -> str | None:
+        if value is None:
+            return None
+        return _reject_control_chars(value.strip(), info.field_name)
 
 
 def parse_occurred_at(value: str | None) -> datetime:

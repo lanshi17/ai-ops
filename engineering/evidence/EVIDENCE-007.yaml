@@ -1,0 +1,149 @@
+schema_version: 1
+id: EVIDENCE-007
+run_id: RUN-20261222-task005
+task_id: TASK-005
+changeset_id: CHANGE-005
+target_entities:
+- MOD-CORE
+- MOD-INCIDENT
+- MOD-ORCHESTRATION
+- MOD-DASHBOARD
+- CONTRACT-INCIDENT-API
+- CONTRACT-ACTION-WRAPPER
+- TASK-005
+checker: pytest
+checker_version: 9.2.0
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T11:12:30Z'
+finished_at: '2026-12-22T11:12:34Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: AGENTS.md
+    sha256: a4012dfe46278d9603ae9596b3f2d849e45002c321fc98e9fc23abff49f2f72d
+  - path: README.md
+    sha256: e3d83e3126bf1b3c1f5fc6e260653e8f6c89a178d2db6dc6ee95e6dd0e89da00
+  - path: SPEC.md
+    sha256: 263f74e85ecac8b19d82e00a55995f7f1ca44c78e4a6bbc2a1da0baed6d347a5
+  - path: dashboard/app.js
+    sha256: 95824f25297a82ae221464614a604bd2e8b3a9f19f181a0ddcd8a76a97fd493c
+  - path: dashboard/index.html
+    sha256: 77a26c9bf35c3359e50b75dedf39e591edce9cdefeeabc08d73bf1a4d7171ccd
+  - path: deploy/.env.example
+    sha256: b8b5fadbcc9704a0244db6370208e5faa5977cf09edddb038bcb6c31c65fe303
+  - path: deploy/docker-compose.yml
+    sha256: 73aae4451c734c3a82aa574b5492537bb7e14427e3877df594a644b8772dbbb9
+  - path: deploy/machines.example.yaml
+    sha256: 8e5033b46bb23a92fc8fb9fb95fc3c32c28b8edecba10a6d1061b7c0751d9e1f
+  - path: docs/operations.md
+    sha256: 4014ee67356d22afb395b4d977a8c6242105363cfc34a454a43949013726bad3
+  - path: docs/plans/implementation/03-contracts/action-wrapper.md
+    sha256: 5fa3443b5819df3591572670ac34d289182678f48ca1ce0463dbf0d9ceb3dd46
+  - path: docs/plans/implementation/03-contracts/incident-api.md
+    sha256: 1b5f142d63e7111d889665be7af5e6bfecf2692ff2bd02e10b25f196131cd29e
+  - path: docs/plans/implementation/08-decisions/ADR-002-multi-user-multi-machine.md
+    sha256: 3ac756d68c5b4942c65e93cef210f8e010b10866245738fe02ff9d3bfbabad63
+  - path: docs/plans/implementation/08-decisions/README.md
+    sha256: 18393a0a469aa00db7d6c55c7c5112ed53cec9c5949b4b91c84f39302d458605
+  - path: docs/plans/implementation/README.md
+    sha256: b5852914eaba3e3c303635e6f26e2d9a956112743b10157b1070f61f32ff49a2
+  - path: migrations/README.md
+    sha256: 8e8a442d80f964e7129a50e844f04f36a15ff886a32a2d4245bf20392319db0d
+  - path: migrations/postgres/0001_initial.sql
+    sha256: be6b2fd20edbf012e283eb133510d2dc5e41c59de7ac49382f72dc396c154e8d
+  - path: migrations/postgres/0002_multi_user_machines.sql
+    sha256: f50a5d8a762ac811c5a725dbd9ede7824835452464453f9b0d32626e3af33082
+  - path: pyproject.toml
+    sha256: 41ba792f1847c53a541195a8812b5f01d69301b7d443844691e4ab854f52cb93
+  - path: src/aiops/action_wrapper/__main__.py
+    sha256: 092511ca1f04454eeded7b8d11e100e4ddd876ef2184bf775a6cd5a86119bbbf
+  - path: src/aiops/action_wrapper/machine_router.py
+    sha256: 4b964f79bf7bdc41d3642dfc3aea3f2075961de1b81c1af69e74f1440d3fbf33
+  - path: src/aiops/action_wrapper/registry.py
+    sha256: 46a1462d6645a1b0a339cc7dbd269475e4ad3ba825ba618031da96d9729f316d
+  - path: src/aiops/action_wrapper/script_manifest.py
+    sha256: 7766faf73e7b3c997c9531ed01a6b3bd12467b427cc9b63d6b2390b7b71c540f
+  - path: src/aiops/action_wrapper/wrapper.py
+    sha256: 7a1928b08a06b06edb6b7edbd75fb5cb8cecdfb441592e88a2867a8e8202e622
+  - path: src/aiops/api.py
+    sha256: 05af9c625aba44a2039c898f7de41fcef74e1213798fe53ccb629cddec4b0bf7
+  - path: src/aiops/approvals/notification.py
+    sha256: 42319665b374b2e167d5f8582df106d9472ef165b9c27ac683e95ae5aa348682
+  - path: src/aiops/config.py
+    sha256: 63b9dcd9490e3b2536aad47f8b6df8e4bb1d3292d4967c76c08c7f796a6a45f3
+  - path: src/aiops/db.py
+    sha256: 1f686e87e59eb8364eb1ced6e3753e983797f149ca3406395bb67ade6c5d83b9
+  - path: src/aiops/errors.py
+    sha256: 5452923fd2eea4017c4cdab9af9284830e52312f29e4096e103ce19358be9c22
+  - path: src/aiops/identity.py
+    sha256: 0ee3626e69389bfea603d16ac01d450cb3228e9ee343e9d5507c19c6a9d379bb
+  - path: src/aiops/machine_config.py
+    sha256: 624f790c639104acb4989cbe395ab8c3c3272a55d701f6c01c23e3abb2ef5304
+  - path: src/aiops/machines.py
+    sha256: 4fb03a503282d40079e9b2385a9dabb2814c792b05e672260ef2c803fb243cc2
+  - path: src/aiops/models.py
+    sha256: 269a65c3eb4628a86bacd936b0b669e33819ea33ca6c33c5a3d2287f4eb6f2ab
+  - path: src/aiops/platform_audit.py
+    sha256: 10cb506abb5ec05ac0fc4ba621fd8491ff943a9585a7f9f697c122e6018d914b
+  - path: src/aiops/runtime_binding.py
+    sha256: 91e9cfd8a42cb1fce6bbe72bdc813a4591ceb0ed3709b44753758abf97e9e18b
+  - path: src/aiops/schemas.py
+    sha256: b0af83490216e3f2a5238f203d61f7f65e57545e9e94ad05016a0168feef2d66
+  - path: src/aiops/script_inventory.py
+    sha256: 7d7b1030d82876eea4ec92f41e58a66fca3a3ddc1c90f0b52b503ba0e0e19538
+  - path: src/aiops/service.py
+    sha256: 0981cbd3c27c6afdbb850d23484f05b75090b76d3bb0d7d85b77577153139cd6
+  - path: tests/test_machine_actions.py
+    sha256: 9b11684b4ca4a610f722d055d906e7a65be760072b0985be8585d216e8f2b543
+  - path: tests/test_multi_user_machine.py
+    sha256: 286c3a6376e69e019fb6ff6e1b5742fe5293fd252828a599889829b2a54149e0
+  - path: tests/test_pack_and_dashboard.py
+    sha256: 2594a32227f39893cfcba16d8305bcb1efe7ee378a90c42e50fb80a0b8aacbd8
+  - path: tests/test_persistence.py
+    sha256: 164e9173f10393c014175d65aac84fa7ea0970e4d74e2bdf444b93a2d7b8f559
+  - path: tests/test_script_management.py
+    sha256: e27ad580b930cabc7f2a140f5ce5607c13754e57631bb090c1816adc79229249
+  digest: 75f688474214f0fccef3c3cb96ba26cc0717d858bf41928a4b5e456b6490d52b
+artifacts:
+- path: data/full-pytest-task005.log
+  sha256: c8bac2d9e0c851d186fd615a4bd0627d9323278fe92d8a106ee90e4109c9ef3a
+  ephemeral: false
+- path: data/focused-task005.log
+  sha256: 68bcbf704baa4ca9c73b4294decc88da59009833e7bedd67c099166898df3e7f
+  ephemeral: false
+- path: data/postgres-task005.log
+  sha256: 5fa1bb4033fe36d6069b7dba70028d8bfb22cf951b3aff41e7d0f9aea6b9a0ab
+  ephemeral: false
+- path: data/machine-real-task005.log
+  sha256: 0ad57ccd3088994d0e9859352bb8ea2ca31e41b86e9101e931d8176cd18bd247
+  ephemeral: false
+- path: data/docs-check-task005.log
+  sha256: feeea6c25ee9586554c1c3869dfa904df5f0762a8ad7d3d08a6db0fab0440bd3
+  ephemeral: false
+- path: data/epe-verify-task005.txt
+  sha256: 300abb9ad0c0f87ba3e5ca7a2310e33442bade7288869822c1149115b3d027de
+  ephemeral: false
+- path: data/epe-check-task005.txt
+  sha256: 752debc4543611031fcf19e7581f1f73cbc665add64712f7c6a755271498a3f8
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: local SQLite plus ephemeral postgres:16-alpine integration; real machine test
+    uses existing read-only safe script checks; no secret files read; container removed
+provenance:
+  commit: 08fff3d5f1c4f8b244e8187461e5fd32349aa6ea
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi
