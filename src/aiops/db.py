@@ -8,12 +8,15 @@ from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
+from .config import normalize_database_url
+
 
 class Base(DeclarativeBase):
     pass
 
 
 def create_db_engine(database_url: str) -> Engine:
+    database_url = normalize_database_url(database_url)
     connect_args: dict[str, object] = {}
     if database_url.startswith("sqlite"):
         connect_args["check_same_thread"] = False

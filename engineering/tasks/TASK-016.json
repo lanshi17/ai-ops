@@ -1,0 +1,24 @@
+{
+  "acceptance": [
+    "railway.json 指定 deploy/Dockerfile、/health 健康检查与 ON_FAILURE；Dockerfile 复制可执行 entrypoint 并以它为 CMD，healthcheck 使用 PORT 默认 8080；dockerignore 继续排除密钥。",
+    "entrypoint 支持 AIOPS_DATABASE_URL/DATABASE_URL/SQLite 回退，Postgres 先幂等迁移并设置 AIOPS_SKIP_CREATE_ALL=1，监听 0.0.0.0:$PORT；URL 规范化覆盖 postgres:// 与 postgresql://（config/db/migrate），main.run 使用 PORT/AIOPS_HOST。",
+    "测试覆盖配置/Dockerfile/entrypoint shims、URL/Settings、绑定点与 lanshi-dev/lab 机器示例；全量与临时 Postgres 迁移集成通过。",
+    "文档说明 Railway 变量、Postgres 引用、机器注册/机器范围、lab/lanshi-dev 推送与本地执行边界、未执行真实部署与未提交真实地址/密钥；任务/证据/EPE verify 同步。"
+  ],
+  "changeset": "CHANGE-016",
+  "id": "TASK-016",
+  "objective": "为 Railway Docker 部署（lanshi-dev 与 lab 拓扑）提供配置、容器启动迁移/PORT/DATABASE_URL 兼容、机器示例和部署文档。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-CORE",
+    "MOD-ORCHESTRATION",
+    "MOD-DASHBOARD",
+    "TASK-016",
+    "ADR-001",
+    "ADR-002"
+  ],
+  "type": "feature"
+}

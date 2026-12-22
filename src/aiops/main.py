@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .api import create_app
+from .config import resolve_bind_host, resolve_bind_port
 
 app = create_app()
 
@@ -10,9 +11,13 @@ app = create_app()
 def run() -> None:
     import uvicorn
 
-    uvicorn.run("aiops.main:app", host="127.0.0.1", port=8080, reload=False)
+    uvicorn.run(
+        "aiops.main:app",
+        host=resolve_bind_host(),
+        port=resolve_bind_port(),
+        reload=False,
+    )
 
 
 if __name__ == "__main__":
     run()
-

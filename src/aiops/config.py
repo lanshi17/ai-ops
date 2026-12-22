@@ -15,6 +15,29 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+def normalize_database_url(url: str) -> str:
+    """Normalize Railway/Postgres URLs to the installed psycopg v3 driver."""
+
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
+
+
+def resolve_bind_host() -> str:
+    return os.environ.get("AIOPS_HOST") or "127.0.0.1"
+
+
+def resolve_bind_port() -> int:
+    raw = os.environ.get("PORT") or os.environ.get("AIOPS_PORT") or "8080"
+    try:
+        port = int(raw)
+    except (TypeError, ValueError):
+        return 8080
+    return port if 1 <= port <= 65535 else 8080
+
+
 def _env_bool(name: str, default: bool) -> bool:
     raw = os.environ.get(name)
     if raw is None:
@@ -95,7 +118,11 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(
-            database_url=os.environ.get("AIOPS_DATABASE_URL", "sqlite:///./data/aiops.db"),
+            database_url=normalize_database_url(
+                os.environ.get("AIOPS_DATABASE_URL")
+                or os.environ.get("DATABASE_URL")
+                or "sqlite:///./data/aiops.db"
+            ),
             api_token=os.environ.get("AIOPS_API_TOKEN") or None,
             webhook_token=os.environ.get("AIOPS_WEBHOOK_TOKEN") or None,
             callback_secret=os.environ.get("AIOPS_CALLBACK_SECRET") or None,

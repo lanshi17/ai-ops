@@ -101,3 +101,21 @@ Action Wrapper 纳管脚本。实际使用场景是一位负责人管理三至�
 - 生产部署前确定三至四台机器的 `AIOPS_MACHINE_REGISTRY`、SSH 账号/密钥引用、
   主机指纹校验策略与各机器脚本清单；不得在仓库内记录真实地址或密钥。
 - 依据 `TASK-005` 完成本地测试、迁移检查、文档链接检查并记录证据。
+
+## Railway 部署拓扑补充（draft, TASK-016）
+
+仓库所有者提出：本项目通过 Railway Docker 部署，个人机器为 `lanshi-dev`
+与 `lab`。据此拟定的部署边界（待所有者确认实际域名、服务名、机器地址和密钥）：
+
+- Railway 运行中心控制面（Incident API + PostgreSQL + Dashboard），以根
+  `railway.json` 选择 `deploy/Dockerfile`；镜像入口 `deploy/entrypoint.sh`
+  在注入 `$PORT` 上监听，接受 `DATABASE_URL`/`AIOPS_DATABASE_URL`，对
+  PostgreSQL 先执行幂等迁移再启动 uvicorn；Railway 不承载本机脚本执行。
+- `lanshi-dev` 与 `lab` 作为两端机器：通过只读 `aiops-machine-report`、
+  脱敏凭据扫描与心跳 CLI 向 Railway 推送状态；若启用自动修复，Action
+  Wrapper/StackStorm/SSH Runner 仍独立部署在受控执行主机（例如 `lanshi-dev`
+  运行本地 registry + runner，`lab` 为 SSH 目标/上报端），并继续遵守审批与
+  白名单边界。
+- 中心数据库中的机器记录（`lanshi-dev`、`lab`）用于盘点、Incident、Dashboard
+  与用户 `machine_scope`；真实地址、SSH 账号和密钥引用由部署环境注入，不进入
+  仓库。用户范围授权按 TASK-015 实现。

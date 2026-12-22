@@ -1,0 +1,80 @@
+{
+  "affected_entities": [
+    "MOD-CORE",
+    "MOD-ORCHESTRATION",
+    "MOD-DASHBOARD",
+    "TASK-016",
+    "ADR-001",
+    "ADR-002"
+  ],
+  "baseline_manifest": "26bc22cf4652136f7315e95c4726e3ed6c183e0a0754e6a71d5593519401b3a9",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "CONTRACT-INCIDENT-API",
+      "version": "v1"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-016",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-016",
+  "write_scope": [
+    "railway.json",
+    "README.md",
+    "docs/operations.md",
+    "docs/plans/TASK-016-railway-docker-lab-lanshi-dev.md",
+    "docs/plans/implementation/08-decisions/ADR-002-multi-user-multi-machine.md",
+    "deploy/Dockerfile",
+    "deploy/entrypoint.sh",
+    "deploy/.env.example",
+    "deploy/machines.example.yaml",
+    "deploy/stackstorm/README.md",
+    "src/aiops/config.py",
+    "src/aiops/db.py",
+    "src/aiops/migrate.py",
+    "src/aiops/main.py",
+    "tests/test_railway_deploy.py",
+    "engineering/tasks/TASK-016.yaml",
+    "engineering/tasks/TASK-016.json",
+    "engineering/changesets/CHANGE-016.yaml",
+    "engineering/changesets/CHANGE-016.json",
+    "engineering/changesets/CHANGE-016.baseline.json",
+    "engineering/evidence/EVIDENCE-018.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}

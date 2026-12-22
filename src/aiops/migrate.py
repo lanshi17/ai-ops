@@ -6,7 +6,7 @@ import argparse
 import os
 from pathlib import Path
 
-from .config import REPO_ROOT
+from .config import REPO_ROOT, normalize_database_url
 
 
 def apply_migrations(database_url: str, migrations_dir: Path | None = None) -> int:
@@ -15,9 +15,10 @@ def apply_migrations(database_url: str, migrations_dir: Path | None = None) -> i
     files = sorted(directory.glob("*.sql"))
     if not files:
         raise SystemExit(f"No PostgreSQL migration files found in {directory}")
-    if not database_url.startswith(("postgresql://", "postgres://", "postgresql+psycopg://")):
+    normalized_url = normalize_database_url(database_url)
+    if not normalized_url.startswith("postgresql+psycopg://"):
         raise SystemExit("Migrations require a PostgreSQL database URL")
-    plain_url = database_url.replace("postgresql+psycopg://", "postgresql://")
+    plain_url = normalized_url.replace("postgresql+psycopg://", "postgresql://", 1)
     try:
         import psycopg
     except ImportError as exc:  # pragma: no cover - dependency declared

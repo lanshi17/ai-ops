@@ -20,8 +20,8 @@ certificates or secret stores still require explicit authorization under
 | Approval integration | `src/aiops/approvals/` | notification-hub payload, callback normalization |
 | StackStorm packs | `stackstorm/packs/aiops`, `stackstorm/packs/ops_ai` | Rules, actions and Orquesta workflows |
 | Dashboard | `dashboard/`, served at `/dashboard/` | Incident center, machine center/registration, approval cards, audit view |
-| PostgreSQL migration | `migrations/postgres/0001_initial.sql`, `0002_multi_user_machines.sql` | Incident/event/approval/idempotency/callback plus users/tokens/machines/inventory/platform-audit tables |
-| Compose | `deploy/docker-compose.yml` | Incident API + PostgreSQL only; other units are separate |
+| PostgreSQL migration | `migrations/postgres/0001_initial.sql`, `0002_multi_user_machines.sql`, `0003_machine_scope.sql` | Incident/event/approval/idempotency/callback plus users/tokens/machine-scope/machines/inventory/platform-audit tables |
+| Compose / Railway | `deploy/docker-compose.yml`, `railway.json`, `deploy/entrypoint.sh` | Incident API + PostgreSQL control plane; `lanshi-dev`/`lab` push reports/heartbeats; runners remain separate |
 
 The notification-hub service is an external deployment unit; integrate through its
 `/notify` and signed callback HTTP API. Its code is not part of this repository.
@@ -570,3 +570,96 @@ Stop automatic execution and fall back to manual handling if duplicate
 dangerous actions, approval bypass, signature failures, lost incident state,
 missing audit events, or runner privilege issues occur. Record the Incident ID,
 trigger reason, last safe state and recovery action before resuming.
+
+## Railway Docker deployment (lanshi-dev + lab topology)
+
+Owner deployment idea: run **Incident API + PostgreSQL + Dashboard** as the
+central control plane on Railway (Docker), while the owner's machines are
+`lanshi-dev` and `lab`. The Railway image is a control plane only; Action
+Wrapper/StackStorm/OpenClaw/notification-hub remain separate trust/deployment
+units. `lanshi-dev` and `lab` push read-only inventory reports, masked secret
+scans and heartbeats to Railway over HTTPS; actual host script execution (if
+enabled) stays on the controlled runner host (for example `lanshi-dev` with
+StackStorm/Wrapper and its untracked `AIOPS_MACHINE_REGISTRY`), never inside
+the Railway container.
+
+```text
+Railway (Docker: Incident API + PostgreSQL + Dashboard)
+        ▲ HTTPS: /machines/{id}/inventory, /heartbeat, /incidents, approvals
+        │
+   ┌────┴──────────────┐
+lanshi-dev (push CLI,       lab (push CLI; optional SSH runner target)
+ optional StackStorm/runner)
+```
+
+Deployment steps (owner action; no Railway project/domain or real host
+addresses/secrets were supplied, so nothing was deployed):
+
+1. Create a Railway project and add a PostgreSQL service. Add this repository
+   as a service from GitHub; root [`railway.json`](../railway.json) selects
+   `DOCKERFILE` with `dockerfilePath: deploy/Dockerfile`, health check
+   `/health`, `ON_FAILURE` restarts and no start-command override. Do not set a
+   custom start command: image CMD is `/app/deploy/entrypoint.sh`, which runs
+   idempotent `python -m aiops.migrate` when the database URL is PostgreSQL,
+   sets `AIOPS_SKIP_CREATE_ALL=1`, then execs
+   `uvicorn aiops.main:app --host 0.0.0.0 --port "$PORT"`.
+2. Configure Railway service variables from the secret manager (names only;
+   never commit values or paste them into logs):
+   - `DATABASE_URL=${{Postgres.DATABASE_URL}}` (adjust `Postgres` to the actual
+     Railway PostgreSQL service name), or set `AIOPS_DATABASE_URL` to that
+     reference. Both `postgres://` and `postgresql://` are normalized to
+     `postgresql+psycopg://`; if neither is set the entrypoint falls back to
+     local SQLite `/app/data/aiops.db` (not durable on Railway without a
+     volume).
+   - `AIOPS_API_TOKEN`, `AIOPS_WEBHOOK_TOKEN`, `AIOPS_CALLBACK_SECRET`
+     (service/administrator and callback secrets, injected securely).
+   - `AIOPS_DASHBOARD_URL=https://<railway-public-domain>/dashboard/`,
+     `AIOPS_PROD_SCRIPTS_ENABLED=false`, optional notification-hub/StackStorm/
+     OpenClaw URLs and tokens as in the configuration table above.
+   - Do not set `PORT` manually; Railway injects it and health checks use it.
+     Avoid setting `AIOPS_MACHINE_REGISTRY` on Railway unless the referenced
+     manifest files are mounted/readable inside the container; register
+     machines through the API/Dashboard for central reporting, and keep the
+     execution routing registry on the local runner host.
+3. Open the Railway public domain: `/health` should return 200, `/dashboard/`
+   should show the Dashboard, and `/docs`/`/openapi.json` are available. Confirm
+   the idempotent migrations ran in the deploy logs (0001/0002/0003).
+4. Create the owner admin user and API Token through `POST /api/v1/users` and
+   `POST /api/v1/users/{id}/tokens` using the Railway `AIOPS_API_TOKEN` (the
+   plaintext user token is shown once; store it in the secret manager). Then
+   register the two machines through `POST /api/v1/machines` or the Dashboard
+   registration form with IDs `lanshi-dev` and `lab`, their eventual transport
+   metadata/aliases/environment/tags, and no secret values. For collaborators,
+   set `machine_scope: ["lanshi-dev"]` or `["lab"]` on operator/viewer users
+   (admin/service tokens stay global; see the roles section above).
+5. On each machine, keep the script manifest and inventory policy in an
+   untracked local file, install the platform client in a venv, and push to
+   Railway (Token via env only):
+
+   ```bash
+   export AIOPS_INCIDENT_API_URL="https://<railway-public-domain>"
+   export AIOPS_MACHINE_ID="lanshi-dev"   # or lab
+   # AIOPS_API_TOKEN comes from the local secret manager
+   .venv/bin/python -m aiops.machine_report \
+     --machine-registry data/machines.yaml \
+     --policy data/scripts-inventory-policy.yaml \
+     --root ~/scripts --root /usr/local/bin \
+     --secret-scan --upload --emit-incidents
+   .venv/bin/python -m aiops.machine_heartbeat
+   ```
+
+   Schedule report/heartbeat externally (cron/systemd timer, not installed by
+   this repo). `lanshi-dev` can additionally run StackStorm/Action Wrapper and
+   the SSH runner for `lab`; those components are not in the Railway image.
+   The current local test DB still records `lanshi-ms-7d99` (alias
+   `lanshi-dev`); a fresh Railway database should register the canonical
+   `lanshi-dev` and `lab` IDs.
+
+`deploy/entrypoint.sh` can be tested without starting a server by placing
+logging `python`/`uvicorn` shims on `PATH` (`tests/test_railway_deploy.py`
+does this): PostgreSQL URLs run migrate then uvicorn on the injected `$PORT`;
+SQLite URLs skip migrate; `DATABASE_URL` is accepted when
+`AIOPS_DATABASE_URL` is unset. `docker compose -f deploy/docker-compose.yml
+config` validates the existing local Compose path. A real
+`railway up`/GitHub deployment and real `lanshi-dev`/`lab` addresses remain
+owner deployment actions.

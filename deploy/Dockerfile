@@ -17,12 +17,15 @@ RUN pip install --no-cache-dir .
 
 COPY migrations ./migrations
 COPY dashboard ./dashboard
-RUN mkdir -p /app/data && chown -R aiops:aiops /app
+COPY deploy/entrypoint.sh /app/deploy/entrypoint.sh
+RUN chmod +x /app/deploy/entrypoint.sh \
+    && mkdir -p /app/data \
+    && chown -R aiops:aiops /app
 
 USER aiops
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"
+    CMD python -c "import os, urllib.request; port=os.environ.get('PORT','8080'); urllib.request.urlopen(f'http://127.0.0.1:{port}/health', timeout=2)"
 
-CMD ["uvicorn", "aiops.main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["/app/deploy/entrypoint.sh"]

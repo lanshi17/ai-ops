@@ -53,3 +53,16 @@ by `AGENTS.md` and require explicit authorization before execution.
 No command in this directory was executed against a production host as part of
 implementation.
 
+## Railway control plane and lanshi-dev / lab runners
+
+The owner topology places the Incident API/PostgreSQL/Dashboard control plane
+on Railway (Docker via root `railway.json` and `deploy/entrypoint.sh`). StackStorm
+and the action worker remain a separate deployment unit, normally on the
+controlled `lanshi-dev` host, with the `AIOPS_MACHINE_REGISTRY` local untracked
+file routing `lanshi-dev` local manifests and `lab` SSH manifests. Pack actions
+call the Railway Incident API URL (`https://<railway-domain>`) and service
+token from the secret manager; no StackStorm/runner secret or host manifest is
+baked into the Railway image. `lab` may run the read-only report/secret-scan/
+heartbeat clients and optionally be an SSH runner target. Host addresses,
+domain, Railway Postgres service name and SSH key references remain deployment
+inputs not committed here.

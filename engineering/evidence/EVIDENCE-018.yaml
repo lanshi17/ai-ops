@@ -1,0 +1,92 @@
+schema_version: 1
+id: EVIDENCE-018
+run_id: RUN-20261222-task016
+task_id: TASK-016
+changeset_id: CHANGE-016
+target_entities:
+- MOD-CORE
+- MOD-ORCHESTRATION
+- MOD-DASHBOARD
+- TASK-016
+- ADR-001
+- ADR-002
+checker: pytest+shims+postgres
+checker_version: 9.2.0/postgres16
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T13:49:57Z'
+finished_at: '2026-12-22T13:50:03Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 470a516ada4199daa76b538bd769a914d17924e54236ccb07d1c1858eed8e837
+  - path: deploy/.env.example
+    sha256: f9e8ad22f255460c22c3cc378c227210761c49842b83fbf95905c28e28e37567
+  - path: deploy/Dockerfile
+    sha256: 15d534875924885915883da7885d47171bd1978398ee874185ba84ae2958e0ae
+  - path: deploy/entrypoint.sh
+    sha256: 81a30436081b9df5a873d11ca03fe10cd2d6dabb7ac98129a7b5d1660b6cdec9
+  - path: deploy/machines.example.yaml
+    sha256: f03710308b2a0d015e9b2bbbd6e64af6e218f732c7c50d43a3ed7ca94b65f204
+  - path: deploy/stackstorm/README.md
+    sha256: 6c03f67ff432fc30942f97065898f78ed7aaac1a5f62d7bcaaf5c40e0fd47f7a
+  - path: docs/operations.md
+    sha256: 64186f8db1ffcebd86306b26e5dc31faf7169d00a5e2e48bad0f6dd5dbdabeea
+  - path: docs/plans/implementation/08-decisions/ADR-002-multi-user-multi-machine.md
+    sha256: 69ef2fc3debf45de6b80ed5818f07dba5dc8658787f6bec91bf7b70255359ea2
+  - path: railway.json
+    sha256: 013c64dbeb8818fa124415f6e9ebfd5b536cb3bebb4594df2249947d97f78c55
+  - path: src/aiops/config.py
+    sha256: e08873469ca5551686e90e9eeb60496a269925dba5eb08ccae1cfa042c1b1dae
+  - path: src/aiops/db.py
+    sha256: 56aeb4763527136517a6efdb8ea0e74d65d6ebc581b3e37188c3249f466c2885
+  - path: src/aiops/main.py
+    sha256: 4a00b6e2cdebc26885f3fd1aa17189b98f0b077b0990012f8d16c3028cd50d53
+  - path: src/aiops/migrate.py
+    sha256: 09badc086a9de00b224ef32bc8679c036a7504cb1aecee3f3a135cf25e6b5a50
+  - path: tests/test_railway_deploy.py
+    sha256: 0e22ab52618a37726386c22c7ccc6ee2a64334581039959508225bc9e6d07ea6
+  digest: 7e0b7db52ef2ef2541a709ae2a98de0a49184d531ffaf37eff89a5c5168ec4aa
+artifacts:
+- path: data/full-pytest-task016.log
+  sha256: cc46d2b9aec115fa5f0aabef45a060d9575112092db938d7eacc510bd1780d6b
+  ephemeral: false
+- path: data/focused-task016.log
+  sha256: 4b2c37a6e1371863214fd99fa703ab7cbd9ed35cf4ea13c1d2f7250abe00c1e1
+  ephemeral: false
+- path: data/machine-real-task016.log
+  sha256: 5ab7662beeacdb912682c46a14d937fb8e3a36e9918082817b67d0e76dd9c1c8
+  ephemeral: false
+- path: data/postgres-task016.log
+  sha256: 46fe9b93aaf42482f2157e5b1cb70dd6880322139ba21a90c40d933b3465c73e
+  ephemeral: false
+- path: data/docs-check-task016.log
+  sha256: d653da4da797e4e6721feafcbf6bc124f2d1a7ac815783af7cbc274318c2ff67
+  ephemeral: false
+- path: data/epe-check-task016.txt
+  sha256: 79d6345b424d069b132dca6050a345c5a60d144af114fc68d25166f07f9a1ed8
+  ephemeral: false
+- path: data/epe-verify-task016.txt
+  sha256: d56004c45c7afa3aab9c10b5433b529404ae64495a1e4d078d12c95b6c28ce93
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: Railway config/entrypoint tested locally with shims and ephemeral Postgres;
+    no real Railway deployment, no real lab/lanshi-dev connectivity, no secrets read/committed
+provenance:
+  commit: 219c309522a1def9f41c9eeb35daad0ad870f103
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

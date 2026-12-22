@@ -5,41 +5,27 @@
 # private keys or tokens in this file.
 schema_version: 1
 machines:
-  - machine_id: local-host
-    name: local-control-host
+  - machine_id: lanshi-dev
+    name: lanshi-dev
     address: localhost
     transport: local
-    environment: production
-    tags: [local, control]
-    aliases: [local, localhost]
+    environment: dev
+    tags: [local, control, dev]
+    aliases: [local, localhost, lanshi-ms-7d99]
     enabled: true
-    description: Control host running the existing machine-local script manifest.
+    description: lanshi-dev control/runner host running the existing machine-local script manifest.
     manifest: data/scripts-manifest.yaml
 
-  - machine_id: host-a
-    name: host-a
-    address: host-a.example.invalid
+  - machine_id: lab
+    name: lab
+    address: lab.example.invalid
     transport: ssh
-    environment: production
-    tags: [linux, service]
-    aliases: [prod-a]
+    environment: lab
+    tags: [linux, lab, docker]
+    aliases: []
     enabled: true
-    description: Example remote Linux host with its own script manifest.
+    description: lab host with its own script manifest and SSH runner target.
     ssh_user: ops
     ssh_port: 22
-    ssh_key_env: AIOPS_SSH_KEY_HOST_A
-    manifest: data/machines/host-a.manifest.yaml
-
-  - machine_id: host-b
-    name: host-b
-    address: host-b.example.invalid
-    transport: ssh
-    environment: production
-    tags: [linux, docker]
-    aliases: [prod-b]
-    enabled: false
-    description: Example disabled remote host retained in the registry.
-    ssh_user: ops
-    ssh_port: 22
-    ssh_key_env: AIOPS_SSH_KEY_HOST_B
-    manifest: data/machines/host-b.manifest.yaml
+    ssh_key_env: AIOPS_SSH_KEY_LAB
+    manifest: data/machines/lab.manifest.yaml

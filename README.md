@@ -18,7 +18,7 @@
 - **人工审批回调**：notification-hub 通知模板、`actions + callback_url` 绑定、HMAC-SHA256 签名/时间窗/过期/幂等/绑定校验；confirm/cancel 映射 approve/reject，支持 takeover 与 close。
 - **StackStorm Pack**：`aiops`（Incident/动作/审批/Rules/Orquesta workflows）与 `ops_ai`（`ops_ai.openclaw_diagnose`），含契约 JSON Schema。
 - **Incident Dashboard**：故障中心、机器中心/筛选与注册、机器详情（脚本/runtime/脱敏凭据/Action 目录）、时间线、审批卡片、AI 摘要与审计查询；Incident 详情展示 alert 审计载荷、机器跳转、“确认告警”与“人工关闭（必填说明）”操作，终态不显示可用操作；已拒绝/过期/非待审批动作不显示为可执行。
-- **部署与治理**：`deploy/docker-compose.yml`（Incident API + PostgreSQL）、Dockerfile、StackStorm/OpenClaw/notification-hub 集成说明与迁移脚本。
+- **部署与治理**：`deploy/docker-compose.yml`（Incident API + PostgreSQL）、Dockerfile、`railway.json` + `deploy/entrypoint.sh`（Railway Docker 构建、自动迁移、`$PORT` 监听、`DATABASE_URL`/`AIOPS_DATABASE_URL` 兼容）、`lanshi-dev`/`lab` 机器示例、StackStorm/OpenClaw/notification-hub 集成说明与迁移脚本。
 
 ## 目录结构
 
@@ -32,6 +32,7 @@
 | `dashboard/` | 轻量 Incident Dashboard 静态应用（由 API 在 `/dashboard/` 托管） |
 | `stackstorm/packs/` | StackStorm `aiops` 与 `ops_ai` Pack（actions/rules/workflows/schemas） |
 | `deploy/` | Compose、Dockerfile、环境变量示例、机器注册/脚本清单示例与 StackStorm 集成说明 |
+| `railway.json` | Railway Dockerfile builder、`/health` 健康检查与失败重启策略 |
 | `docs/operations.md` | 运行、配置、迁移、备份/恢复演练、可观测性与回退说明 |
 | `docs/plans/` | 任务记录、落地方案与 ADR 入口 |
 | `engineering/` | EPE 治理配置与任务/证据记录 |
