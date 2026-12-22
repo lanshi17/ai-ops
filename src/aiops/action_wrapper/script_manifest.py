@@ -91,7 +91,9 @@ def _validate_argv_item(item: Any, action: str) -> str | dict[str, str]:
     return {key: value for key, value in item.items() if value is not None}
 
 
-def load_script_manifest(manifest_path: str | Path) -> dict[str, ManifestScript]:
+def _load_manifest_document(
+    manifest_path: str | Path,
+) -> tuple[Path, dict[str, Any]]:
     path = Path(manifest_path).expanduser().resolve()
     try:
         raw_text = path.read_text(encoding="utf-8")
@@ -105,6 +107,32 @@ def load_script_manifest(manifest_path: str | Path) -> dict[str, ManifestScript]
         raise ScriptManifestError("script manifest root must be an object")
     if document.get("schema_version") != 1:
         raise ScriptManifestError("script manifest schema_version must be 1")
+    return path, document
+
+
+def load_script_manifest_roots(manifest_path: str | Path) -> list[str]:
+    """Return optional default inventory scan roots declared by a manifest."""
+
+    path, document = _load_manifest_document(manifest_path)
+    raw_roots = document.get("roots")
+    if raw_roots is None:
+        return []
+    if not isinstance(raw_roots, list):
+        raise ScriptManifestError("script manifest roots must be a list of paths")
+    roots: list[str] = []
+    for raw_root in raw_roots:
+        if not isinstance(raw_root, str) or not raw_root.strip():
+            raise ScriptManifestError("script manifest roots entries must be non-empty strings")
+        resolved = str(expand_script_path(raw_root, base_dir=path.parent))
+        if resolved not in roots:
+            roots.append(resolved)
+    if len(roots) > 256:
+        raise ScriptManifestError("script manifest roots may contain at most 256 entries")
+    return roots
+
+
+def load_script_manifest(manifest_path: str | Path) -> dict[str, ManifestScript]:
+    path, document = _load_manifest_document(manifest_path)
     entries = document.get("scripts")
     if not isinstance(entries, list):
         raise ScriptManifestError("script manifest scripts must be a list")

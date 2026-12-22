@@ -52,7 +52,7 @@ evidence.
 | `AIOPS_PROD_SCRIPTS_ENABLED` | Script wrapper actions | Set `false` to disable script action execution |
 | `AIOPS_REPOSITORY_ROOT` | Action Wrapper | 部署根目录，默认本仓库根目录；脚本目录由部署环境提供，不入库 |
 | `AIOPS_SCRIPT_MANIFEST` | Action Wrapper / script inventory | Optional machine-local YAML manifest mapping existing scripts to Actions; keep host paths in an untracked file such as `data/scripts-manifest.yaml`; template: [scripts.manifest.example.yaml](../deploy/scripts.manifest.example.yaml) |
-| `AIOPS_SCRIPT_ROOTS` | Script inventory CLI | Comma-separated default scan roots when `--root` is not supplied |
+| `AIOPS_SCRIPT_ROOTS` | Script inventory CLI | Comma-separated scan roots when `--root` is not supplied; overrides manifest top-level `roots`, which is used when both are absent |
 | `AIOPS_SCRIPT_INVENTORY_POLICY` | Script inventory CLI | Optional YAML exclusion policy (`--policy` overrides it); matched non-managed scripts are reported as `ignored` with category/reason instead of `unmanaged` |
 | `AIOPS_SCRIPT_INVENTORY_PATH` | Runtime binding audit CLI | Policy-resolved inventory JSON consumed by `aiops-runtime-audit` when `--inventory` is omitted |
 | `AIOPS_STACKSTORM_RECOVERY_WEBHOOK_URL` | Approval recovery trigger | StackStorm `aiops/approval-recovery` webhook |
@@ -542,6 +542,16 @@ declare a closed JSON Schema and an argv mapping (`param`, optional `flag`, or
 lists without a shell, and verifies the manifest SHA-256 before running.
 `AIOPS_PROD_SCRIPTS_ENABLED=false` disables all script execution.
 
+The manifest may also declare optional top-level `roots` (a list of paths)
+used by `aiops-machine-report`/`aiops-scripts` as default scan roots when
+neither `--root` nor `AIOPS_SCRIPT_ROOTS` is provided. Root entries expand
+`${ENV}`/`~`, resolve relative to the manifest file, are deduplicated in order
+and capped at 256 entries. Precedence is `--root` > `AIOPS_SCRIPT_ROOTS` >
+manifest `roots`; an invalid `roots` list fails with exit code `2`. The
+current local untracked manifest declares the control host's 15 roots, so the
+report/inventory commands can run without repeating `--root` while
+`roots` in the uploaded report records exactly what was scanned.
+
 ```bash
 # Inspect registered Actions, including manifest-managed scripts.
 AIOPS_SCRIPT_MANIFEST=data/scripts-manifest.yaml \
@@ -555,9 +565,9 @@ AIOPS_ALLOWED_TARGETS=local \
 .venv/bin/python -m aiops.action_wrapper
 
 # Read-only inventory of scattered scripts and manifest integrity check.
+# Uses manifest top-level roots when --root/AIOPS_SCRIPT_ROOTS are absent.
 .venv/bin/python -m aiops.script_inventory \
   --manifest data/scripts-manifest.yaml \
-  --root ~/scripts --root /usr/local/bin \
   --output data/machine-scripts-inventory.json
 
 # Real-machine checks against the actual scripts (skipped in normal CI runs).

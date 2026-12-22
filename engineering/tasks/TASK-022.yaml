@@ -1,0 +1,17 @@
+schema_version: 1
+id: TASK-022
+type: feature
+objective: 允许机器脚本清单顶层 roots 声明默认盘点根目录，供 aiops-machine-report/aiops-scripts 在未给出 --root/AIOPS_SCRIPT_ROOTS 时使用。
+acceptance:
+- 新增 load_script_manifest_roots：可选非空字符串列表、ENV/~ 展开、相对清单解析、去重、最多 256 项；非法报错；既有 load_script_manifest 忽略顶层 roots 兼容。
+- 优先级 --root > AIOPS_SCRIPT_ROOTS > 清单 roots；machine_report 从 --manifest 或机器注册表 manifest 解析；无任何 roots 仍报 at least one root/exit 2；无效 roots exit 2。
+- 本机未入库清单增加 15 个 roots；真实 aiops-scripts 与 aiops-machine-report 无 --root 运行保持 scanned=120/managed=18/ignored=102/unreadable=1/manifest_ok=21、catalog 21、secret findings 4、runtime gap 1、5 Incident 去重、snapshot_id=5 changed=false。
+- 测试覆盖解析/校验/优先级/注册表回退/错误；示例清单、README、操作文档更新；全量 pytest、真实机器测试、Postgres 4 迁移、文档检查、Compose、EPE verify 并提交。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-022
+changeset: CHANGE-022
+status: planned
+revision: 1

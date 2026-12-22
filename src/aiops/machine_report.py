@@ -272,6 +272,12 @@ def _resolve_manifest(
     return None
 
 
+def _manifest_roots(manifest_path: str | Path) -> list[str]:
+    from .action_wrapper.script_manifest import load_script_manifest_roots
+
+    return load_script_manifest_roots(manifest_path)
+
+
 def build_machine_report(
     *,
     machine_id: str,
@@ -287,13 +293,17 @@ def build_machine_report(
 ) -> dict[str, Any]:
     if not MACHINE_ID_RE.fullmatch(machine_id or ""):
         raise MachineReportError("machine_id must match ^[a-z0-9][a-z0-9_.-]{0,63}$")
-    if not roots:
-        raise MachineReportError("at least one root is required")
     resolved_manifest = _resolve_manifest(
         machine_id=machine_id,
         manifest_path=manifest_path,
         machine_registry_path=machine_registry_path,
     )
+    if not roots and resolved_manifest:
+        roots = _manifest_roots(resolved_manifest)
+    if not roots:
+        raise MachineReportError(
+            "at least one root is required (--root, AIOPS_SCRIPT_ROOTS or manifest roots)"
+        )
     inventory = build_inventory(
         roots=roots,
         manifest_path=resolved_manifest,
@@ -610,8 +620,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             for item in os.environ.get("AIOPS_SCRIPT_ROOTS", "").split(",")
             if item.strip()
         ]
-    if not roots:
-        return fail("at least one --root or AIOPS_SCRIPT_ROOTS is required")
     if args.upload and not os.environ.get(args.api_token_env):
         return fail(
             f"environment variable {args.api_token_env} is required with --upload"

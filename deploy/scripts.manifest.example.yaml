@@ -3,6 +3,12 @@
 # AIOPS_SCRIPT_MANIFEST to that path. Expand ${...} placeholders to host paths;
 # populate sha256 after a reviewed update of the target script.
 schema_version: 1
+# Optional default scan roots used by aiops-scripts / aiops-machine-report
+# when --root and AIOPS_SCRIPT_ROOTS are both absent. Paths may use ${ENV}
+# placeholders and are resolved relative to this manifest file.
+roots:
+  - ${HOME}/scripts
+  - /usr/local/bin
 scripts:
   - action: notify.send
     script: ${AIOPS_VPS_LANSHI_DEV}/scripts/notify.sh

@@ -1,0 +1,66 @@
+{
+  "affected_entities": [
+    "MOD-ORCHESTRATION",
+    "MOD-INCIDENT",
+    "TASK-022"
+  ],
+  "baseline_manifest": "c6d7991db48dbed458034256354ac66d8228d441630a8b8bd48ef4ab55df9812",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-022",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-022",
+  "write_scope": [
+    "README.md",
+    "docs/operations.md",
+    "docs/plans/TASK-022-manifest-scan-roots.md",
+    "deploy/scripts.manifest.example.yaml",
+    "src/aiops/action_wrapper/script_manifest.py",
+    "src/aiops/script_inventory.py",
+    "src/aiops/machine_report.py",
+    "tests/test_manifest_roots.py",
+    "engineering/tasks/TASK-022.yaml",
+    "engineering/tasks/TASK-022.json",
+    "engineering/changesets/CHANGE-022.yaml",
+    "engineering/changesets/CHANGE-022.json",
+    "engineering/changesets/CHANGE-022.baseline.json",
+    "engineering/evidence/EVIDENCE-024.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}

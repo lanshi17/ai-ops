@@ -23,6 +23,7 @@ from .action_wrapper.script_manifest import (
     expand_script_path,
     file_sha256,
     load_script_manifest,
+    load_script_manifest_roots,
 )
 
 SCRIPT_SUFFIXES = {".sh", ".bash", ".zsh", ".py", ".mjs"}
@@ -375,8 +376,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             for item in os.environ.get("AIOPS_SCRIPT_ROOTS", "").split(",")
             if item.strip()
         ]
+    if not roots and args.manifest:
+        try:
+            roots = load_script_manifest_roots(args.manifest)
+        except ScriptManifestError as exc:
+            sys.stdout.write(
+                json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False) + "\n"
+            )
+            return 2
     if not roots:
-        sys.stderr.write("error: at least one --root or AIOPS_SCRIPT_ROOTS is required\n")
+        sys.stderr.write(
+            "error: at least one --root, AIOPS_SCRIPT_ROOTS or manifest roots is required\n"
+        )
         return 2
     if args.max_depth < 0:
         sys.stderr.write("error: --max-depth must be >= 0\n")
