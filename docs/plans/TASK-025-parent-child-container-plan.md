@@ -4,7 +4,7 @@ id: TASK-025
 type: Task
 name: "Parent-child container deployment plan and repository layout"
 design_status: draft
-implementation_status: not_started
+implementation_status: in_progress
 verification_status: pending
 ---
 
@@ -35,9 +35,9 @@ Superseded by: none
   容器，只读挂载本机清单、策略和脚本根目录，向 Railway 母容器上传盘点/
   快照/心跳；脚本原文、SSH 私钥、manifest/policy 和本地凭据文件留在本机。
 
-Railway 项目 `unified-aiops` 已创建并链接，当前没有 service；本文件先确定
-拓扑、目录结构、敏感数据边界和分阶段实施/验收项，实施时再补充代码、测试和
-证据。
+Railway 项目 `unified-aiops` 已创建并链接，当前没有 service；本文件确定
+拓扑、目录结构、敏感数据边界和分阶段实施/验收项。阶段 1（本地子容器 agent
+配置与循环）已按进度落地，阶段 2–4 继续按清单推进并补充测试/证据。
 
 ## 拓扑与职责
 
@@ -162,6 +162,13 @@ Railway 项目 `unified-aiops` 已创建并链接，当前没有 service；本�
      report/heartbeat 调度顺序；更新部署文档和任务/证据记录。
    - 不修改主机脚本、不执行高风险 Action；实际 Railway 部署和远程连接
      仍需仓库所有者提供/确认账号、域名、机器地址和密钥引用。
+
+## 实施进展
+
+- 阶段 1：已新增本地子容器配置与循环（`src/aiops/machine_agent.py`、
+  `deploy/agent/`、`deploy/Dockerfile` 复制 entrypoint），单元/静态测试与
+  本地真实 `--once` 上报+心跳已验证；剩余阶段（Railway PostgreSQL/母容器部署
+  与本机/`lab` 实际容器运行）待后续迭代。
 
 ## 验收条件（实施阶段）
 

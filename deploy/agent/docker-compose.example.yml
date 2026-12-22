@@ -1,0 +1,43 @@
+---
+# Local child agent container (lanshi-dev / lab).
+# Builds the same application image as the Railway parent container, overrides
+# CMD with the agent entrypoint, and mounts local files read-only. Put real
+# values only in untracked data/agent.env (never commit secrets or real host
+# addresses). Add every root listed in the local manifest `roots` as a :ro
+# volume using the same absolute path inside and outside the container.
+name: unified-aiops-agent
+
+services:
+  aiops-agent:
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+    image: unified-aiops-agent:local
+    restart: unless-stopped
+    command: ["/app/deploy/agent/entrypoint.sh"]
+    env_file:
+      - ../../data/agent.env
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      TMPDIR: /tmp
+    volumes:
+      # Local manifest, policy and machine registry (never baked into image).
+      - ../../data:/config:ro
+      # Runtime audit inputs (read-only).
+      - /etc/systemd/system:/etc/systemd/system:ro
+      - /usr/lib/systemd/system:/usr/lib/systemd/system:ro
+      - /etc/cron.d:/etc/cron.d:ro
+      - /etc/cron.daily:/etc/cron.daily:ro
+      - /etc/cron.weekly:/etc/cron.weekly:ro
+      - /etc/cron.monthly:/etc/cron.monthly:ro
+      # Example script roots; add all manifest `roots` read-only here.
+      - /home/lanshi/scripts:/home/lanshi/scripts:ro
+      - /usr/local/bin:/usr/local/bin:ro
+      - /usr/local/sbin:/usr/local/sbin:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

@@ -793,6 +793,42 @@ addresses/secrets were supplied, so nothing was deployed):
    `lanshi-dev`); a fresh Railway database should register the canonical
    `lanshi-dev` and `lab` IDs.
 
+### Local child container agent (`deploy/agent/`)
+
+For the child-container side, each machine can run the same application image
+built by `deploy/Dockerfile` with CMD overridden to
+`/app/deploy/agent/entrypoint.sh` (execs `python -m aiops.machine_agent`).
+The image contains no local scripts/manifests/SSH keys; `deploy/agent/`
+provides `docker-compose.example.yml`, `agent.env.example` and `README.md`.
+
+```bash
+# On lanshi-dev/lab: create the untracked local env file (never commit it).
+cp deploy/agent/agent.env.example data/agent.env
+chmod 600 data/agent.env
+# Edit data/agent.env with local machine id, Railway URL, token, and
+# /config paths; add every manifest root as a read-only bind mount in a local
+# copy of the compose file (example shows the pattern).
+docker compose -f deploy/agent/docker-compose.example.yml config
+docker compose -f deploy/agent/docker-compose.example.yml run --rm aiops-agent --once
+docker compose -f deploy/agent/docker-compose.example.yml up -d
+```
+
+The child agent mounts `/config` (local data dir containing manifest, policy,
+machine registry) read-only, plus systemd/cron directories and all manifest
+`roots` read-only at the same absolute paths, so inventory paths and SHA-256
+checks match host paths. It runs with `read_only: true`, `tmpfs /tmp`,
+`cap_drop: ALL`, `no-new-privileges`, no Docker socket, and no privileged mode.
+Token comes only from the local `env_file` (`AIOPS_API_TOKEN`); events on
+stdout are sanitized JSON (`report`, `heartbeat`, `report_error`,
+`heartbeat_error`) with aggregate counts, snapshot id, change summary and
+Incident dedup counts — no token, script contents, findings or argv.
+`--once` runs one report cycle then one heartbeat cycle and exits non-zero if
+either request fails; daemon mode runs the initial report + heartbeat, then
+heartbeats at `AIOPS_AGENT_HEARTBEAT_INTERVAL_SECONDS` (default 120) and reports
+at `AIOPS_AGENT_REPORT_INTERVAL_SECONDS` (default 1800), stopping cleanly on
+SIGTERM/SIGINT. `AIOPS_PROD_SCRIPTS_ENABLED=false` and the container boundary
+keep all script execution/approval local and separate.
+
 `deploy/entrypoint.sh` can be tested without starting a server by placing
 logging `python`/`uvicorn` shims on `PATH` (`tests/test_railway_deploy.py`
 does this): PostgreSQL URLs run migrate then uvicorn on the injected `$PORT`;

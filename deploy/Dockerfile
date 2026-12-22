@@ -18,7 +18,8 @@ RUN pip install --no-cache-dir .
 COPY migrations ./migrations
 COPY dashboard ./dashboard
 COPY deploy/entrypoint.sh /app/deploy/entrypoint.sh
-RUN chmod +x /app/deploy/entrypoint.sh \
+COPY deploy/agent/entrypoint.sh /app/deploy/agent/entrypoint.sh
+RUN chmod +x /app/deploy/entrypoint.sh /app/deploy/agent/entrypoint.sh \
     && mkdir -p /app/data \
     && chown -R aiops:aiops /app
 

@@ -1,0 +1,18 @@
+schema_version: 1
+id: TASK-026
+type: feature
+objective: 实现 TASK-025 阶段 1：本地子容器 agent 配置与盘点/心跳循环。
+acceptance:
+- aiops.machine_agent 支持 env/CLI 配置校验、--once、daemon 调度与信号停止；错误 exit 2/1 且不输出 Token。
+- report cycle 使用 manifest roots 构建/脱敏扫描/上传/emit Incident，输出聚合事件；heartbeat cycle 输出在线状态；run_once 顺序 report→heartbeat。
+- deploy/agent 新增 entrypoint、compose 示例（只读挂载、read_only、tmpfs、cap_drop ALL、no-new-privileges、无 docker.sock/privileged）、占位 env 模板和 README；Dockerfile 复制 entrypoint。
+- 单元/静态测试、全量 pytest、真实机器测试、本地 agent --once 真实 API 验证、Compose 配置检查、文档检查、EPE verify 与提交同步；不实际部署 Railway 或执行主机脚本。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-025
+- TASK-026
+changeset: CHANGE-026
+status: planned
+revision: 1

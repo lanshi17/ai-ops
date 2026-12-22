@@ -1,0 +1,74 @@
+{
+  "affected_entities": [
+    "MOD-ORCHESTRATION",
+    "MOD-INCIDENT",
+    "TASK-025",
+    "TASK-026"
+  ],
+  "baseline_manifest": "2d469cbeb8bd3ef1bd180da04f31549d573f69cc797e870dd5f0a1da7c5b793b",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "CONTRACT-INCIDENT-API",
+      "version": "v1"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-026",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-026",
+  "write_scope": [
+    "README.md",
+    "docs/operations.md",
+    "docs/plans/TASK-025-parent-child-container-plan.md",
+    "docs/plans/TASK-026-child-agent-container.md",
+    "src/aiops/machine_agent.py",
+    "deploy/Dockerfile",
+    "deploy/agent/entrypoint.sh",
+    "deploy/agent/docker-compose.example.yml",
+    "deploy/agent/agent.env.example",
+    "deploy/agent/README.md",
+    "tests/test_machine_agent.py",
+    "engineering/tasks/TASK-026.yaml",
+    "engineering/tasks/TASK-026.json",
+    "engineering/changesets/CHANGE-026.yaml",
+    "engineering/changesets/CHANGE-026.json",
+    "engineering/changesets/CHANGE-026.baseline.json",
+    "engineering/evidence/EVIDENCE-027.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}

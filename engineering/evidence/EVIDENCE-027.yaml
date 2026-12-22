@@ -1,0 +1,92 @@
+schema_version: 1
+id: EVIDENCE-027
+run_id: RUN-20261222-task026
+task_id: TASK-026
+changeset_id: CHANGE-026
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-025
+- TASK-026
+checker: pytest+compose+local-agent
+checker_version: 9.2.0
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T15:29:38Z'
+finished_at: '2026-12-22T15:29:47Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 129dcc576b3f8e91bf843f6e68a939754b06d2a651818f2d7e44007a36777cc4
+  - path: deploy/Dockerfile
+    sha256: 62094cd4b097b0b249adb53b60ebcfb66c0083be3e0001e1f2bed2571e647426
+  - path: deploy/agent/README.md
+    sha256: b9247236ebf5e5288c65832ec4c88c314c30f65e815f31a0a861a7f49bab5dfd
+  - path: deploy/agent/agent.env.example
+    sha256: 4fccd918bf213bc8124acb22539c7474f4cbe129b73dda9fc312b7ae44c40144
+  - path: deploy/agent/docker-compose.example.yml
+    sha256: 1d75567262e41f5f9ff5ccba67caf21121f096aa9b5fcea752ce21e2dfbfdf83
+  - path: deploy/agent/entrypoint.sh
+    sha256: 9625d913df3c6f173b28c704510f6a3f5cec4587eea79be0ffd3f6f42fa73564
+  - path: docs/operations.md
+    sha256: f56a8a46b882b521e13eaf65d89ad50bdc717a32e19ad3a187ffb168794e751c
+  - path: docs/plans/TASK-025-parent-child-container-plan.md
+    sha256: 5950396937cd3654a69ee5c9714c83f5af58bbb17a203ca60147fb0e42d6cce2
+  - path: engineering/epe.yaml
+    sha256: cb5bc5ebfc9c81c3c9aba876c3c3a7e7362d75dfcbea7c438ba12fd67e42cb7b
+  - path: src/aiops/machine_agent.py
+    sha256: 3f0c20312c444f865ca8c19d790c6e3007db49e4f2fcd8cb21b4cc568f3e13d4
+  - path: tests/test_machine_agent.py
+    sha256: b895f3c1b598279508585a1e54d55cc87266ef1f26fac0161c85f21e3fb967bc
+  digest: 0ad392b2de660fbaed2f7dd766fb2dba116a43c578c4fea9326e800ac7611987
+artifacts:
+- path: data/full-pytest-task026.log
+  sha256: cfc1392b82620a363c1f5a5c83959e6f22b128659240dd191b4a1813e655ff0e
+  ephemeral: false
+- path: data/focused-task026.log
+  sha256: 048f5a4c2aadd2f99249b9be4cd020a8ba8af711f58443c496844c9ab4c958e1
+  ephemeral: false
+- path: data/machine-real-task026.log
+  sha256: 5306f9b0ffc500fc1c2f1fcbd6fd947abaf6c7aecb26fff272a9dd50d6088737
+  ephemeral: false
+- path: data/local-agent-container-task026.log
+  sha256: 0d797f53518604ad972cefff3277ef012c7fe965656e8d5aeb8914786485f057
+  ephemeral: false
+- path: data/local-agent-task026-events.jsonl
+  sha256: afa8b571fa0d9645ef8f5f3ee6f98456ce9be58edc154873157a28c5a6539cdd
+  ephemeral: false
+- path: data/local-agent-task026-state.json
+  sha256: 05b1c1051712bf1d89275fb1dbace282c9924f0301abe98894ead19f6cdfe7da
+  ephemeral: false
+- path: data/docs-check-task026.log
+  sha256: cbf8467c0956328c09ad96e82520bf61a3a30f6b23ef89e55def63c6543c4c6b
+  ephemeral: false
+- path: data/epe-check-task026.txt
+  sha256: fc44027b953a7988d47ee72467f217e5ae8f70ee273767bc3393d763906e0b20
+  ephemeral: false
+- path: data/epe-verify-task026.txt
+  sha256: c063fa80a2935700ec644bcd34cd9406b2b94c1dcb4097a8fcf943836f3ce92a
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: child agent loop/config static tests and local real --once report+heartbeat
+    verified without executing host scripts; Docker image build not run due sandbox
+    network; compose config validated with placeholder local env file; no protected
+    reads
+provenance:
+  commit: 19934d6f284c00307e85ebfb15468c51ba3eacb0
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi
