@@ -1,0 +1,198 @@
+---
+schema_version: 1
+id: TASK-025
+type: Task
+name: "Parent-child container deployment plan and repository layout"
+design_status: draft
+implementation_status: not_started
+verification_status: pending
+---
+
+# TASK-025 — 子母容器部署计划与目录结构
+
+Owner: dsh-pi
+Protocol: v2
+Type: feature
+Tier: T2
+Tooling: repo-native (client=DeepSeek Harness dsh-pi, date=2026-12-22)
+Risk: medium
+Design status: draft (repository owner instruction requested continued iteration)
+Implementation: not_started
+Verification: pending
+Evidence: unknown
+Evidence refs: none (planning document; no implementation evidence yet)
+Supersedes: none
+Superseded by: none
+
+## Objective
+
+按“简单分为子母容器，敏感的就放在本地”的思路，把平台部署拆成：
+
+- **母容器（Railway 控制面）**：Incident API + Dashboard，以及 Railway
+  PostgreSQL 服务；只保存平台状态、用户/Token 摘要、机器与盘点元数据、
+  审计事件，不挂载本机脚本目录，不执行本机运维脚本。
+- **子容器（每台机器本地）**：lanshi-dev、lab 等机器各自运行本地 agent
+  容器，只读挂载本机清单、策略和脚本根目录，向 Railway 母容器上传盘点/
+  快照/心跳；脚本原文、SSH 私钥、manifest/policy 和本地凭据文件留在本机。
+
+Railway 项目 `unified-aiops` 已创建并链接，当前没有 service；本文件先确定
+拓扑、目录结构、敏感数据边界和分阶段实施/验收项，实施时再补充代码、测试和
+证据。
+
+## 拓扑与职责
+
+```text
+                  Railway 项目 unified-aiops
+        ┌──────────────────────────────────────────┐
+        │ 母容器 aiops-api (deploy/Dockerfile)      │
+        │  Incident API + Dashboard + 迁移          │
+        │       │                                   │
+        │  Railway PostgreSQL (控制面数据库)         │
+        └───────┬──────────────────────────────────┘
+                │ HTTPS: inventory / heartbeat / incidents
+        ┌───────┴────────────────┬─────────────────────────┐
+        │ lanshi-dev 子容器       │ lab 子容器               │
+        │ 只读挂载本地清单/策略/  │ 只读挂载本地清单/策略/   │
+        │ 脚本目录；本地 env 注入 │ 脚本目录；本地 env 注入   │
+        │ report + heartbeat     │ report + heartbeat       │
+        └────────────────────────┴─────────────────────────┘
+        本地执行侧仍为独立边界：StackStorm / Action Wrapper / SSH Runner
+```
+
+### 母容器
+
+- 构建入口：仓库根 `railway.json` 指向 `deploy/Dockerfile`；默认 CMD 为
+  `deploy/entrypoint.sh`，启动时执行幂等迁移并监听 Railway `$PORT`。
+- 服务拆分保持简单：`aiops-api` 容器 + 一个 Railway PostgreSQL 服务；
+  不在母容器内运行本地脚本、SSH 或高风险 Action。
+- 母容器需要的非本地运行配置通过 Railway 环境变量注入：`DATABASE_URL`、
+  `AIOPS_API_TOKEN`、`AIOPS_CALLBACK_SECRET` 等；变量名可记录，变量值不
+  进入仓库、日志或计划文档。
+
+### 子容器
+
+- 复用同一个应用镜像（包含 `aiops.machine_report`、
+  `aiops.machine_heartbeat`、盘点器与策略加载器），通过独立 entrypoint/
+  compose 启动 agent 循环：先上报盘点/快照，再按间隔发送心跳。
+- 只读挂载本机资源：
+  - `data/machines.yaml`、`data/scripts-manifest.yaml`、
+    `data/scripts-inventory-policy.yaml`
+  - 清单 `roots` 中的脚本目录（在容器内映射到相同路径，保证盘点路径和
+    manifest 摘要校验一致）
+  - 运行时审计需要的 systemd/cron 目录只读挂载（默认 unit/cron 目录）
+- 需要写入运行态的内容（如临时报告输出）放在本地临时卷或仅保留 stdout；
+  不挂载宿主 Docker socket、不授予 `privileged`、不挂载 SSH 私钥到母容器。
+- 本地 agent 环境文件（建议未入库 data/agent.env）保存父容器 URL、
+  machine ID 和 bearer Token；子容器启动时通过 env-file 注入，不写入镜像。
+- 真正的修复/危险 Action 不在子容器自动执行；Action Wrapper/StackStorm/
+  SSH Runner 仍是独立本地执行边界，执行前继续经过审批和 allowlist。
+
+### 敏感数据放在哪里
+
+| 数据 | 位置 | 说明 |
+| --- | --- | --- |
+| 脚本原文、脚本内嵌凭据明文 | 本机磁盘，不上传 | 盘点只读 hash/路径/脱敏 finding 元数据 |
+| SSH 私钥、SSH 配置文件、主机密钥 | 本机磁盘/本地 secret | 不挂载进 Railway 母容器 |
+| 本机清单、策略、机器注册表 | 本机 `data/`（gitignored）和本地挂载 | 只复制脱敏后的报告字段到母容器 |
+| 子容器 `agent.env`/API Token | 本机受限 env 文件 + Railway 对应服务变量 | 母容器必须能验证请求，因此最小鉴权 Token 需存在 Railway 环境；不提交、不打印 |
+| Action 执行状态库、StackStorm/runner 凭据 | 本机/本地执行侧 | 不进入母容器 |
+| 已上报盘点/快照/审计 | Railway 控制面数据库 | 当前快照完整报告仍包含脚本路径、hash、策略原因和脱敏 finding 元数据；如实说明，不含凭据明文/脚本内容/argv |
+
+> 如需把“脚本路径”也完全留在本地，后续需额外实现路径脱敏或仅汇总上报
+> 模式；本计划先保持现有脱敏报告格式，不擅自改变已有 API 契约。
+
+## 计划中的仓库目录结构
+
+```text
+03_aiops/
+├── railway.json                         # Railway 母容器构建/健康检查配置
+├── deploy/
+│   ├── Dockerfile                       # 母/子共用应用镜像
+│   ├── entrypoint.sh                    # 母容器：迁移 + 监听 $PORT
+│   ├── docker-compose.yml               # 本地/自托管母容器 API + PostgreSQL
+│   ├── .env.example                     # 环境变量名模板（无真实值）
+│   ├── machines.example.yaml            # 机器注册格式示例
+│   ├── scripts.manifest.example.yaml    # 清单格式示例（含 roots）
+│   ├── agent/                           # 计划新增：本地子容器配置
+│   │   ├── docker-compose.example.yml   # agent report + heartbeat 服务
+│   │   ├── agent.env.example            # URL/机器 ID/Token 变量名模板
+│   │   ├── entrypoint.sh                # 子容器循环：盘点上报 + 心跳
+│   │   └── README.md                    # 挂载、权限与运行说明
+│   └── stackstorm/README.md             # 本地执行侧集成说明
+├── docs/
+│   ├── operations.md                    # 部署、子母容器运行与排障说明
+│   └── plans/
+│       └── TASK-025-parent-child-container-plan.md  # 本计划文档
+├── data/                                # gitignored；本机运行/敏感文件
+│   ├── machines.yaml                    # 本机机器注册（不入库）
+│   ├── scripts-manifest.yaml            # 本机脚本清单（不入库）
+│   ├── scripts-inventory-policy.yaml    # 本机策略处置（不入库）
+│   ├── agent.env                        # 子容器本地环境文件（不入库）
+│   └── aiops.db                         # 本机 SQLite/运行态（不入库）
+├── src/aiops/                           # 平台代码（不存放真实脚本/密钥）
+└── tests/                               # 单元、集成、浏览器与部署配置测试
+```
+
+宿主机上的真实脚本目录不在仓库内，例如本机的 `/home/lanshi/scripts`、
+`/usr/local/bin` 等；子容器只按清单 roots 只读挂载，脚本原文不复制入库。
+
+## 分阶段实施清单
+
+1. **子容器配置（计划新增）**
+   - 增加 deploy/agent/ 下的 compose 示例、env 变量名模板、entrypoint
+     和 README；复用 `deploy/Dockerfile`，不新增另一套应用代码。
+   - entrypoint 采用有限循环（盘点间隔 + 心跳间隔，收到 SIGTERM 退出），
+     失败不吞掉退出码，不打印 Token。
+   - compose 默认只读挂载本地清单/策略/脚本 roots/unit 目录；不挂载
+     Docker socket，不启用 privileged。
+2. **母容器部署到 Railway `unified-aiops`**
+   - 在项目中创建 Railway PostgreSQL 服务，配置环境变量名（值通过本地/
+     Railway secret 管理，不写入仓库）。
+   - 部署 `railway.json` 对应的 `aiops-api`，验证 `/health`、
+     `/dashboard/`、迁移 0001–0004 和数据库连接。
+3. **本机 `lanshi-dev` 与 `lab` 子容器验证**
+   - 先从 `lanshi-dev` 开始，挂载现有 15 个 roots、清单和策略；
+   - 验证子容器上报结果与本地 CLI 一致（120 scanned/18 managed/102
+     ignored/1 unreadable/21 manifest_ok、21 Actions、4 条脱敏发现、
+     1 条 runtime 未覆盖），母容器只收到脱敏报告并持久化快照/历史；
+   - 验证子容器不创建/挂载 SSH 私钥、不执行任何主机脚本；
+   - `lab` 复制同样的模板，替换为 lab 自己的清单、roots 和本地 env。
+4. **边界与回归测试**
+   - 测试 compose 配置只读挂载、未出现秘密值、entrypoint 循环/退出码、
+     report/heartbeat 调度顺序；更新部署文档和任务/证据记录。
+   - 不修改主机脚本、不执行高风险 Action；实际 Railway 部署和远程连接
+     仍需仓库所有者提供/确认账号、域名、机器地址和密钥引用。
+
+## 验收条件（实施阶段）
+
+- AC-1: 新增子容器示例配置可在一个本机 Docker 环境启动，使用本地 env
+  文件和只读挂载完成盘点上报与心跳，不写宿主脚本目录。
+- AC-2: 母容器只包含 `aiops-api` + Railway PostgreSQL（或本地 Compose
+  验证路径），能从 Railway 域名访问健康检查和 Dashboard，不携带本地脚本/
+  SSH 私钥。
+- AC-3: 敏感数据边界经测试和文档确认：仓库/镜像/日志无本地脚本原文、无凭据
+  值、无 SSH 私钥；`agent.env` 仅存在本地且 gitignored。
+- AC-4: 本机子容器上报计数与本地报告一致；上传报告仍通过既有严格校验，
+  5 个 script-audit Incident 去重，21 个 Action 目录可用。
+- AC-5: 计划实施后更新任务/证据、文档链接检查、完整测试和部署配置检查；
+  真实 Railway 部署/远程 lab 接入仍按所有者确认单独记录。
+
+## Trace table (planning only)
+
+| Entity | Planned implementation | Planned verification |
+| --- | --- | --- |
+| `MOD-ORCHESTRATION` / 子容器 agent 配置 | 计划新增 `deploy/agent/*` | 配置/entrypoint 测试 |
+| `MOD-ORCHESTRATION` / 母容器部署 | 既有 `railway.json`、`deploy/Dockerfile`、`deploy/entrypoint.sh` | Railway 健康检查 + 迁移检查 |
+| 文档与敏感边界 | `docs/operations.md`、本计划、子容器 README | 文档链接/秘密检查、人工复核 |
+
+## 风险与未决事项
+
+- Railway 母容器必须保存最小鉴权/回调密钥才能验证子容器请求；若要求“Railway
+  上完全没有秘密”，需要改为只读公开看板或额外网关方案，这会改变鉴权模型，
+  需另行决策。
+- 现有盘点快照包含脚本路径/策略元数据；如果这些也定义为敏感且不能离开
+  本机，需要先实现路径脱敏/仅汇总上报模式。
+- 容器内运行用户对宿主 root-owned 文件的读取权限与宿主机用户不同，需在
+  子容器挂载/用户映射验证中确认 PermissionError/不可读分类与本地一致。
+- Railway 项目目前只是空项目，实际创建 PostgreSQL、部署和 lab 远程连接尚
+  未执行；本文件仅确定计划与目录结构。
