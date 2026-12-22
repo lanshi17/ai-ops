@@ -1,0 +1,80 @@
+schema_version: 1
+id: EVIDENCE-016
+run_id: RUN-20261222-task014
+task_id: TASK-014
+changeset_id: CHANGE-014
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-014
+checker: pytest
+checker_version: 9.2.0
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T13:01:36Z'
+finished_at: '2026-12-22T13:01:41Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: d333bd66f8588fb4de08f6f4ee2e8fef7f0a895fb7a13f2f83af5e9eb12957b3
+  - path: docs/operations.md
+    sha256: cccbfbca147ec5554db133955763fce5eea1eacdc65f9fe187311c56bf6f0c07
+  - path: engineering/epe.yaml
+    sha256: e16b226b8158575990aefe79d70d2d07b0b2dcecdafa6360b99fcd11ec4426d5
+  - path: pyproject.toml
+    sha256: 550247095d9f1d327fa3e45fde0235078b5fab1994c7e6cce24f5731f5f0fddf
+  - path: src/aiops/machine_heartbeat.py
+    sha256: 8255f1566ef6e1de3ad27ef1387fac15cefda6942504e4151fa83b123623f511
+  - path: tests/test_machine_heartbeat.py
+    sha256: 71eb711a9e93eca1a19950a6c63bcdc1b2ddbfeef130c1f730b354b8dd4eec92
+  digest: e9505329776810e86589678cdca7fe1e000d858ffebc364830cb393ce788fc52
+artifacts:
+- path: data/full-pytest-task014.log
+  sha256: f28e2053b8396f7d4273cd3da7fb0862abbbae726728276751ff6742e0cd285b
+  ephemeral: false
+- path: data/focused-task014.log
+  sha256: d57144b13cc778379e41d4a4b70cca3a1011e9d8a87fd6fecc1d2660a78c305b
+  ephemeral: false
+- path: data/machine-real-task014.log
+  sha256: cbfad837f71dcce98a0e03de6f2903c5b3af6731e77a9af97c06b98892b3657e
+  ephemeral: false
+- path: data/local-heartbeat-task014.log
+  sha256: f23ebf14d602d53a0f95890927556c068aeb1e5bc7c431d324dbc36c12f5b334
+  ephemeral: false
+- path: data/local-heartbeat-task014.json
+  sha256: f23ebf14d602d53a0f95890927556c068aeb1e5bc7c431d324dbc36c12f5b334
+  ephemeral: false
+- path: data/local-heartbeat-cli.json
+  sha256: 59b828cce74d3b7142993d1b2cf0be6141fc51bab51edad0449397958357f330
+  ephemeral: false
+- path: data/docs-check-task014.log
+  sha256: 3ee656cb77e7de005d768a33d138ee0df36d5aadaad5bf303b54df0f13b75c5d
+  ephemeral: false
+- path: data/epe-check-task014.txt
+  sha256: 3d67fb3b08c48e5766d0841452fa1a64961d83e591acdd035ae6900ea4b40d4b
+  ephemeral: false
+- path: data/epe-verify-task014.txt
+  sha256: 0551569a85c76c8c81d30c8a8dd48a44048fe7ddb1a4a04b1baf4c73c9aab3ba
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: local SQLite API heartbeat changed offline to online; inventory/actions/incidents
+    unchanged; temporary token from env not recorded; no host changes or secret files
+    read
+provenance:
+  commit: d33bb0fa772684570eae06b782addfa346f4f866
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

@@ -1,0 +1,21 @@
+{
+  "acceptance": [
+    "aiops-machine-heartbeat 支持环境变量 Token 与 machine-id/api-url/timeout 参数，POST /machines/{id}/heartbeat，输出 ok/machine_id/status/last_seen_at/heartbeat，不泄露 Token。",
+    "退出码 0/1/2 语义与单测覆盖：MockTransport 断言 URL/method/auth/空 body、成功、401、连接失败、空 Token/非法 ID/超时与 CLI 成功/失败路径。",
+    "本机真实 data/aiops.db 机器 offline→online 且 last_seen_at 更新；118 脚本/18 managed/21 Actions/5 Incident 保持不变；证据保存。",
+    "README/操作文档说明心跳与 cron/timer 示例；任务/证据/完整验证/提交同步，EPE 审批缺失如实记录。"
+  ],
+  "changeset": "CHANGE-014",
+  "id": "TASK-014",
+  "objective": "增加机器心跳 CLI 以续期 last_seen_at/online 状态，不重扫脚本或修改盘点/Incident。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-ORCHESTRATION",
+    "MOD-INCIDENT",
+    "TASK-014"
+  ],
+  "type": "feature"
+}

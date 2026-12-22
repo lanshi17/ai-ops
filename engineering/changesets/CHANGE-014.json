@@ -1,0 +1,69 @@
+{
+  "affected_entities": [
+    "MOD-ORCHESTRATION",
+    "MOD-INCIDENT",
+    "TASK-014"
+  ],
+  "baseline_manifest": "367898c97bdb1021f6ecc09ec89e43db380d6b568b97f55c22894ad47c97e432",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "CONTRACT-INCIDENT-API",
+      "version": "v1"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-014",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-014",
+  "write_scope": [
+    "README.md",
+    "docs/operations.md",
+    "docs/plans/TASK-014-machine-heartbeat.md",
+    "src/aiops/machine_heartbeat.py",
+    "pyproject.toml",
+    "tests/test_machine_heartbeat.py",
+    "engineering/epe.yaml",
+    "engineering/tasks/TASK-014.yaml",
+    "engineering/tasks/TASK-014.json",
+    "engineering/changesets/CHANGE-014.yaml",
+    "engineering/changesets/CHANGE-014.json",
+    "engineering/changesets/CHANGE-014.baseline.json",
+    "engineering/evidence/EVIDENCE-016.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}

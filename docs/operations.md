@@ -371,6 +371,28 @@ automatically; the legacy service token prompts for an operator identity. The
 Dashboard actions only record human decisions in Incident API — they do not
 remediate the host, rotate credentials, or alter scripts/systemd.
 
+For fleet liveness without rescanning scripts, run the lightweight heartbeat
+client (it only renews `last_seen_at`/online status; inventory, script counts,
+Actions and Incidents remain unchanged). The Token is read from the named
+environment variable, never printed:
+
+```bash
+AIOPS_MACHINE_ID=host-a AIOPS_INCIDENT_API_URL=http://127.0.0.1:8080 \
+  .venv/bin/python -m aiops.machine_heartbeat
+
+# Optional external schedule (documented only; not installed by this repo):
+# */2 * * * * cd /opt/aiops && AIOPS_MACHINE_ID=host-a \
+#   .venv/bin/python -m aiops.machine_heartbeat >> /var/log/aiops-heartbeat.log 2>&1
+```
+
+Exit codes: `0` heartbeat accepted; `1` API rejection/HTTP error (for example
+401/404); `2` usage/config/transport error (missing machine ID or token env,
+invalid ID, timeout, connection failure). The CLI accepts `--machine-id`,
+`--api-url`, `--api-token-env` (default `AIOPS_API_TOKEN`) and
+`--request-timeout`. On the current control host a real heartbeat changed
+`lanshi-ms-7d99` from `offline` to `online`, updated `last_seen_at`, and left
+118 scripts/18 managed/21 Actions/5 script-audit Incidents unchanged.
+
 ## Database migrations and backup
 
 Apply the idempotent PostgreSQL migrations (`0001_initial.sql` and
