@@ -654,7 +654,10 @@ It reads only `ExecStart`/`ExecStop`/`ExecReload` directives and cron commands
 (never environment/secret lines), compares referenced local script paths with
 the inventory status map, and exits `1` when an existing script or missing path
 is not covered by `managed`, `duplicate`, `ignored` or a known external
-binary/symlink classification. Systemd/cron journal files are not executed or
+binary/symlink classification. A symlink to a non-script executable (for
+example `/usr/local/bin/frpc -> /usr/local/frpc`) is classified as
+`symlink_external_tool` and covered; a symlink to another script remains
+`symlink_other` and uncovered until reviewed. Systemd/cron journal files are not executed or
 modified.
 
 ## Notification and callback flow

@@ -691,6 +691,11 @@ def test_runtime_binding_audit_detects_uncovered_and_classifies_references(tmp_p
     (unit_dir / "binary.service").write_text(
         f"[Service]\nExecStart={binary}\n", encoding="utf-8"
     )
+    binary_link = scripts_dir / "binary-link"
+    binary_link.symlink_to(binary)
+    (unit_dir / "binary-link.service").write_text(
+        f"[Service]\nExecStart={binary_link}\n", encoding="utf-8"
+    )
     exit_code = runtime_audit_main(
         [
             "--inventory",
@@ -704,7 +709,7 @@ def test_runtime_binding_audit_detects_uncovered_and_classifies_references(tmp_p
     assert exit_code == 0
     report = json.loads(capsys.readouterr().out)
     assert report["ok"] is True
-    assert report["classification_counts"]["symlink_external_tool"] == 1
+    assert report["classification_counts"]["symlink_external_tool"] == 2
     assert report["classification_counts"]["binary_or_non_script"] == 1
     assert report["uncovered_references"] == []
 

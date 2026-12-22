@@ -172,12 +172,13 @@ def _classify(reference: dict[str, Any], inventory: dict[str, str]) -> str:
     if not path.exists():
         return "missing_path"
     if path.is_symlink():
-        target = str(path.resolve())
-        return (
-            "symlink_external_tool"
-            if "/uv/tools/" in target or "/.local/share/uv/tools/" in target
-            else "symlink_other"
-        )
+        target_path = path.resolve()
+        target = str(target_path)
+        if "/uv/tools/" in target or "/.local/share/uv/tools/" in target:
+            return "symlink_external_tool"
+        if target_path.is_file() and not _looks_like_script(target_path):
+            return "symlink_external_tool"
+        return "symlink_other"
     if path_text in inventory:
         status = inventory[path_text]
         return {

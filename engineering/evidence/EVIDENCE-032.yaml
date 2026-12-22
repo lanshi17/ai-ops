@@ -1,0 +1,96 @@
+schema_version: 1
+id: EVIDENCE-032
+run_id: RUN-20261222-task031
+task_id: TASK-031
+changeset_id: CHANGE-031
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-025
+- TASK-031
+checker: pytest+ssh-lab-container+railway
+checker_version: 9.2.0/docker/railway
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T16:52:10Z'
+finished_at: '2026-12-22T16:52:19Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: docs/operations.md
+    sha256: a985c5829d77520f40bbfacc4d4c8e18741829dc86621cf3b2ffefa870bf368d
+  - path: docs/plans/TASK-025-parent-child-container-plan.md
+    sha256: 27828ae4f7dd3ca59c1d9317687ef3e14091e36cc13f1aadbbdc1c183444c51f
+  - path: src/aiops/runtime_binding.py
+    sha256: 6aa7ed0c601a33edb0f9821a56c23e93e37391981d7b534a8fa89737e95f4f2e
+  - path: tests/test_script_management.py
+    sha256: 41c6830af6ccde8986ef0d883c586f8992d43e24c63e438b666cec883c50ccdf
+  digest: ec26fe4af6d8002dd5e276de82ba4e43562b9ffd56165f2b672e7a8c8420da40
+artifacts:
+- path: data/full-pytest-task031.log
+  sha256: 5b5c8439889b4b96ecb1903c96c62c3f71c4c19b92885d26551cd785475a0edd
+  ephemeral: false
+- path: data/focused-task031.log
+  sha256: f41c089b185e535724a3fff532c8885643ce9352f0e65b58e818ba95e756d963
+  ephemeral: false
+- path: data/lab-inventory-initial.json
+  sha256: 8a777f38090815f146dd368c48d5db4a45ef35a50b0703a47c2a7a1a95a0fa4e
+  ephemeral: false
+- path: data/lab-inventory-policy.json
+  sha256: c29905b3baba96172bdb1556bd340b5539c3f8353106242e5458d9b8fcc642e2
+  ephemeral: false
+- path: data/lab-secret-scan-initial.json
+  sha256: f3eb34c03380fa3cbcd67daa72e8495d6fe283d12803c553c5377a826d331d0a
+  ephemeral: false
+- path: data/lab-runtime-initial.json
+  sha256: e83ca6359899f12bff2044884764aa7199315473ddb1f286d02101e111eb51f9
+  ephemeral: false
+- path: data/lab-runtime-final.json
+  sha256: d0046f73d7f93df318bd991cec9217ddbe760fe0d65ae748cc99a1fca62b51ff
+  ephemeral: false
+- path: data/lab-image-load-task031b.log
+  sha256: 278549bdfae4b5e490dec71140995c4be740729c925068fb65bcf3016a55887c
+  ephemeral: false
+- path: data/railway-lab-setup.json
+  sha256: 01c5e7c18f099169e4f8d6ffc91673441abead4bde0e6945ab43d0fe6ac77b3d
+  ephemeral: false
+- path: data/railway-lab-agent-events.jsonl
+  sha256: b6acc736530a0bacca5bb7aad1c22ca329aecaf29694be636352a9cf644609e5
+  ephemeral: false
+- path: data/railway-lab-check.json
+  sha256: 20ec52ceb1640b0a50f371ca3caa2ee6f05d883001e322bf82349f235851598a
+  ephemeral: false
+- path: data/railway-lab-scope-check.json
+  sha256: 666b2a32b69f7016776f00e42ed5ce943529a4e58ed82b2f33dae0b753c9dd4f
+  ephemeral: false
+- path: data/docs-check-task031.log
+  sha256: 906d2d63b0f46ba15069ab2af4765f216cfbee8fb9fdfb52a4c80af90aa226c0
+  ephemeral: false
+- path: data/epe-check-task031.txt
+  sha256: 2fd1d776151943206a4fd73d93259fac4023c7da767e6a928c81ef9596b2f1d6
+  ephemeral: false
+- path: data/epe-verify-task031.txt
+  sha256: 71a4bbd9ee736b5d7c1f335a0c366ff8cb81da8e20ebd9a2e0eb349b90ef4335
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: lab-frp onboarded via SSH/read-only probe and local untracked config; lab
+    agent container uploaded snapshot 5 with 2 script-audit incidents; runtime audit
+    clean after binary symlink classification; lab-agent token kept only in 600 local
+    env on lab; no host scripts modified
+provenance:
+  commit: 8af90b6c1e6410fa349618c93dc10f509d9c39f2
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

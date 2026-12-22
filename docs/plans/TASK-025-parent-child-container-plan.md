@@ -4,8 +4,8 @@ id: TASK-025
 type: Task
 name: "Parent-child container deployment plan and repository layout"
 design_status: draft
-implementation_status: in_progress
-verification_status: pending
+implementation_status: implemented
+verification_status: passed
 ---
 
 # TASK-025 — 子母容器部署计划与目录结构
@@ -17,8 +17,8 @@ Tier: T2
 Tooling: repo-native (client=DeepSeek Harness dsh-pi, date=2026-12-22)
 Risk: medium
 Design status: draft (repository owner instruction requested continued iteration)
-Implementation: not_started
-Verification: pending
+Implementation: implemented
+Verification: passed (local/Railway/lanshi-dev/lab checks; EPE approval gate pending)
 Evidence: unknown
 Evidence refs: none (planning document; no implementation evidence yet)
 Supersedes: none
@@ -36,9 +36,10 @@ Superseded by: none
   快照/心跳；脚本原文、SSH 私钥、manifest/policy 和本地凭据文件留在本机。
 
 Railway 项目 `unified-aiops` 已创建并链接；本文件确定拓扑、目录结构、敏感
-数据边界和分阶段实施/验收项。阶段 1（本地子容器 agent 配置与循环）和阶段 2
-（Railway PostgreSQL + 母容器 `aiops-api` 部署）已完成，阶段 3–4（本机/
-`lab` 子容器实机运行与最终回归）继续按清单推进并补充测试/证据。
+数据边界和分阶段实施/验收项。阶段 1–4 均已完成：本地子容器 agent/镜像配置、
+Railway PostgreSQL + 母容器 `aiops-api` 部署、`lanshi-dev` 与 `lab-frp`
+子容器实机上报、敏感边界与回归收口。Railway 上验证产生的 script-audit
+Incidents 仍待仓库所有者审批/处置（不是部署阻塞）。
 
 ## 拓扑与职责
 
@@ -204,9 +205,22 @@ Railway 项目 `unified-aiops` 已创建并链接；本文件确定拓扑、目�
   gitignore；无跟踪的私钥标记；镜像内无本地 manifest/policy/env 文件，
   `python=/app/.venv/bin/python`、`user=aiops`；Railway 母容器 `/health`、
   `/dashboard/`、`/openapi.json` 仍 200；完整 pytest `120 passed, 3 skipped`，
-  三个 Compose 配置均通过。当前唯一未完成的计划项为 `lab` 实机子容器接入
-  （需 lab 的本地清单/策略/roots 与网络信息，由仓库所有者提供后在 lab 本机
-  执行）以及 Railway 上验证产生的额外 Incident 处置决策。
+  三个 Compose 配置均通过。
+- 阶段 3（lab-frp 实机）：通过 `ssh lab-frp` 接入用户 `yangzs` 的 lab 主机；
+  Railway 注册机器 `lab`/用户 `lab-agent`（`machine_scope=["lab"]`），Token
+  仅保存在 lab 本机未入库 `/home/yangzs/.config/aiops/agent.env`（600）；
+  在 lab 本机创建清单（7 Actions、roots 含脚本目录与 netroute.py）和策略
+  （34 规则：5 managed、34 ignored，含 3 个 security_blocked proxy-panel）；
+  传输已构建镜像并以只读容器运行 `--once` 成功：39 scanned/5 managed/34
+  ignored/0 unmanaged/0 unreadable/manifest_ok 7、catalog 7、masked findings
+  3、runtime refs 9/uncovered 0、`runtime_ok=true`、snapshot_id=5、2 个 high
+  ScriptSecurityBlocked Incidents、心跳 online；`lab-agent` 的 `/machines`
+  只有 `lab`，访问 `/machines/lanshi-dev` 与 `/users` 返回 403。
+  为支持 lab 的 `/usr/local/bin/frpc -> /usr/local/frpc` 二进制符号链接，
+  运行时审计将“指向非脚本可执行文件的符号链接”归类为
+  `symlink_external_tool`（有单元测试），避免未覆盖告警。
+- 当前 Railway 上 script-audit Incidents 合计 13 个（lanshi-dev 验证产生 11
+  个 + lab 2 个），均保持 RECEIVED 等待所有者处置；本轮未处置/关闭。
 
 ## 验收条件（实施阶段）
 
@@ -239,5 +253,5 @@ Railway 项目 `unified-aiops` 已创建并链接；本文件确定拓扑、目�
   本机，需要先实现路径脱敏/仅汇总上报模式。
 - 容器内运行用户对宿主 root-owned 文件的读取权限与宿主机用户不同，需在
   子容器挂载/用户映射验证中确认 PermissionError/不可读分类与本地一致。
-- Railway 母容器和 PostgreSQL 已部署；`lanshi-dev`/`lab` 的实际本地子容器
-  运行、用户/机器注册、本地 Token 注入与远程 SSH/执行侧验证仍待后续阶段。
+- Railway 母容器和 PostgreSQL 已部署，`lanshi-dev`/`lab` 的子容器已实机
+  验证；本地 Action 执行侧仍按边界不执行，实际高风险 Action 仍需单独授权。

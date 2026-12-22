@@ -1,0 +1,67 @@
+{
+  "affected_entities": [
+    "MOD-ORCHESTRATION",
+    "MOD-INCIDENT",
+    "TASK-025",
+    "TASK-031"
+  ],
+  "baseline_manifest": "c06a5b53e4676f2ec20b1b91dc04ac25e7134b096b6d72a35ca826e99df88acd",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-031",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**",
+    "data/railway-parent.env",
+    "data/agent.env",
+    "data/docker-config/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-031",
+  "write_scope": [
+    "src/aiops/runtime_binding.py",
+    "tests/test_script_management.py",
+    "docs/operations.md",
+    "docs/plans/TASK-025-parent-child-container-plan.md",
+    "docs/plans/TASK-031-lab-container-onboarding.md",
+    "engineering/tasks/TASK-031.yaml",
+    "engineering/tasks/TASK-031.json",
+    "engineering/changesets/CHANGE-031.yaml",
+    "engineering/changesets/CHANGE-031.json",
+    "engineering/changesets/CHANGE-031.baseline.json",
+    "engineering/evidence/EVIDENCE-032.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}

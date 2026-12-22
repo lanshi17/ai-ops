@@ -1,0 +1,24 @@
+{
+  "acceptance": [
+    "通过 ssh lab-frp 接入用户 yangzs 的 lab 主机；仅创建 ~/.config/aiops 下未入库清单（7 Actions）、策略（34 规则）、600 权限 agent.env，不修改主机脚本。",
+    "注册 lab 机器与 lab-agent operator（scope lab）及 Token；Token 只存在 lab 本机未入库文件，不打印/不入库/不入证据。",
+    "lab 清单/策略运行 39 scanned/5 managed/34 ignored/0 unmanaged/0 unreadable/manifest_ok 7/catalog 7，3 masked findings security_blocked。",
+    "runtime_binding 对指向非脚本可执行文件的 symlink 归类 symlink_external_tool（有测试）；lab runtime refs 9/uncovered 0/runtime_ok true。",
+    "lab 容器只读运行 --once 成功上报 snapshot 5、2 个 high ScriptSecurityBlocked incidents、心跳 online；lab-agent scope 仅 lab，越权 lanshi-dev/users 403。",
+    "更新 TASK-025 计划状态为 implemented/passed，文档检查、全量/聚焦 pytest、EPE verify 并提交；Railway 13 个 incidents 未处置。"
+  ],
+  "changeset": "CHANGE-031",
+  "id": "TASK-031",
+  "objective": "完成 TASK-025 阶段 3 的 lab-frp 子容器纳管，并改进运行时审计对二进制符号链接的归类。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-ORCHESTRATION",
+    "MOD-INCIDENT",
+    "TASK-025",
+    "TASK-031"
+  ],
+  "type": "feature"
+}
