@@ -553,7 +553,8 @@ class IncidentService:
         self, incident_id: str, request: AckRequest
     ) -> dict[str, Any]:
         payload = request.model_dump(mode="json")
-        replay = self._read_idempotency("ack", request.request_id, payload)
+        scope = f"ack:{incident_id}"
+        replay = self._read_idempotency(scope, request.request_id, payload)
         if replay is not None:
             return replay[0]
         incident = self._get_incident(incident_id)
@@ -578,7 +579,7 @@ class IncidentService:
                 "idempotent": False,
             }
         )
-        self._write_idempotency("ack", request.request_id, payload, response, 200)
+        self._write_idempotency(scope, request.request_id, payload, response, 200)
         self.session.commit()
         return response
 
@@ -826,7 +827,8 @@ class IncidentService:
         self, incident_id: str, request: ApproveRequest
     ) -> dict[str, Any]:
         payload = request.model_dump(mode="json")
-        replay = self._read_idempotency("approve", request.approval_id, payload)
+        scope = f"approve:{incident_id}"
+        replay = self._read_idempotency(scope, request.approval_id, payload)
         if replay is not None:
             return replay[0]
         if request.expires_at is not None and as_utc(request.expires_at) <= utcnow():
@@ -936,7 +938,7 @@ class IncidentService:
             }
         )
         self._write_idempotency(
-            "approve", request.approval_id, payload, response, 200
+            scope, request.approval_id, payload, response, 200
         )
         self.session.commit()
         return response
@@ -945,7 +947,8 @@ class IncidentService:
         self, incident_id: str, request: RejectRequest
     ) -> dict[str, Any]:
         payload = request.model_dump(mode="json")
-        replay = self._read_idempotency("reject", request.approval_id, payload)
+        scope = f"reject:{incident_id}"
+        replay = self._read_idempotency(scope, request.approval_id, payload)
         if replay is not None:
             return replay[0]
         incident = self._get_incident(incident_id)
@@ -1013,7 +1016,7 @@ class IncidentService:
             }
         )
         self._write_idempotency(
-            "reject", request.approval_id, payload, response, 200
+            scope, request.approval_id, payload, response, 200
         )
         self.session.commit()
         return response
@@ -1030,16 +1033,26 @@ class IncidentService:
             return health_check, {"passed": health_check}
         if isinstance(health_check, str):
             return (
-                health_check.strip().lower() in {"passed", "success", "ok", "healthy"},
+                health_check.strip().lower()
+                in {"passed", "success", "ok", "healthy", "active", "ready"},
                 {"status": health_check},
             )
         if isinstance(health_check, dict):
-            for key in ("success", "passed", "ok"):
+            for key in ("success", "passed", "ok", "healthy", "alive", "ready"):
                 if isinstance(health_check.get(key), bool):
                     return health_check[key], health_check
             status_value = health_check.get("status")
             if isinstance(status_value, str):
-                return status_value.lower() in {"passed", "success", "ok", "healthy"}, health_check
+                return (
+                    status_value.strip().lower()
+                    in {"passed", "success", "ok", "healthy", "active", "ready"},
+                    health_check,
+                )
+            for nested_key in ("health_check", "result"):
+                nested = health_check.get(nested_key)
+                if isinstance(nested, (dict, bool, str)):
+                    passed, _ = IncidentService._health_check_passed(nested)
+                    return passed, health_check
             return False, health_check
         return False, {"raw": health_check}
 
@@ -1047,7 +1060,8 @@ class IncidentService:
         self, incident_id: str, request: ResolveRequest
     ) -> dict[str, Any]:
         payload = request.model_dump(mode="json")
-        replay = self._read_idempotency("resolve", request.request_id, payload)
+        scope = f"resolve:{incident_id}"
+        replay = self._read_idempotency(scope, request.request_id, payload)
         if replay is not None:
             return replay[0]
         incident = self._get_incident(incident_id)
@@ -1065,17 +1079,22 @@ class IncidentService:
                 "health_check_failed",
                 stage="verification",
                 input_data={"health_check": health_payload},
-                output_data={"passed": False, "status": incident.status},
+                output_data={
+                    "passed": False,
+                    "status": incident.status,
+                    "manual_close_override": bool(request.manual_close),
+                },
                 operator=request.operator,
                 request_id=request.request_id,
                 created_at=now,
             )
-            self.session.commit()
-            raise ApiError(
-                "HEALTH_CHECK_FAILED",
-                "Health check did not pass; incident was not closed",
-                details={"event_id": event.id},
-            )
+            if not request.manual_close:
+                self.session.commit()
+                raise ApiError(
+                    "HEALTH_CHECK_FAILED",
+                    "Health check did not pass; incident was not closed",
+                    details={"event_id": event.id},
+                )
         resolution_data: dict[str, Any] = {
             "summary": request.resolution,
             "manual_close": bool(request.manual_close),
@@ -1120,7 +1139,7 @@ class IncidentService:
             }
         )
         self._write_idempotency(
-            "resolve", request.request_id, payload, response, 200
+            scope, request.request_id, payload, response, 200
         )
         self.session.commit()
         return response
@@ -1131,8 +1150,9 @@ class IncidentService:
         self, incident_id: str, request: TransitionRequest
     ) -> dict[str, Any]:
         payload = request.model_dump(mode="json")
+        scope = f"transition:{incident_id}"
         if request.request_id:
-            replay = self._read_idempotency("transition", request.request_id, payload)
+            replay = self._read_idempotency(scope, request.request_id, payload)
             if replay is not None:
                 return replay[0]
         incident = self._get_incident(incident_id)
@@ -1161,11 +1181,13 @@ class IncidentService:
             if request.approval_id:
                 existing = self._find_approval(request.approval_id)
                 if existing is not None:
-                    if existing.incident_id != incident.incident_id:
-                        raise ApiError(
-                            "APPROVAL_BINDING_MISMATCH",
-                            "Approval is bound to a different incident",
-                        )
+                    self._validate_pending_approval(
+                        existing,
+                        incident=incident,
+                        action=action,
+                        final_hash=final_hash,
+                        params=supplied_params,
+                    )
                     approval = existing
                 else:
                     approval = self._create_pending_approval(
@@ -1209,13 +1231,21 @@ class IncidentService:
                     "APPROVAL_BINDING_MISMATCH",
                     "Action does not match the approved action",
                 )
-            if request.approved_params_hash:
-                normalized = normalize_params_hash(request.approved_params_hash)
-                if bound.approved_params_hash != normalized:
-                    raise ApiError(
-                        "APPROVAL_BINDING_MISMATCH",
-                        "Approved parameters hash does not match",
-                    )
+            if bound.approved_params_hash == UNBOUND_PARAMS_HASH:
+                raise ApiError(
+                    "APPROVAL_BINDING_MISMATCH",
+                    "Approval has no concrete approved parameters binding",
+                )
+            _, final_hash, _ = self._normalize_binding(
+                approved_action=request.proposed_action or bound.approved_action,
+                supplied_hash=request.approved_params_hash,
+                supplied_params=request.approved_params,
+            )
+            if final_hash and bound.approved_params_hash != final_hash:
+                raise ApiError(
+                    "APPROVAL_BINDING_MISMATCH",
+                    "Approved parameters hash does not match",
+                )
         details = dict(request.details or {})
         if request.approval_id:
             details.setdefault("approval_id", request.approval_id)
@@ -1240,7 +1270,7 @@ class IncidentService:
         )
         if request.request_id:
             self._write_idempotency(
-                "transition", request.request_id, payload, response, 200
+                scope, request.request_id, payload, response, 200
             )
         self.session.commit()
         return response
@@ -1249,7 +1279,8 @@ class IncidentService:
         self, incident_id: str, request: ExecutionReport
     ) -> dict[str, Any]:
         payload = request.model_dump(mode="json")
-        replay = self._read_idempotency("execution", request.request_id, payload)
+        scope = f"execution:{incident_id}"
+        replay = self._read_idempotency(scope, request.request_id, payload)
         if replay is not None:
             return replay[0]
         incident = self._get_incident(incident_id)
@@ -1300,7 +1331,7 @@ class IncidentService:
             }
         )
         self._write_idempotency(
-            "execution", request.request_id, payload, response, 200
+            scope, request.request_id, payload, response, 200
         )
         self.session.commit()
         return response
@@ -1309,7 +1340,8 @@ class IncidentService:
         self, incident_id: str, request: HealthCheckReport
     ) -> dict[str, Any]:
         payload = request.model_dump(mode="json")
-        replay = self._read_idempotency("health_check", request.request_id, payload)
+        scope = f"health_check:{incident_id}"
+        replay = self._read_idempotency(scope, request.request_id, payload)
         if replay is not None:
             return replay[0]
         incident = self._get_incident(incident_id)
@@ -1371,7 +1403,7 @@ class IncidentService:
             }
         )
         self._write_idempotency(
-            "health_check", request.request_id, payload, response, 200
+            scope, request.request_id, payload, response, 200
         )
         self.session.commit()
         return response
@@ -1538,9 +1570,23 @@ class IncidentService:
                     "Callback approved_params_hash does not match the bound approval",
                 )
             if bound_hash == UNBOUND_PARAMS_HASH:
+                if (
+                    approval.approved_params is not None
+                    and params_hash(approval.approved_params) != supplied_hash
+                ):
+                    raise ApiError(
+                        "APPROVAL_BINDING_MISMATCH",
+                        "Callback approved_params_hash does not match the stored approval parameters",
+                    )
                 approval.approved_params_hash = supplied_hash
         elif bound_hash == UNBOUND_PARAMS_HASH:
-            approval.approved_params_hash = params_hash(approval.approved_params or {})
+            if envelope.decision == "approve":
+                if approval.approved_params is None:
+                    raise ApiError(
+                        "APPROVAL_BINDING_MISMATCH",
+                        "Approval must bind approved parameters before approval",
+                    )
+                approval.approved_params_hash = params_hash(approval.approved_params)
 
         workflow: dict[str, Any] | None = None
         event: IncidentEvent

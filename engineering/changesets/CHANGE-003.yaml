@@ -54,6 +54,9 @@ write_scope:
 - engineering/contracts/**
 - engineering/approvals/**
 - engineering/policies/verification.yaml
+- AGENTS.md
+- docs/plans/TASK-002-aiops-implementation-plan.md
+- my_vps_infra/**
 protected:
 - linxi-chat-secrets.env
 - notification-callback-secret.txt
@@ -62,7 +65,6 @@ protected:
 - '**/data/**'
 - '**/certs/**'
 - '**/nginx/ssl/**'
-- my_vps_infra/.secrets-scan-ignore
 - my_vps_infra/services/tempmail/
 dependencies:
 - entity: SPEC-001
@@ -77,4 +79,4 @@ dependencies:
   version: approved
 status: completed
 revision: 3
-baseline_manifest: 08bba628205cdbba370585ca01610caf3069148fdbc624d1fca6562605cfb63e
+baseline_manifest: 087e44f917b03b6040b825b260298d602035611aea2469bff03c634e5b03f83b

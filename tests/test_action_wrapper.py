@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from aiops.action_wrapper import (
+    EXIT_CANCELLED,
     EXIT_EXECUTION_FAILED,
     EXIT_FORBIDDEN_TARGET,
     EXIT_OK,
@@ -257,6 +258,36 @@ def test_timeout_nonzero_health_check_and_failure_idempotency(tmp_path):
     assert unhealthy["error"]["code"] == "HEALTH_CHECK_FAILED"
     assert unhealthy["result"]["ran"] is True
     assert unhealthy["result"]["health_check"]["healthy"] is False
+
+
+def test_cancelled_action_has_distinct_exit_code_and_no_side_effect(tmp_path):
+    import threading
+
+    wrapper, registry, *_ = make_wrapper(tmp_path)
+    calls = register_echo(registry, tmp_path / "cancelled_calls.json")
+    cancel_event = threading.Event()
+    cancel_event.set()
+    output, code = wrapper.execute(payload(), cancel_event=cancel_event)
+    assert code == EXIT_CANCELLED
+    assert output["success"] is False
+    assert output["error"]["code"] == "CANCELLED"
+    assert set(output) == OUTPUT_KEYS
+    assert calls["count"] == 0
+
+
+def test_registry_declares_timeout_retry_idempotency_and_health_check(tmp_path):
+    wrapper, registry, settings, *_ = make_wrapper(tmp_path)
+    register_echo(registry, tmp_path / "metadata_calls.json")
+    built = build_default_registry(settings)
+    for item in built.describe():
+        assert isinstance(item["timeout_seconds"], (int, float))
+        assert item["retry_policy"]["decided_by"] == "stackstorm"
+        assert item["retry_policy"]["max_attempts"] >= 1
+        assert "idempotency_key" in item
+        assert "health_check" in item
+    restart = next(item for item in built.describe() if item["name"] == "service.restart")
+    assert restart["idempotency_key"] is not None
+    assert restart["health_check"] is True
 
 
 def test_registered_scripts_wrapper_and_metachar_safety(tmp_path, monkeypatch):

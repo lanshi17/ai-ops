@@ -238,6 +238,58 @@ def test_ack_and_resolve_idempotency(client, auth_headers):
     assert ack_closed.status_code == 409
     assert ack_closed.json()["code"] == "INCIDENT_ALREADY_CLOSED"
 
+    blank_operator = client.post(
+        f"/api/v1/incidents/{incident_id}/ack",
+        json={"request_id": "ack-blank", "operator": "   "},
+        headers=auth_headers,
+    )
+    assert blank_operator.status_code == 422
+    assert blank_operator.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_idempotency_keys_are_scoped_per_incident(client, auth_headers):
+    first_id = create_incident(
+        client, auth_headers, fingerprint="fp-idem-first"
+    )["incident_id"]
+    second_id = create_incident(
+        client, auth_headers, fingerprint="fp-idem-second"
+    )["incident_id"]
+    ack_body = {"request_id": "shared-ack", "operator": "oncall-a"}
+
+    first_ack = client.post(
+        f"/api/v1/incidents/{first_id}/ack", json=ack_body, headers=auth_headers
+    )
+    assert first_ack.status_code == 200
+    assert first_ack.json()["incident_id"] == first_id
+    assert first_ack.json()["idempotent"] is False
+
+    second_ack = client.post(
+        f"/api/v1/incidents/{second_id}/ack", json=ack_body, headers=auth_headers
+    )
+    assert second_ack.status_code == 200
+    assert second_ack.json()["incident_id"] == second_id
+    assert second_ack.json()["idempotent"] is False
+
+    resolve_body = {
+        "request_id": "shared-resolve",
+        "operator": "oncall-a",
+        "manual_close": True,
+    }
+    first_close = client.post(
+        f"/api/v1/incidents/{first_id}/resolve",
+        json=resolve_body,
+        headers=auth_headers,
+    )
+    assert first_close.status_code == 200
+    assert first_close.json()["incident_id"] == first_id
+    second_close = client.post(
+        f"/api/v1/incidents/{second_id}/resolve",
+        json=resolve_body,
+        headers=auth_headers,
+    )
+    assert second_close.status_code == 200
+    assert second_close.json()["incident_id"] == second_id
+
 
 def test_deterministic_remediation_and_health_check_flow(client, auth_headers):
     incident_id = create_incident(client, auth_headers)["incident_id"]
@@ -305,6 +357,91 @@ def test_deterministic_remediation_and_health_check_flow(client, auth_headers):
     assert "incident_resolved" in event_types
     assert all(event["incident_id"] == incident_id for event in timeline)
     assert all(event["created_at"] for event in timeline)
+
+
+def test_resolve_accepts_healthy_health_check_aliases_and_rejects_failed(client, auth_headers):
+    incident_id = create_incident(
+        client, auth_headers, fingerprint="fp-health-alias"
+    )["incident_id"]
+    failed = client.post(
+        f"/api/v1/incidents/{incident_id}/resolve",
+        json={
+            "request_id": "resolve-health-failed",
+            "operator": "oncall-health",
+            "health_check": {"healthy": False},
+        },
+        headers=auth_headers,
+    )
+    assert failed.status_code == 409
+    assert failed.json()["code"] == "HEALTH_CHECK_FAILED"
+
+    resolved = client.post(
+        f"/api/v1/incidents/{incident_id}/resolve",
+        json={
+            "request_id": "resolve-health-ok",
+            "operator": "oncall-health",
+            "health_check": {"healthy": True, "state": "active"},
+        },
+        headers=auth_headers,
+    )
+    assert resolved.status_code == 200, resolved.text
+    assert resolved.json()["status"] == "CLOSED"
+    assert resolved.json()["resolution"]["health_check"]["healthy"] is True
+
+    nested_incident = create_incident(
+        client, auth_headers, fingerprint="fp-health-nested"
+    )["incident_id"]
+    nested = client.post(
+        f"/api/v1/incidents/{nested_incident}/resolve",
+        json={
+            "request_id": "resolve-health-nested",
+            "operator": "oncall-health",
+            "health_check": {"result": {"health_check": {"healthy": True}}},
+        },
+        headers=auth_headers,
+    )
+    assert nested.status_code == 200, nested.text
+    assert nested.json()["status"] == "CLOSED"
+
+    string_incident = create_incident(
+        client, auth_headers, fingerprint="fp-health-string"
+    )["incident_id"]
+    string_status = client.post(
+        f"/api/v1/incidents/{string_incident}/resolve",
+        json={
+            "request_id": "resolve-health-string",
+            "operator": "oncall-health",
+            "health_check": "active",
+        },
+        headers=auth_headers,
+    )
+    assert string_status.status_code == 200, string_status.text
+    assert string_status.json()["status"] == "CLOSED"
+
+    manual_override_id = create_incident(
+        client, auth_headers, fingerprint="fp-health-manual-override"
+    )["incident_id"]
+    manual_override = client.post(
+        f"/api/v1/incidents/{manual_override_id}/resolve",
+        json={
+            "request_id": "resolve-health-manual",
+            "operator": "oncall-health",
+            "health_check": {"healthy": False},
+            "manual_close": True,
+            "note": "operator confirmed service recovered manually",
+        },
+        headers=auth_headers,
+    )
+    assert manual_override.status_code == 200, manual_override.text
+    assert manual_override.json()["status"] == "CLOSED"
+    assert manual_override.json()["resolution"]["manual_close"] is True
+    timeline = client.get(
+        f"/api/v1/incidents/{manual_override_id}/timeline", headers=auth_headers
+    ).json()["events"]
+    failed_event = next(
+        event for event in timeline if event["event_type"] == "health_check_failed"
+    )
+    assert failed_event["output"]["manual_close_override"] is True
 
 
 def test_ai_diagnosis_policy_and_approval_flow(client, auth_headers):
@@ -612,6 +749,80 @@ def test_approval_request_and_binding_endpoints(client, auth_headers):
     assert again.json()["idempotent"] is True
 
 
+def test_transition_reuses_pending_approval_only_when_binding_matches(client, auth_headers):
+    incident_id = create_incident(
+        client, auth_headers, fingerprint="fp-reuse-approval"
+    )["incident_id"]
+    transition(client, auth_headers, incident_id, "REMEDIATING")
+    transition(client, auth_headers, incident_id, "AI_ANALYZING")
+    created = client.post(
+        f"/api/v1/incidents/{incident_id}/approval-requests",
+        json={
+            "approval_id": "apr-reuse-1",
+            "approved_action": "service.restart",
+            "approved_params": {"service": "payments"},
+        },
+        headers=auth_headers,
+    )
+    assert created.status_code == 200, created.text
+
+    mismatch = client.post(
+        f"/api/v1/incidents/{incident_id}/transition",
+        json={
+            "target_status": "AWAITING_HUMAN",
+            "approval_id": "apr-reuse-1",
+            "proposed_action": "deploy.run",
+        },
+        headers=auth_headers,
+    )
+    assert mismatch.status_code == 409
+    assert mismatch.json()["code"] == "APPROVAL_BINDING_MISMATCH"
+    still_analyzing = client.get(
+        f"/api/v1/incidents/{incident_id}", headers=auth_headers
+    ).json()
+    assert still_analyzing["status"] == "AI_ANALYZING"
+
+    reused = transition(
+        client,
+        auth_headers,
+        incident_id,
+        "AWAITING_HUMAN",
+        approval_id="apr-reuse-1",
+        proposed_action="service.restart",
+    )
+    assert reused["status"] == "AWAITING_HUMAN"
+    assert reused["approval"]["approval_id"] == "apr-reuse-1"
+
+
+def test_transition_validation_errors_are_422(client, auth_headers):
+    incident_id = create_incident(
+        client, auth_headers, fingerprint="fp-transition-validation"
+    )["incident_id"]
+    transition(client, auth_headers, incident_id, "REMEDIATING")
+    transition(client, auth_headers, incident_id, "AI_ANALYZING")
+
+    bad_hash = client.post(
+        f"/api/v1/incidents/{incident_id}/transition",
+        json={
+            "target_status": "AWAITING_HUMAN",
+            "proposed_action": "service.restart",
+            "approved_params": {"service": "payments"},
+            "approved_params_hash": "not-a-sha256-digest",
+        },
+        headers=auth_headers,
+    )
+    assert bad_hash.status_code == 422
+    assert bad_hash.json()["code"] == "VALIDATION_ERROR"
+
+    blank_operator = client.post(
+        f"/api/v1/incidents/{incident_id}/transition",
+        json={"target_status": "FAILED", "operator": "   "},
+        headers=auth_headers,
+    )
+    assert blank_operator.status_code == 422
+    assert blank_operator.json()["code"] == "VALIDATION_ERROR"
+
+
 def test_audit_export(client, auth_headers):
     incident_id = create_incident(client, auth_headers)["incident_id"]
     transition(client, auth_headers, incident_id, "REMEDIATING", operator="workflow")
@@ -635,4 +846,3 @@ def test_audit_export(client, auth_headers):
     lines = [json.loads(line) for line in export.text.strip().splitlines()]
     assert len(lines) == 2
     assert {line["incident_id"] for line in lines} == {incident_id}
-

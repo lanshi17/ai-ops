@@ -23,6 +23,7 @@ tasks:
       logs: <% ctx().logs %>
       metrics: <% ctx().metrics %>
       remediation_result: <% ctx().remediation_result %>
+      write_to_api: false
     next:
       - when: <% succeeded() %>
         do: record_diagnosis
@@ -34,8 +35,31 @@ tasks:
       incident_id: <% ctx().incident_id %>
       diagnosis: <% result() %>
     next:
+      - when: <% succeeded() and result().next_status == 'AWAITING_HUMAN' %>
+        do: notify_human
       - when: <% succeeded() %>
         do: done
+      - when: <% failed() %>
+        do: escalate_ai_failure
+  notify_human:
+    action: aiops.notify_approval
+    input:
+      incident_id: <% ctx().incident_id %>
+      approval_id: <% result().approval.approval_id %>
+      channel: ""
+      callback_url: ""
+    next:
+      - when: <% succeeded() %>
+        do: done
+      - when: <% failed() %>
+        do: notify_failed
+  notify_failed:
+    action: aiops.incident_transition
+    input:
+      incident_id: <% ctx().incident_id %>
+      target_status: ESCALATED
+      operator: system
+      reason: "approval notification failed"
   escalate_ai_failure:
     action: aiops.incident_transition
     input:

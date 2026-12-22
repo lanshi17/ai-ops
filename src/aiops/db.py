@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from sqlalchemy import create_engine, event
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
@@ -15,6 +17,10 @@ def create_db_engine(database_url: str) -> Engine:
     connect_args: dict[str, object] = {}
     if database_url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
+        parsed_url = make_url(database_url)
+        db_path = parsed_url.database
+        if db_path and db_path != ":memory:" and not db_path.startswith("file:"):
+            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(database_url, future=True, connect_args=connect_args)
     if database_url.startswith("sqlite"):
 
@@ -30,4 +36,3 @@ def create_db_engine(database_url: str) -> Engine:
 
 def create_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
-

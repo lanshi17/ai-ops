@@ -72,4 +72,11 @@ tasks:
     action: aiops.ai_analysis
     input:
       incident_id: <% ctx().incident_id %>
+      source: ""
+      service: ""
       target: <% ctx().target %>
+      alert: {}
+      severity: ""
+      logs: ""
+      metrics: {}
+      remediation_result: {}

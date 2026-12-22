@@ -309,6 +309,90 @@ def test_callback_unknown_action_binding_mismatch_and_unsupported_decision(clien
     assert still["status"] == "AWAITING_HUMAN"
 
 
+def test_notification_confirm_requires_concrete_params_binding(client, auth_headers):
+    incident_id = create_incident(
+        client, auth_headers, fingerprint="fp-unbound-callback"
+    )["incident_id"]
+    transition(client, auth_headers, incident_id, "REMEDIATING")
+    transition(client, auth_headers, incident_id, "AI_ANALYZING")
+    transition(
+        client,
+        auth_headers,
+        incident_id,
+        "AWAITING_HUMAN",
+        approval_id="apr-unbound-1",
+        proposed_action="service.restart",
+    )
+    bind = client.post(
+        f"/api/v1/incidents/{incident_id}/approval-actions",
+        json={
+            "approval_id": "apr-unbound-1",
+            "notification_action_id": "notify-unbound-1",
+        },
+        headers=auth_headers,
+    )
+    assert bind.status_code == 200, bind.text
+    approvals = client.get(
+        f"/api/v1/incidents/{incident_id}/approvals", headers=auth_headers
+    ).json()["approvals"]
+    assert approvals[0]["approved_params_hash"] == "sha256:unbound"
+
+    rejected = sign_and_post(
+        client,
+        {
+            "event": "notify.action",
+            "action": {"id": "notify-unbound-1", "decision": "confirm"},
+        },
+    )
+    assert rejected.status_code == 409
+    assert rejected.json()["code"] == "APPROVAL_BINDING_MISMATCH"
+    still = client.get(
+        f"/api/v1/incidents/{incident_id}", headers=auth_headers
+    ).json()
+    assert still["status"] == "AWAITING_HUMAN"
+    still_approvals = client.get(
+        f"/api/v1/incidents/{incident_id}/approvals", headers=auth_headers
+    ).json()["approvals"]
+    assert still_approvals[0]["decision"] == "pending"
+
+
+def test_notification_action_callback_rejects_bad_timestamp_and_incident_binding(
+    client, auth_headers
+):
+    incident_id, _ = prepare_awaiting(
+        client,
+        auth_headers,
+        approval_id="apr-notify-binding",
+        notification_action_id="notify-binding",
+        fingerprint="fp-notify-binding",
+    )
+    bad_time = sign_and_post(
+        client,
+        {
+            "event": "notify.action",
+            "action": {"id": "notify-binding", "decision": "confirm"},
+            "timestamp": "not-a-timestamp",
+        },
+    )
+    assert bad_time.status_code == 400
+    assert bad_time.json()["code"] == "BAD_REQUEST"
+
+    mismatch = sign_and_post(
+        client,
+        {
+            "incident_id": "INC-2026-OTHER",
+            "event": "notify.action",
+            "action": {"id": "notify-binding", "decision": "confirm"},
+        },
+    )
+    assert mismatch.status_code == 409
+    assert mismatch.json()["code"] == "APPROVAL_BINDING_MISMATCH"
+    still = client.get(
+        f"/api/v1/incidents/{incident_id}", headers=auth_headers
+    ).json()
+    assert still["status"] == "AWAITING_HUMAN"
+
+
 def test_callback_reject_expiry_takeover_close_and_direct_payload(tmp_path):
     settings = make_settings(tmp_path)
     app = create_app(settings)

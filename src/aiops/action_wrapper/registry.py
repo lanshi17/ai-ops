@@ -46,6 +46,14 @@ class ActionDefinition:
     schema: dict[str, Any]
     handler: Callable[[ActionContext], dict[str, Any] | None]
     timeout_seconds: float = 30.0
+    retry_policy: dict[str, Any] = field(
+        default_factory=lambda: {
+            "max_attempts": 1,
+            "backoff_seconds": 0,
+            "decided_by": "stackstorm",
+        }
+    )
+    idempotency_key: str = "action:sha256(incident_id,action,target,params)"
     risk_level: str = "medium"
     requires_human: bool = True
     auto_execute: bool = False
@@ -62,6 +70,9 @@ class ActionDefinition:
             "name": self.name,
             "description": self.description,
             "timeout_seconds": self.timeout_seconds,
+            "retry_policy": dict(self.retry_policy),
+            "idempotency_key": self.idempotency_key if self.deduplicate else None,
+            "health_check": self.health_check is not None,
             "risk_level": self.risk_level,
             "requires_human": self.requires_human,
             "auto_execute": self.auto_execute,

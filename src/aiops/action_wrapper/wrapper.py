@@ -31,6 +31,7 @@ EXIT_FORBIDDEN_TARGET = 4
 EXIT_TIMEOUT = 5
 EXIT_EXECUTION_FAILED = 6
 EXIT_IDEMPOTENCY = 7
+EXIT_CANCELLED = 8
 
 TOP_LEVEL_FIELDS = {"incident_id", "action", "target", "params"}
 SHELL_METACHAR_RE = re.compile(r"[;&|`$<>\"'\\\n\r\t(){}\[\]*?!~]")
@@ -240,6 +241,7 @@ class ActionWrapper:
         payload: Any,
         *,
         raise_on_error: bool = False,
+        cancel_event: Any = None,
     ) -> tuple[dict[str, Any], int]:
         started = time.perf_counter()
         incident_id = ""
@@ -254,6 +256,12 @@ class ActionWrapper:
         try:
             incident_id, action, target, params = self._validate_top_level(payload)
             definition = self._validate_action(action, target, params)
+            if cancel_event is not None and cancel_event.is_set():
+                raise WrapperFailure(
+                    "CANCELLED",
+                    "Action was cancelled before execution",
+                    EXIT_CANCELLED,
+                )
             request_hash = self._request_hash(incident_id, action, target, params)
             idem_key = self._idempotency_key(request_hash)
             decision = None
@@ -421,7 +429,9 @@ class ActionWrapper:
                     pass
             return output, exit_code
 
-    def execute_stdin(self, raw: str) -> tuple[dict[str, Any], int]:
+    def execute_stdin(
+        self, raw: str, *, cancel_event: Any = None
+    ) -> tuple[dict[str, Any], int]:
         try:
             payload = json.loads(raw) if raw.strip() else None
         except json.JSONDecodeError:
@@ -429,7 +439,7 @@ class ActionWrapper:
             return self._fail_output(
                 failure, incident_id="", action="", target="", started=time.perf_counter()
             )
-        return self.execute(payload)
+        return self.execute(payload, cancel_event=cancel_event)
 
 
 def format_single_json(output: dict[str, Any]) -> str:

@@ -35,9 +35,11 @@ def test_ai_schema_valid_and_rejections():
     cases.append(missing)
     cases.append(ai_payload(extra="not-allowed"))
     cases.append(ai_payload(confidence=1.5))
+    cases.append(ai_payload(confidence="0.5"))
     cases.append(ai_payload(confidence=True))
     cases.append(ai_payload(require_human="true"))
     cases.append(ai_payload(evidence=[{"kind": "log"}]))
+    cases.append(ai_payload(evidence=[{"kind": "log", "ref": "   "}]))
     cases.append(ai_payload(evidence="not-a-list"))
     cases.append(ai_payload(risk_level="severe"))
     cases.append(ai_payload(proposed_action="Shell; rm -rf /"))
@@ -97,6 +99,21 @@ def test_local_policy_escalation_and_unknown_action():
     with pytest.raises(ApiError) as exc_info:
         review_ai_output(ai_payload(confidence=-1), registry=registry)
     assert exc_info.value.code == "AI_INVALID_OUTPUT"
+
+    redacted = review_ai_output(
+        ai_payload(
+            diagnosis="failed with token=must-not-persist",
+            recommendation="rotate password=hunter2",
+            proposed_action="service.status",
+            risk_level="low",
+            require_human=False,
+        ),
+        registry=registry,
+    )
+    serialized = json.dumps(redacted.output)
+    assert "must-not-persist" not in serialized
+    assert "hunter2" not in serialized
+    assert "REDACTED" in serialized
 
 
 def test_ai_input_redaction_and_size_limits():

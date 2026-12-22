@@ -471,7 +471,9 @@ def create_app(
         created = 0
         deduplicated = 0
         for item in normalized:
-            response, status_code = service.create_incident(item)
+            response, status_code = service.create_incident(
+                item, request_id=_request_id(request)
+            )
             incidents.append(response)
             if status_code == 201:
                 created += 1

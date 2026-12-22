@@ -20,6 +20,13 @@ def _reject_control_chars(value: str, field_name: str) -> str:
     return value
 
 
+def _strip_nonempty(value: str, field_name: str) -> str:
+    text = _reject_control_chars(value.strip(), field_name)
+    if not text:
+        raise ValueError(f"{field_name} must not be empty")
+    return text
+
+
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -84,7 +91,7 @@ class AckRequest(StrictModel):
     @field_validator("request_id", "operator")
     @classmethod
     def clean_text(cls, value: str, info: Any) -> str:
-        return _reject_control_chars(value.strip(), info.field_name)
+        return _strip_nonempty(value, info.field_name)
 
 
 class ApproveRequest(StrictModel):
@@ -100,11 +107,11 @@ class ApproveRequest(StrictModel):
     @field_validator("approval_id", "approved_action")
     @classmethod
     def clean_text(cls, value: str, info: Any) -> str:
-        return _reject_control_chars(value.strip(), info.field_name)
+        return _strip_nonempty(value, info.field_name)
 
     @model_validator(mode="after")
     def validate_binding(self) -> "ApproveRequest":
-        if not (self.operator or self.approved_by):
+        if not (self.operator or self.approved_by or "").strip():
             raise ValueError("operator (or approved_by) is required")
         if not self.approved_params_hash and self.approved_params is None:
             raise ValueError("approved_params_hash or approved_params is required")
@@ -128,11 +135,11 @@ class RejectRequest(StrictModel):
     @field_validator("approval_id")
     @classmethod
     def clean_approval(cls, value: str) -> str:
-        return _reject_control_chars(value.strip(), "approval_id")
+        return _strip_nonempty(value, "approval_id")
 
     @model_validator(mode="after")
     def validate_actor(self) -> "RejectRequest":
-        if not (self.operator or self.approved_by):
+        if not (self.operator or self.approved_by or "").strip():
             raise ValueError("operator (or approved_by) is required")
         return self
 
@@ -152,7 +159,7 @@ class ResolveRequest(StrictModel):
     @field_validator("request_id", "operator")
     @classmethod
     def clean_text(cls, value: str, info: Any) -> str:
-        return _reject_control_chars(value.strip(), info.field_name)
+        return _strip_nonempty(value, info.field_name)
 
 
 class TransitionRequest(StrictModel):
@@ -171,7 +178,25 @@ class TransitionRequest(StrictModel):
     @field_validator("target_status")
     @classmethod
     def clean_status(cls, value: str) -> str:
-        return value.strip().upper()
+        return _strip_nonempty(value, "target_status").upper()
+
+    @field_validator("operator")
+    @classmethod
+    def clean_operator(cls, value: str) -> str:
+        return _strip_nonempty(value, "operator")
+
+    @field_validator(
+        "request_id",
+        "event_type",
+        "approval_id",
+        "proposed_action",
+        "approved_params_hash",
+    )
+    @classmethod
+    def clean_optional_text(cls, value: str | None, info: Any) -> str | None:
+        if value is None:
+            return None
+        return _strip_nonempty(value, info.field_name)
 
     @field_validator("approval_expires_at")
     @classmethod
@@ -190,6 +215,11 @@ class ExecutionReport(StrictModel):
     duration_ms: int | None = Field(default=None, ge=0)
     operator: str = Field(default="system", max_length=128)
 
+    @field_validator("request_id", "action", "target", "operator")
+    @classmethod
+    def clean_text(cls, value: str, info: Any) -> str:
+        return _strip_nonempty(value, info.field_name)
+
 
 class HealthCheckReport(StrictModel):
     request_id: str = Field(min_length=1, max_length=128)
@@ -198,6 +228,11 @@ class HealthCheckReport(StrictModel):
     result: dict[str, Any] = Field(default_factory=dict)
     error: dict[str, Any] | str | None = None
     operator: str = Field(default="system", max_length=128)
+
+    @field_validator("request_id", "action", "operator")
+    @classmethod
+    def clean_text(cls, value: str, info: Any) -> str:
+        return _strip_nonempty(value, info.field_name)
 
 
 class ApprovalCreateRequest(StrictModel):
@@ -211,7 +246,14 @@ class ApprovalCreateRequest(StrictModel):
     @field_validator("approved_action")
     @classmethod
     def clean_action(cls, value: str) -> str:
-        return _reject_control_chars(value.strip(), "approved_action")
+        return _strip_nonempty(value, "approved_action")
+
+    @field_validator("approval_id")
+    @classmethod
+    def clean_approval(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _strip_nonempty(value, "approval_id")
 
     @field_validator("expires_at")
     @classmethod
@@ -232,7 +274,7 @@ class BindNotificationActionRequest(StrictModel):
     @field_validator("approval_id", "notification_action_id")
     @classmethod
     def clean_text(cls, value: str, info: Any) -> str:
-        return _reject_control_chars(value.strip(), info.field_name)
+        return _strip_nonempty(value, info.field_name)
 
 
 class CallbackPayload(StrictModel):
@@ -249,7 +291,12 @@ class CallbackPayload(StrictModel):
     @field_validator("decision")
     @classmethod
     def clean_decision(cls, value: str) -> str:
-        return value.strip().lower()
+        return _strip_nonempty(value, "decision").lower()
+
+    @field_validator("incident_id", "action_id")
+    @classmethod
+    def clean_identifier(cls, value: str, info: Any) -> str:
+        return _strip_nonempty(value, info.field_name)
 
     @field_validator("occurred_at")
     @classmethod

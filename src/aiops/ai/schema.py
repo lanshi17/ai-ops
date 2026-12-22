@@ -33,7 +33,10 @@ class EvidenceItem(BaseModel):
     def no_control_chars(cls, value: str) -> str:
         if any(ord(char) < 32 or ord(char) == 127 for char in value):
             raise ValueError("evidence fields must not contain control characters")
-        return value.strip()
+        text = value.strip()
+        if not text:
+            raise ValueError("evidence fields must not be empty")
+        return text
 
 
 class AIDiagnosisOutput(BaseModel):
@@ -54,6 +57,8 @@ class AIDiagnosisOutput(BaseModel):
     def reject_bool_confidence(cls, value: Any) -> Any:
         if isinstance(value, bool):
             raise ValueError("confidence must be a number, not boolean")
+        if not isinstance(value, (int, float)):
+            raise ValueError("confidence must be a number")
         return value
 
     @field_validator("incident_id", "diagnosis", "recommendation", "reasoning_summary")

@@ -128,6 +128,24 @@ def test_zabbix_normalization_variants():
     )
     assert resolved == []
 
+    assert (
+        normalize_alertmanager(
+            {
+                "status": "resolved",
+                "alerts": [
+                    {
+                        "labels": {
+                            "alertname": "OldAlert",
+                            "job": "payments",
+                            "instance": "payments-1",
+                        }
+                    }
+                ],
+            }
+        )
+        == []
+    )
+
 
 def test_webhook_endpoints_create_and_dedup(tmp_path):
     settings = make_settings(tmp_path)

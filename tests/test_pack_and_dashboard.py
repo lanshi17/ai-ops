@@ -84,6 +84,14 @@ def test_pack_yaml_files_and_actions_are_valid():
     assert "aiops.openclaw_diagnose" in known
     assert ("ops_ai.openclaw_diagnose") in known
 
+    ai_workflow = yaml.safe_load(
+        (PACKS / "aiops" / "workflows" / "ai_analysis.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert ai_workflow["tasks"]["diagnose"]["input"]["write_to_api"] is False
+    assert "notify_human" in ai_workflow["tasks"]
+
     # No pack file references protected workspace secret files.
     for path in PACKS.rglob("*"):
         if path.is_file() and path.suffix in {".yaml", ".yml", ".py", ".json", ".md"}:

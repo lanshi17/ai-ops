@@ -1,5 +1,5 @@
 {
-  "digest": "08bba628205cdbba370585ca01610caf3069148fdbc624d1fca6562605cfb63e",
+  "digest": "087e44f917b03b6040b825b260298d602035611aea2469bff03c634e5b03f83b",
   "entries": [
     {
       "kind": "file",
@@ -344,7 +344,7 @@
     {
       "kind": "file",
       "path": "my_vps_infra/.secrets-scan-ignore",
-      "sha256": "7471a6527c6936b62275dab81682aaa686c30578b322a6b91dca36f67b9f5042"
+      "sha256": "90c80053b963a76f95e7a94deb7ce32609884db521e2ff43bc412aed2356e948"
     },
     {
       "kind": "file",
@@ -529,7 +529,7 @@
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/README.md",
-      "sha256": "ba1363965d22599c1797f68b909ff08c486ab0c8221d4a44f8681c2ad7b78821"
+      "sha256": "735369f9ecfde84006b3797c08f79cf5e79b9cc27e37f627bfcd0efeca556530"
     },
     {
       "kind": "file",
@@ -549,17 +549,17 @@
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/examples/notify.py",
-      "sha256": "53b11e99c46dead7d25ba1733a69b2f290cf397870c823d4b5dec00894022781"
+      "sha256": "a35cdd2e6b3638ea2a7ec2e9f4bedc07fdb293be8f7a7e1f16570ed5853db681"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/examples/notify.sh",
-      "sha256": "471e8521c05fe0121729279a5f81bb4ad94714ddc9b52e155e3793be907d53ff"
+      "sha256": "561615a30e617a0f4c219e011a8fe739051f9b22a73fdd1e329ee2f8212f8ae5"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/examples/notify_client.py",
-      "sha256": "95e1581caab84be7e8784afa3aa928b0dc737faeb309ce4ef7a7bcf77760cfbe"
+      "sha256": "32f9187478f2281ad24c796791ceb0a0b953f62fbb112d036891131e838360cf"
     },
     {
       "kind": "file",
@@ -583,6 +583,11 @@
     },
     {
       "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/lib/mentions.js",
+      "sha256": "c1184167baf752c8872ea7bf9951133a159d86ecfae26c73b3ae1934a6a29689"
+    },
+    {
+      "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/lib/rateLimit.js",
       "sha256": "174b31cd21eb66f5afe0709b58638d5e2ddaf5028f11cf1af744b1175035e01b"
     },
@@ -599,27 +604,12 @@
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/lib/validation.js",
-      "sha256": "3334d06f04fa1b8573ba4f1a1d6ee904d99929ea579b6d30c579338692995d6d"
+      "sha256": "4514b9a1d1fc28bae2aed037f773ce9fd3720fbb6c7c8b79189c9dcdecab7ebe"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/lib/websocket.js",
-      "sha256": "936fb385e159ff1de9841d80b2390c7b8c50a8dbd2dbb014e0af62392483bf44"
-    },
-    {
-      "kind": "symlink",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/.bin/prebuild-install",
-      "sha256": "9f1b9f141e69a15069ba1e8a5ecafe51ad387ecd1ff3546e5ffb2f5da679b233"
-    },
-    {
-      "kind": "symlink",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/.bin/rc",
-      "sha256": "6613fdcf5d7e5ed6fda5e17397968b0ea5c21e4704de2186b056786035a4770f"
-    },
-    {
-      "kind": "symlink",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/.bin/semver",
-      "sha256": "42f7f66443d0c2bacb4214b92bbf7f2d9021ec48186d92ed7368c8ab79f2bd73"
+      "sha256": "50f0235f37aaec53c640603fed0f7a5b6381bccbf2f62521dfa3d7f50a46a298"
     },
     {
       "kind": "symlink",
@@ -629,37 +619,7 @@
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/.package-lock.json",
-      "sha256": "b245e51dfca7daf4cada0d106026aa25e48dd1ca0290bedeae3cb3494c4fa858"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/base64-js/LICENSE",
-      "sha256": "5b37224c080cdcc97c871ada971c224e9926370fe74f11b539aa1cf9f3b1aca1"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/base64-js/README.md",
-      "sha256": "057ef3ae4f4b4c9d3dcd257d3b2f38632de3c3a2ff068e5be14cb56a61d6daba"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/base64-js/base64js.min.js",
-      "sha256": "d2e82495607abf54f16e21de04d90ba9ce1605451667d88425babece988f148b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/base64-js/index.d.ts",
-      "sha256": "96da6c81cd788939a7cf6546ea1f65ab5ca38952e5bd7d8c284bfe1f3c22dce7"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/base64-js/index.js",
-      "sha256": "829eadd8a1a441d25be0cb93b00e16a0d0c20fd294db95d8f2ed87e6954b7182"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/base64-js/package.json",
-      "sha256": "9758f3ab8c45e07bb9a368e32f9a8b3729623bbf47cbbb205b32d674ab2a91f0"
+      "sha256": "d5a8424c5c5bfb43aef7f3ff985fbb0ef29ae79d7c9f52793f75b5d97caea22e"
     },
     {
       "kind": "file",
@@ -669,172 +629,12 @@
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/README.md",
-      "sha256": "647a90bd246a10fdd1d827f6ca7aa391f142e3322068470be07220941d953386"
+      "sha256": "40271ed0a4e10c13cb6040666c460c5973699216e77f71cdf156b6d50807e8ca"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/binding.gyp",
-      "sha256": "2a48a110d17a692e769e4747dfea3b4471842ba86501db7cdcda33f8dfcb2921"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Makefile",
-      "sha256": "b198ddf4fbe654eaa052730ba63de08ff4c6db76b6d6ccb99ca5946616f57d90"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/.deps/4292fa9a667d77b27488aa109b010a85bce8e4e7a1c7aa0370cea902395c3866.intermediate.d",
-      "sha256": "56a66e44b99aa4f9f5e256ab86508dd2ff116de626446b10b3e8ed2580c4aff4"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/.deps/Release/better_sqlite3.node.d",
-      "sha256": "2b3da0ae6cf35891dc8e00d9e65909fa20acf01729d161c6098d493c814bdda6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/.deps/Release/obj.target/better_sqlite3.node.d",
-      "sha256": "eb0ce1c000b22d0d571b69ddc32a26651fb3c56d9d7601680a1e54c81bb0524b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/.deps/Release/obj.target/better_sqlite3/src/better_sqlite3.o.d",
-      "sha256": "58d56b5983f1585defb9a28b5bf5bd7b61afae38d39ae728d0307f3dffe799e7"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/.deps/Release/obj.target/deps/locate_sqlite3.stamp.d",
-      "sha256": "3c31bf15e6e2dba21c83cb353ef20054dc3dafcaa267c9a58d87953b692f1bfb"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/.deps/Release/obj.target/sqlite3/gen/sqlite3/sqlite3.o.d",
-      "sha256": "d1ef6c19471ebc5027d84328384dadd0137719380110d891a7bbb9047e57935e"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/.deps/Release/obj.target/test_extension.node.d",
-      "sha256": "eb7273058d9343ace8191d4b53b879d20e45618b73aeab05d4d6233066917997"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/.deps/Release/obj.target/test_extension/deps/test_extension.o.d",
-      "sha256": "514f46eb9fd55252f727389c250bb52787ad227f532e7bf270f6acfaf60be343"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/.deps/Release/sqlite3.a.d",
-      "sha256": "ecc8684ccf433acc726d108123e56b6dae2704d549c3953d52555131d9993155"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/.deps/Release/test_extension.node.d",
-      "sha256": "580e8e1ca4fcdfd3cf3af95172570d0a11392291e0ee43b90d87904374e17344"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/better_sqlite3.node",
-      "sha256": "d0649f759dab4f9ab174afdd557a00e0f44f1756fbe51f4e76cf79d4448dd58e"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/obj.target/better_sqlite3.node",
-      "sha256": "d0649f759dab4f9ab174afdd557a00e0f44f1756fbe51f4e76cf79d4448dd58e"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/obj.target/better_sqlite3/src/better_sqlite3.o",
-      "sha256": "543e83979a93bf8a9d248812d86c35220a150ae5b02d0fcc16d1d9e7bfca46f2"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/obj.target/deps/locate_sqlite3.stamp",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/obj.target/deps/sqlite3.a",
-      "sha256": "de50e29148f0c270561332afff005676cb0cf499cef24bf9ebfa6a2f37960ff2"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/obj.target/deps/sqlite3.a.ar-file-list",
-      "sha256": "8b6fdca61e6ff41ec191ba25d63615e5f21581b1cf2c2a8d7ec2e9b8b020e175"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/obj.target/sqlite3/gen/sqlite3/sqlite3.o",
-      "sha256": "20b0ad2a659b76d4a9750110f7269e8852a5ce9dd5f4c9c2d42dc69ad0827893"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/obj.target/test_extension.node",
-      "sha256": "5b6944791d70fd14f63929a6fea0d7641fe76225ae92392788c4975405c3fbdd"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/obj.target/test_extension/deps/test_extension.o",
-      "sha256": "e522a4d5a37724dbc648c4f599b38404918dd1724474deb9adf9dbb05cede068"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/obj/gen/sqlite3/sqlite3.c",
-      "sha256": "60d2f39a3726cd6b9021da6f4e868608d66fbb6528a9f513dc8ffcc640493422"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/obj/gen/sqlite3/sqlite3.h",
-      "sha256": "9e69a1353a4288450b0d5239ede11fc7f1f4c8e5eb07491fc8317eacb5b7de7e"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/obj/gen/sqlite3/sqlite3ext.h",
-      "sha256": "ac9645e5c9ff0cf176efdd6e75cb5e98f46295d38e02db5c4d208826a39ab4be"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/sqlite3.a",
-      "sha256": "de50e29148f0c270561332afff005676cb0cf499cef24bf9ebfa6a2f37960ff2"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/Release/test_extension.node",
-      "sha256": "5b6944791d70fd14f63929a6fea0d7641fe76225ae92392788c4975405c3fbdd"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/better_sqlite3.target.mk",
-      "sha256": "f8f7b175050df082b1f16d185564226adf05a4bb77b4d0037c2ae9d4f4d7f4bc"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/binding.Makefile",
-      "sha256": "2ce8a85448ce33cf6d39f7a1c0ed14afc7d7c6d96edfaeeff9af67dd01500653"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/config.gypi",
-      "sha256": "9246d3d41b6bac108a1d59ca43b47b036a1e802591354a66524bc9504978cc8c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/deps/locate_sqlite3.target.mk",
-      "sha256": "d0787ce7e26d4ac158544d6378bc3023b39c5fd82772932a926515e0dd30d00b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/deps/sqlite3.Makefile",
-      "sha256": "8ebec52c501f3799f4af8913fdf67e35857075d836f51906f96dc9d7a36b3063"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/deps/sqlite3.target.mk",
-      "sha256": "92ced0423ff060fdd4b3f8c6cff35076201104144757b50566bedce24465aaf7"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/build/test_extension.target.mk",
-      "sha256": "d55ec3522fc120d2024055a44945ce697dafe01cf4fd3b69d2b90db0fcd928a1"
+      "sha256": "a265a08fb92d0bbb93f596a53134e58ea89c74faec771725dec6940cea63be3f"
     },
     {
       "kind": "file",
@@ -854,7 +654,7 @@
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/deps/download.sh",
-      "sha256": "cc2c1539a4c906bd0ec38104264f9bc1d45120e79de8cc595c29a2319d5c4628"
+      "sha256": "eb6d954522bf3080eae12830f452510308db791600426dfcddd227500f054164"
     },
     {
       "kind": "file",
@@ -869,17 +669,17 @@
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/deps/sqlite3/sqlite3.c",
-      "sha256": "60d2f39a3726cd6b9021da6f4e868608d66fbb6528a9f513dc8ffcc640493422"
+      "sha256": "75a4760a7b9727a4c4c877aec92eacf39e52a8f2921ce00bd33be6d3a8e8e254"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/deps/sqlite3/sqlite3.h",
-      "sha256": "9e69a1353a4288450b0d5239ede11fc7f1f4c8e5eb07491fc8317eacb5b7de7e"
+      "sha256": "d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/deps/sqlite3/sqlite3ext.h",
-      "sha256": "ac9645e5c9ff0cf176efdd6e75cb5e98f46295d38e02db5c4d208826a39ab4be"
+      "sha256": "48963abfefb41ac329ef9d706acb5eadba952a99a748285c9ded6b5e0942721b"
     },
     {
       "kind": "file",
@@ -888,13 +688,48 @@
     },
     {
       "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/binding.js",
+      "sha256": "dc9f4300a2d31f9dacf41932f9693a6754429f98ea8d8e9fe1e711de3da37454"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/darwin-arm64.js",
+      "sha256": "830ec2bbc0d402f8be13e93d5549c7a9030a2d5eed40f527e4b4aee9f962ec3b"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/darwin-x64.js",
+      "sha256": "2d7671f3e5d0f19e78eb88d6cd2547ec7554acd3844942fa5a8fff61fd8f9c93"
+    },
+    {
+      "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/database.js",
-      "sha256": "02ea23bdd23d7ac5de0675a2f32fc686e76d5c6a32bd3e3891f360e72e07f61f"
+      "sha256": "7916199c5a69a141671e6029498cddad26dd4fdfe092ed8ed30c81693372503d"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/index.js",
-      "sha256": "82db11c4ee43a41d859988c5db42c3771dff565371f94bacbd1e4d8d6ceb47cd"
+      "sha256": "0d56e190de8623278641b613433e89c4af2e5c90092c9c6e425f873d7fbc7ccf"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/linux-arm64.js",
+      "sha256": "e2ff6a1e844f0f95794ebe50cea071f235bd57182ac04985819b86498541797c"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/linux-x64.js",
+      "sha256": "96f9bbd76ab65da4f98a4833eb512746db6a99a2728db20feae2d70db0c2e273"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/linuxmusl-arm64.js",
+      "sha256": "2edb0f14e62d3efa76c8089e58207895abb46642d1e988755a5eef5059605de9"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/linuxmusl-x64.js",
+      "sha256": "d28b85927738844f589601e78e241d501c30231e9b9890f8f3605fca6d238f3d"
     },
     {
       "kind": "file",
@@ -905,6 +740,11 @@
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/methods/backup.js",
       "sha256": "ea29d34992bb02e006d0fdeda9675ac5d2bb227aaf57468decd997e9fc9c7dbf"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/methods/explain.js",
+      "sha256": "0bd8cc80ccc7338f1d93058beea0cde924d4e7e652da9f51267e7c0757361be7"
     },
     {
       "kind": "file",
@@ -919,7 +759,7 @@
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/methods/pragma.js",
-      "sha256": "8b1c54475bd4340b15e25c50d53d06308be65f8f919ecbe4aa9d285ca859ad5a"
+      "sha256": "d399bf1dbc85ef8a51f946c5a9505f2c37d0b1bed3f68863b1bf202d53d6524e"
     },
     {
       "kind": "file",
@@ -929,22 +769,22 @@
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/methods/table.js",
-      "sha256": "97c42d9ded1aa96c7d916b5b92f96b4e59581d50eaf629cd2c7afb78ff26a9ea"
+      "sha256": "2356885ca1ef37d20f2daeed2b82b9dd6e61481e851194174a16d32efa3ae2f0"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/methods/transaction.js",
-      "sha256": "bc8624a3ef689d8f78e5669020ad121e17acbc93b1d5ee5afe26860b1084c66c"
+      "sha256": "40b71d6113f328f96cec8f6f888ffddd98b5926d38fb1e2746939c7daba93e2e"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/methods/wrappers.js",
-      "sha256": "a150a6271d23f4e5f8953b129f370ff096c7cdc4b812afbf080a6cf4ab741bcf"
+      "sha256": "b289d339ff56b19ab40d109050080e1c844f2a5d01e62d8cb37a0152b0479a47"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/sqlite-error.js",
-      "sha256": "2582d61c27680dead168543f392eb102be621dfbef282a4ca4c7c21aa5e7c75d"
+      "sha256": "903c140bb3d9d4f6256124889f5a820a491299907885d5b9d5ff2c4eaa268a06"
     },
     {
       "kind": "file",
@@ -953,1728 +793,268 @@
     },
     {
       "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/win32-arm64.js",
+      "sha256": "00c1d5355a4e47e485e0ea8408a28423a18204d6d7ea5c57e599ebe64a1aa309"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/lib/win32-x64.js",
+      "sha256": "c25867a2e904a367743498377e6e156a653bd10bcc5f9be7cbdf8a28359012ef"
+    },
+    {
+      "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/package.json",
-      "sha256": "4665126292eff5dffe6c0ffabf98c4de18e479aa0b53edd775028eb567b3ecc1"
+      "sha256": "bbb2a80c4d7aaee2af3b2f65407dab3f2a5e6c9a7dbdeda7a7e21c3fadef852a"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/prebuilds/darwin-arm64.node",
+      "sha256": "c45fd39d66a36bb4683a78ec6395429af0c4f0ebbbeea64ffc36c3a2380a3e03"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/prebuilds/darwin-x64.node",
+      "sha256": "ebdc3de0ca192960581fd9c67967876d374114e1d1ee72da47d8c74eec2d2faa"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/prebuilds/linux-arm64.node",
+      "sha256": "bfa8c1f220b9430cb99c1197d5772e255aad3c90847572a202b29872ce1bcb4e"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/prebuilds/linux-x64.node",
+      "sha256": "1a03a2916dd210925f8a074d460f0f7a2a28b1aeed2a1c3e2bf1a3b0322276cf"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/prebuilds/linuxmusl-arm64.node",
+      "sha256": "3cecb8ff08dfc3a8dca4af25f5b0f47c5e6b542b9b0ebbabaa06cf1339615fea"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/prebuilds/linuxmusl-x64.node",
+      "sha256": "83fa110c518d8a0f17625053473e7d25d251b8b28a321c35a59f815e11bbe78e"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/prebuilds/win32-arm64.node",
+      "sha256": "0f9141489eb25c9605a690e23867e1ff71f8b542caaa7ef9c1317149ca558df4"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/prebuilds/win32-x64.node",
+      "sha256": "2442992c114c9dcaa299c2495370f09a890e02706e96c642f9f8d61ce2998848"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/addon.cpp",
-      "sha256": "20f19f480ce060900521cf9510922e5ca1c8e76936f07ac2916f316e549a0190"
+      "sha256": "fc99dd61b408752cc62326ac9a6cbbb8bceec14844c533efe458b7ca8d7a809f"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/better_sqlite3.cpp",
-      "sha256": "01b2333517538a24919cc0b916c5a436561d7f712bac7befb6850e9f4b042dc5"
+      "sha256": "1ad1f6729e0884e1a8496b4f0d47a9a576de6e5f9939e0850cf6dcb1e2251d0f"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/objects/backup.cpp",
-      "sha256": "16a67102c49c9312eb1deecd08c27064325840df51d6957fe134b871f5d8798c"
+      "sha256": "8de56301a1e57df8163e54e61df7f11510baa9957a006cbf7b067c8975187daf"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/objects/backup.hpp",
-      "sha256": "02d57e03a1a03b3f8bb2fc503fc1704d4143b76d939fe37230fbb3b44177c44a"
+      "sha256": "8b33011a8faa70faa1e82edf52f3ed4305155f3cc45021b7d7488e7b2b19982a"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/objects/database.cpp",
-      "sha256": "081c514fb0a472a0e0962f0619149c187b6cf424e09baa7f39cc5246c17f75aa"
+      "sha256": "f0e55655f78bc564c0369a1db534b40758211b670f1c319df2555ea589095b75"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/objects/database.hpp",
-      "sha256": "f47ab5d6bb775cadd0b2b73c4fcb6faf5cb2ae783a049ff4691fafc5d29a0bca"
+      "sha256": "792947a253115223f3e680e047fe72a4fd19066bad3d248eefde9684eaafb428"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/objects/statement-iterator.cpp",
-      "sha256": "6ac791fbb786fc498450e843f2a043eddeb03093eb6b31012a04ae7b84a8d7ab"
+      "sha256": "a1957c4366331cf0b621da652331b7529813e26337ade7ff1074931987931526"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/objects/statement-iterator.hpp",
-      "sha256": "c064f10ad6bca99154d4f5325e187978d4c6d6cc6fedaa047a4d2f3b4b4f9655"
+      "sha256": "2deb643120e229b55170a7eb1e5332533c934405454e9d2cde0d5e3b10d557b4"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/objects/statement.cpp",
-      "sha256": "4875a4d1942b89b1dc715b50f3f01e0899530a0772d0fef6f26c358d7e3d12a3"
+      "sha256": "d224f39ec38b67bd25b660d5240aab2fc0d2a1531afcf9a4123b1f43bda3de40"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/objects/statement.hpp",
-      "sha256": "3dca186418c62d81f4b9170904fdc02e624c3d76a0c0c61e6aa95486799808e9"
+      "sha256": "00ad16165d0ac68d3cda04c895ca4ffc45ad9765345b32258b65e804382e8830"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/bind-map.cpp",
-      "sha256": "7026e107a7f662b6460fbd05e91d9594f5114ffa69de7a8ddb082911f6e90876"
+      "sha256": "aa74d07763a1ade7f94155fa1aefac9e7c9b4cd8eb8cf6b7ab49272fad9214c5"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/binder.cpp",
-      "sha256": "64e2ebe910f2efc1d7a847672565745da2c4f5656d951033d99567e7593409d8"
+      "sha256": "cd1026e818cb7bf47c6eb1b3a43058c47050dff324b2fed01146a9edae325ee9"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/constants.cpp",
-      "sha256": "bbf4a3f983631f01f723627ee0e897f92b12cd6ca3e8b8b965318931bba0f2b4"
+      "sha256": "44e5208a07256e1f98f66766d8fe65a874607dfbea04852c1712386133df3636"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/custom-aggregate.cpp",
-      "sha256": "742d03187a7b8483c9f42bb7b77ed29d0f6877450584fba2662164d2b8dd11b6"
+      "sha256": "d5ede0b6ae49d8a20ebd8a19d41dc8d1402746328ce8e2b8098a0165da5294b7"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/custom-function.cpp",
-      "sha256": "6a1f826df2cc2c402d8a3dd747a57dbcedb52fe9220a2bbda6a5e01f038b13d1"
+      "sha256": "c3ba9faf5d42c02792ba4964d0a72d4c87ac5e8c0cb1a97f6124e5a5e6ee5388"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/custom-table.cpp",
-      "sha256": "7549b38f24b7e69e78d407534a5cde8814a8a08628a421b122644a43940e0aaf"
+      "sha256": "c7fd730eb22ea79cc434295d729a4bb9f994921b0e4b1fd0f4a624fae8bb4efd"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/data-converter.cpp",
-      "sha256": "3cb73d0911e92893abf840752e9cfd6baded604d49b39ec4000599eec7c8c594"
+      "sha256": "fcf9330201153edd17890db79e47f9136f9567f95d671c3c889a87e97d468d98"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/data.cpp",
-      "sha256": "74de42f9a0fa68277d8ea9cbaf8ee5f455bbd99cc41297696546c0ec8408c882"
+      "sha256": "6775b7bec12dc96a5458a3fee81ae91e75e8ff631949eb77c4d63934f61ff9ee"
+    },
+    {
+      "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/fd-vfs.cpp",
+      "sha256": "e8d06b92e81700de96474bebf689fe12b58b79c39a7e1f7deeae19ede0c7dbf8"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/helpers.cpp",
-      "sha256": "7b763d2caa40f70bf6726c0f70ea50c1db69c7fa453b3bc2ec19577e99800984"
+      "sha256": "71a730d8d2493bd334699335360bf0667a41bff67acd0ffe1191440bae074c8c"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/macros.cpp",
-      "sha256": "09d5605bb65c8d43c0e235f878cbbffc98d79b1e35ee05b7c33766ce114a13a4"
+      "sha256": "c6c715a26eb112fe09236fb2adab4495852d529b27dbb0049d720939439bf0e4"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/query-macros.cpp",
-      "sha256": "0dcf68c3ff527398ebe0a6b874b38aa23b3fb87f285b9701636c3b19282dde8c"
+      "sha256": "454bb3ef1ed5c1c0549de8d8e69b7a96565bf24d275cc3a8def5cdee08368835"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/row-builder.cpp",
-      "sha256": "d5b352ac4959a07db22a825019286e085910310d6363c61fbdf037e3f32d56fc"
+      "sha256": "80536267e48ee672e294d23ac430edd960075aafc892d9d31f86a992ee67068a"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bindings/LICENSE.md",
-      "sha256": "85fde19744c84cfacb04aed732c0392ba221231b26090d3271d2ed865bfc0792"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/better-sqlite3/src/util/row-builder.hpp",
+      "sha256": "64819ffd40337de825fd3a7c3627d58c72117255ea0d4efa68f0b1da438dfaeb"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bindings/README.md",
-      "sha256": "a5552f138725ba2768610c9362f5c7387c8ac80c61fc68477a4f97b7412bba86"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/LICENSE.md",
+      "sha256": "89024017b88a9f2b763f79b941a4f2db3b4428edfcacdc0b23866b2da633ad0c"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bindings/bindings.js",
-      "sha256": "8e32a0d37f20bd6f7d5bdbf99d041aa27be47cbbe5172ac13ebf7380a10b3bf6"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/README.md",
+      "sha256": "9c9fcf38e120933aac37fe2cbdcb85abb59ecb1a674abe944c9b627dff8539a6"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bindings/package.json",
-      "sha256": "a87721fe406e1f1798fef44d697b46ea1efe346fda118010334713346ee4207c"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/common.gypi",
+      "sha256": "c2588f59f1d4eebe14331b2cfabcfdff85e8c282f9f66028385cffece8aa85e9"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bl/.travis.yml",
-      "sha256": "1349be192fb6fdded64d65710812a15d45b674e01d4ba7d5a314650f504e7042"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/except.gypi",
+      "sha256": "ddbc09f5b66fe24dd898fbe659085a6ff72e9575025004fc3762271dba781e8b"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bl/BufferList.js",
-      "sha256": "cb21ad5d2dd255e2195460ecd5a0bdd65cff0adee2a9fd6c860951c22c9fd4b8"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/index.js",
+      "sha256": "afbfa96b5c40c643828f212610129d2911095eff1e86e63ccfe81658d6fe61d9"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bl/LICENSE.md",
-      "sha256": "9377db95383c8befacf05c6e465d969d756edf178487ca1344fdf3ba147c596f"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/napi-inl.deprecated.h",
+      "sha256": "b66ed1e565e735bbfabcc2f72d466ab7c5414d3ef8851d1af440b81be7f2375c"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bl/README.md",
-      "sha256": "7569ad345a83c5bf2f5a9dfe9928c65e17a69e19de869417f2db5043e5003480"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/napi-inl.h",
+      "sha256": "83f7520e9028cee918ca876def8cd982ee67906f2b587c60a9d8d79183b881eb"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bl/bl.js",
-      "sha256": "71e59aeed4af10ad4268bb35e4c51fe89c640ea9a3f1a9cb597594b02376e249"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/napi.h",
+      "sha256": "5e0eff20229ba021fa7c5ff6f62dfecc36f8c29f2da365b25cde3d6489d8b924"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bl/package.json",
-      "sha256": "fea66d3b8671e46f77e83db040837cf72da180b8d390d53c43d882fd553659df"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/node_addon_api.gyp",
+      "sha256": "6d34b9bae562103233f650d8a041edc0ca6b44d90898cd232b38745adfb7edfc"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bl/test/convert.js",
-      "sha256": "8f53ff4881443e25976313de40c5974e984016f364d0cac1c71425b13b000090"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/node_api.gyp",
+      "sha256": "3cd2c44fb0974f016376b676d46bbebbca7c89d4383b09ece30e4cb4122a1499"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bl/test/indexOf.js",
-      "sha256": "3213bfac8bfd094eb2425ad0df60b51fa6d16151ccd00d031d21071cb8bff747"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/noexcept.gypi",
+      "sha256": "0e815179b5d2697e0acdc8f3c3a5d0a1ed050d48a295ee000454cf5352357f66"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bl/test/isBufferList.js",
-      "sha256": "d099739e2a6083f31a2295ff08ca074e74e7352d3ceb694661da453e45f917ec"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/bl/test/test.js",
-      "sha256": "6388b88ff64c549bc1fd4c564d719ea2cf8c5920095f450b082c36d4ec5cb3a9"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/buffer/AUTHORS.md",
-      "sha256": "c30faf5cc3be9f99a672126ffa7f239e640c362be9e2dd4313d9e5310503d98d"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/buffer/LICENSE",
-      "sha256": "06bafa45fdad2579ba0e43b0c9b2c6290287c99c4203c300254a462b38a307f6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/buffer/README.md",
-      "sha256": "e45e1554755cf7f9a2518706a554f941453d4be9a332e8a0b4cae1863c5e9727"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/buffer/index.d.ts",
-      "sha256": "8e9c23ba78aabc2e0a27033f18737a6df754067731e69dc5f52823957d60a4b6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/buffer/index.js",
-      "sha256": "9fab6e5f345b42e0ab83cac4c0790d40b77b21ad6af47ace7364f3f6a1f8d8d4"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/buffer/package.json",
-      "sha256": "5af7b62dbf5575a301cd13e8616f1d7d9cff3c90f9fab7bc3d6a1f4fbfee94eb"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/chownr/LICENSE",
-      "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/chownr/README.md",
-      "sha256": "cafe18aeaf5d10a590bc8ffdcfb2f4e6120438a2364964aba4d8968693124984"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/chownr/chownr.js",
-      "sha256": "529b285703d29b8ab31ead64bd1f64146bac12147cc09ceb4b25f0db87a12c96"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/chownr/package.json",
-      "sha256": "7c18e85ac9eff99dc6cb6c5626e11ebea658e69119e0bc8cb4bd799c2b48125a"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/decompress-response/index.d.ts",
-      "sha256": "7c272546f8957c2897f002f21a8ba4926d5cb93b40ebca4ce69e903b272cf0d9"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/decompress-response/index.js",
-      "sha256": "682e0812a9f4f7e4cee568a94f3b51ba0d9e5aec3fb0ec3042d9d5444cf892cf"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/decompress-response/license",
-      "sha256": "5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/decompress-response/package.json",
-      "sha256": "8fb6b0b19d09cc1c5b2caad128ae39b2fd693a35bb3d440c4e1143bfb9d10080"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/decompress-response/readme.md",
-      "sha256": "c0b4c1abab05fbf0414ef03385de06c3504787304f229f091e9ddeadad9cc1ab"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/deep-extend/CHANGELOG.md",
-      "sha256": "aa675bee44b9c91ca0be3defdb1d4cd62b175d5e51d3653a78ce292dd8a6c44b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/deep-extend/LICENSE",
-      "sha256": "e17120ad3deff741c2ca5cbe511971ca33971a1ba6e49694c6498309bb2680b9"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/deep-extend/README.md",
-      "sha256": "33132ea8c9f1f257cdd9c1a03709f06d4ef89bfaccaa5e478fc5cb51d351840e"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/deep-extend/index.js",
-      "sha256": "3589a8446276886aa54f8dda47d0d12be90fb167925559fab4a906ddfca6f91f"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/deep-extend/lib/deep-extend.js",
-      "sha256": "87aadac5b3cc8081b570a243c17c575c195c4ae642e98834495291fa626ed9d6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/deep-extend/package.json",
-      "sha256": "21b307891704eb34e9be621d7563d13734f75f41d8f97825862b05ca5bc2d217"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/detect-libc/LICENSE",
-      "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/detect-libc/README.md",
-      "sha256": "51a97449c443889155bc872522e6de5a91a5fa73edeffa03d749e186bf0eebca"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/detect-libc/index.d.ts",
-      "sha256": "9500090533aafe039c41d8d368a44959f04482bb75636d96bc843c06f3d6a348"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/detect-libc/lib/detect-libc.js",
-      "sha256": "5de6a1c1abec8bba5ea1261cf819d83a73c92ebe72b879ae48c59ca12320a462"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/detect-libc/lib/elf.js",
-      "sha256": "0e8820f00ee11d179d94894d4f97a6e87c34ab59e5dd4d3a571dfabcecf043af"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/detect-libc/lib/filesystem.js",
-      "sha256": "5c98fb66b559d0b4fa82c7a3e39d9ab6840f022c4c73e6b1a73ac6d16ec13fd7"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/detect-libc/lib/process.js",
-      "sha256": "f37dd0ead9f70b50c6f5529c600e1cdf076e3c3bc8e6b4a0a9820a8d65244628"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/detect-libc/package.json",
-      "sha256": "ee88e5b954fdf3a8480b1d01ef767d68d8ca2c6da269f58c5cf1c5550e9aa2a7"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/end-of-stream/LICENSE",
-      "sha256": "3fe8d55a98dbf260eace67c00cf9bc53edb46234e840098a0b93df3096b97fb6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/end-of-stream/README.md",
-      "sha256": "177b2368d761e70733e06bbc2ff58f59360e49643aa86b99bc3114ba7ee2fe0c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/end-of-stream/index.js",
-      "sha256": "fd2c4e9b9b363dce5971089ad21a45b68499dc5c7c3ee2aca6cffa9bc2f76d04"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/end-of-stream/package.json",
-      "sha256": "da504d0bef5a5974590b62f58df0003b448eccde6b5fbeb044506b7e43368eb5"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/expand-template/.travis.yml",
-      "sha256": "44845144e63197744810ba5b3777e343bc96cfd85fe880385911c01eaa0d8c3b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/expand-template/LICENSE",
-      "sha256": "0967624813244bf47da346449804af853437433cbdeb8c977f1e0d4bd14e0a3b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/expand-template/README.md",
-      "sha256": "f366ba7a74be0614cdc647ade273b87f45a7401cc536f23919487276b3545d62"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/expand-template/index.js",
-      "sha256": "2f3bbc7d7e54e16d91683936a7fa70db16e2cf1b4c8c72451f3d3a6a40e0f701"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/expand-template/package.json",
-      "sha256": "90f652967155275d9fab2887a845454ee797340b28cc0c1b00f1889aaa65f771"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/expand-template/test.js",
-      "sha256": "906dae046928f840df7693081d7dc8f5f062773badb6658e201a382b97f7eda0"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/file-uri-to-path/.npmignore",
-      "sha256": "bfb16fc2dc3b7f24e20981aa586e31d66293c81eb7c2e5d0a9bbb252b13c6271"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/file-uri-to-path/.travis.yml",
-      "sha256": "14cfedcd0d39a797fb56787bc06b46d09aa2786084bb0dec49467b9720fb2979"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/file-uri-to-path/History.md",
-      "sha256": "0b06e981a4318af1daef8b6ef0c6ff794e9b18a0a3e0738a65c9063988016d2e"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/file-uri-to-path/LICENSE",
-      "sha256": "75070206e4ee2a749be52444cecc05101ca8d314c9d6d335ff914046cbf086a0"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/file-uri-to-path/README.md",
-      "sha256": "a801a028d69327433eb397e69fd0aea3f58b80a76222ffbae129d8808913251a"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/file-uri-to-path/index.d.ts",
-      "sha256": "46eb38b4f992126135e00159041a6e69e46402e56613bdc891d7b0d28fc31e37"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/file-uri-to-path/index.js",
-      "sha256": "e62293e871bdd5a7449ff3c7956c9536ec1d2ea7369461de77322b5256bb93e7"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/file-uri-to-path/package.json",
-      "sha256": "71eb1e24bb9694f89c613fa0aa307f977dd43f41d11794c7b48fabf6c55f66b0"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/file-uri-to-path/test/test.js",
-      "sha256": "223c25dba6fefbb7cb491b026a32f070b1425475d3cd2d04627be5d71a07fd38"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/file-uri-to-path/test/tests.json",
-      "sha256": "b48c50c1328ab8522fc0bf91923ea42fb59e63e847b967dac88123cb5e5b185d"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/fs-constants/LICENSE",
-      "sha256": "2281f2db407bdbb54f069eec38128b2dee2c0c952f52b786ef1faecb81767b3c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/fs-constants/README.md",
-      "sha256": "389703f7ccc014447721fcbfdbd041a9dd70e6efc734b009a13b9778c232d5c7"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/fs-constants/browser.js",
-      "sha256": "b575b19b26a6c95048bbb9372440d1a37178a2d4e9ea98115f27121fa804d7ce"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/fs-constants/index.js",
-      "sha256": "0018c44a4f4577ed7e94b66d768eab3a822bc96fda9131cfb7e4dea99eb1b9b0"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/fs-constants/package.json",
-      "sha256": "9cefec768b4f8c52591b840367d077a46a5a2b72ea2778dcf037afd96b234671"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/.travis.yml",
-      "sha256": "070dffc7dc13bf0be3cefbef8f39ce015537ad397abb812e2cad8f1df9f459e1"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/LICENSE",
-      "sha256": "435a6722c786b0a56fbe7387028f1d9d3f3a2d0fb615bb8fee118727c3f59b7b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/example/package.json",
-      "sha256": "1b0a33ff4aad344b3d09605b854a4b5bcf1b79bef1dc821fc32d206ba7cc0cf8"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/example/url.js",
-      "sha256": "d4897228fa19f8b23e353331990ade0ed9ec285e5ec051288cbc737f315cfeb6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/index.js",
-      "sha256": "b0ff829d7fd3310f3fa12a28f91d14d20cd1492758c0ee6db0ab3f068bff5806"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/package.json",
-      "sha256": "67742aa2b856e3523c2f89132e41cc5026c49ffe7df58bd3ea906caaa217bd79"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/readme.markdown",
-      "sha256": "f4357920ffb818644c7fcacf47f9359f35e770e89cb0f00553b113532d044874"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/test/a.json",
-      "sha256": "1b0a33ff4aad344b3d09605b854a4b5bcf1b79bef1dc821fc32d206ba7cc0cf8"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/test/b.json",
-      "sha256": "0ec92e2c4641546ed426e8726b2e1f0650a2fc716dfad1c728cfc2d16bcb86e0"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/test/c.json",
-      "sha256": "68883b6504a4400a5ea72321179dc0ac531367dd9537e4155a0b5a148a75da97"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/test/d.json",
-      "sha256": "16309f575a01b803b5dd7135735a12f68275584a5adfe822ebc61b3f3b55dae3"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/test/e.json",
-      "sha256": "6a844566c1847e1ec1953ff10ccce1368985ce8472ffc1d324f2fa269c470b44"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/github-from-package/test/url.js",
-      "sha256": "a32f3a5f8f11ef9065514f38999feacb1353b259dece2f0c52719c6739c6e6b2"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/ieee754/LICENSE",
-      "sha256": "18d45466ba3253deae04667e267a91ea8de8548f18c1125264d1c9db28194cc1"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/ieee754/README.md",
-      "sha256": "27827383727dcc6bb9f6f591e4b9204e35b6389bfba60df7a400371dac23b3ed"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/ieee754/index.d.ts",
-      "sha256": "1eb4db5f83679b3b6f8683611c93938948aa2d5d5e3988755f9e3a289388b75e"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/ieee754/index.js",
-      "sha256": "fe3e2b20c1ebb57c3b390c8f685ad1e04e6f493517fa7e432f4351bb77a1a4d0"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/ieee754/package.json",
-      "sha256": "a8004b9c8dffe2e1b01a058ecf968a5d50beabcabc43cc98c655184ba6afc050"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/inherits/LICENSE",
-      "sha256": "5ffe28e7ade7d8f10d85d5337a73fd793dac5c462fb9a28fbf8c5046c7fbca3b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/inherits/README.md",
-      "sha256": "b33c8be1ca837d9e4c9b0e04a550feacbc101556164d3cdbb875aed6ccbb8a29"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/inherits/inherits.js",
-      "sha256": "bb380f32bef5feb18678f0f45f88073fed5d7a0069a309132cb2080cd553d5c7"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/inherits/inherits_browser.js",
-      "sha256": "ad322a7b1dec60f3d2ebda2091816469efb55b567d241cf3cf0fa4c5a4afe500"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/inherits/package.json",
-      "sha256": "be645800bc94fd8de29c8ae91690549b316cc437100108aeea7b2f347693cc80"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/ini/LICENSE",
-      "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/ini/README.md",
-      "sha256": "128be3868807fd5a92bc4f681edb235435763fa4ed91aa838f838efd77fd82ec"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/ini/ini.js",
-      "sha256": "54ab2a07998e9efc1f79667ee52650479f22e6d6f2bd3bb9c629b1426f5b1906"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/ini/package.json",
-      "sha256": "8cfafc3521292bd7434d2f40762984f36eb12f03bde92b42a9df2ea17552f4a4"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/mimic-response/index.d.ts",
-      "sha256": "3f69dcc939c762ba024dad37843cd3db9cc1d7542c05790331939cd6096bb6ee"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/mimic-response/index.js",
-      "sha256": "5fe21e8b7a51ea8f6bdddc198ec62b523033c12c60c2f95fef6446779200daf0"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/mimic-response/license",
-      "sha256": "5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/mimic-response/package.json",
-      "sha256": "ff358428a418a46fb2431a2c48b396fb01c8291fec9e1f14434ade01196c8e9c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/mimic-response/readme.md",
-      "sha256": "777c0925baf283767a4b0b5e4a6c5f652ad17fea49b29cbd6d68c09e479836a8"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/.eslintrc",
-      "sha256": "6400f90470adf27be5eead803ad0425a97afc8562138cb2968039c80f88ee900"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/.github/FUNDING.yml",
-      "sha256": "0986be78800817dc0885d8fc0b1694f5d6646c6e3c171862129defd97bf50822"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/.nycrc",
-      "sha256": "eaacff31c45b07c9b5e804d4e0e8eb35e0c430faf9f79fdd98d43b26c42e93df"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/CHANGELOG.md",
-      "sha256": "f6c131dccabc16cce09e3266131868c4fd936ac1c57682d0f77251381d51623a"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/LICENSE",
-      "sha256": "435a6722c786b0a56fbe7387028f1d9d3f3a2d0fb615bb8fee118727c3f59b7b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/README.md",
-      "sha256": "a56e078a4586bb86dd00ffad4347bc2b027c7dcbd445f7f681b57fb7fd1583fb"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/example/parse.js",
-      "sha256": "455d394742f158414af7197eb4259d75d71b97fd638cbd83c58c860ce1edbee3"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/index.js",
-      "sha256": "9cf5e83d36697a92d8af11e000f513ac30a3464bbb024850f9ffdeb1edf59848"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/package.json",
-      "sha256": "252881f6a068a3e70386706d88a694b5e8e9e053b6d9f309fd9a329e651bbf81"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/all_bool.js",
-      "sha256": "f31578148a98d95d0877c68064800beba40b4b2d5eb3ff89b21ab136e5a67ad3"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/bool.js",
-      "sha256": "9f2b918a3c01e5bbfc36144a43771fd76f1c832335601da09af163df1fb5f80e"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/dash.js",
-      "sha256": "aa6b9628dbdad63cafdab97234845ac73a17f8c21d7e349aa1d7cbeaf2cf2a0f"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/default_bool.js",
-      "sha256": "40d0d6bc29bf51341bca9552f0b7f961fb24ffd498a542ee083c62d3e50bbcb0"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/dotted.js",
-      "sha256": "e6376a4431810c86bf9f6804f23f0bf916a261583f98d2f2cf107bd5fb573b6b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/kv_short.js",
-      "sha256": "c28239ce38d211ffee0cb5e01948506046b987ea6f9393498ed946a744403eba"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/long.js",
-      "sha256": "c529a253f4561344fe001a1b206140c08351c14af75a28d4289e9c0fd8f52bf1"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/num.js",
-      "sha256": "abdaeff736123a46d37ca48ca0e164f3819034a8542a1dd675766b1dfef6046f"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/parse.js",
-      "sha256": "2913bbcb005feda47329f4ef39bb824f403b162b53d0130d089c969310018be1"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/parse_modified.js",
-      "sha256": "585fc719e4518408ed8c35e4e09f56be1628e1594edb9c3c91fa549ac437584c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/proto.js",
-      "sha256": "e7d76717f8147efce380dcef05713ef2c7b4ea9eacd9c41f788b778c53d036f2"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/short.js",
-      "sha256": "4c95f30cb99b076c7e295b5ace4060d94010919478494aa2765f81bbd1aaf05c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/stop_early.js",
-      "sha256": "8bcd4a8a41cc38af9a93b62782c2bfdfb776f93ed7a12ba77fbad364ba3dbaa0"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/unknown.js",
-      "sha256": "2c8e34600ff6a1b07e55e0a9c25be77f973899c375ff2f41dc7ad9ce5f357302"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/minimist/test/whitespace.js",
-      "sha256": "ad9cf3d4f9a41e7a92a765ae5588f8f701cb9fcc612f3f07c0b0caa86046446d"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/mkdirp-classic/LICENSE",
-      "sha256": "a255b85c1a510ecfe660c4d442ecdbc1e9d07f4b4d3d7f90443f7e5570591e0a"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/mkdirp-classic/README.md",
-      "sha256": "944ac66177fb5184eac21a41832441b8ab9e7dd443608e0e78dc5cf9d5f79970"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/mkdirp-classic/index.js",
-      "sha256": "6e4f5d6d26baf194cf4bbb4d82110046ed6215205b412c57a7b5097dc1623eac"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/mkdirp-classic/package.json",
-      "sha256": "dd81e4703dc7005247e7c2dc056c67c936923a40b4dc9b266cf8acf3442ba89c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/napi-build-utils/.github/workflows/run-npm-tests.yml",
-      "sha256": "c98eb730518078c38edc410a3f1a24916e67786f9adf42c3683a1da2b386c094"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/napi-build-utils/LICENSE",
-      "sha256": "9c6a91d2847bd9bfd493c1ca87b9c3f96302cfd069667e6dd4a6278e69a33a31"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/napi-build-utils/README.md",
-      "sha256": "8a372a57ba70da0794958afc07870bd3bd2c8b81099dc0b86badbe7d3f726b64"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/napi-build-utils/index.js",
-      "sha256": "83d1f00fe91178a56fd66c130199a44dea3ffd36bd31bf358d53f8ac1fb40fb9"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/napi-build-utils/index.md",
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/nothing.c",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/napi-build-utils/package.json",
-      "sha256": "001ba5640df99785e76b7d407ae35a24c490f145737cf3f194408fb17dfec411"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/package-support.json",
+      "sha256": "b1cb7da23cca1681c7392a3c889eb0cc4916c53d2d7692d4b654ae751f3442f3"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-abi/LICENSE",
-      "sha256": "9a508cd4122f2dc1cc39f8ab0b6950efbc49fb087a581c7177a4b8c9d5d0d6a1"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/package.json",
+      "sha256": "f26c85879016dd0cd6c2599d4cc79d579383051a82fc2684837cff2e1b6a0d29"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-abi/README.md",
-      "sha256": "2b7a9c42b4b3fb8086d6976de2e18b186cd908c830267cd8a1f52fc6f2480db1"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/tools/README.md",
+      "sha256": "65e9ea918538f453166b10a1d609cf44cec3d2d01f23fecb5265fb3a4bf303d5"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-abi/abi_registry.json",
-      "sha256": "bcac0fc858631c8d3f1f8c705e97ba1bed8cfe229f957d2bb74a0ab72c444933"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/tools/check-napi.js",
+      "sha256": "9e1207808023cd998fe9e377aefbe77d6c59fa129f94e6acbf24907149d8c11e"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-abi/index.js",
-      "sha256": "e2039f88b4ebda3d74f595f3b633d8c1422493a2656ee5b40dd6f243552b2b4a"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/tools/clang-format.js",
+      "sha256": "3e0b5e6d6f1a0c5ed106115871d0fd48f37bac5554effdacaf8d2439f4ed0c65"
     },
     {
       "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-abi/package.json",
-      "sha256": "54e94a1af545790f63851b5dee303b5587d0071ee2225eac752759f468378406"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/once/LICENSE",
-      "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/once/README.md",
-      "sha256": "43b6d72bb23aff98af3243ab7e8d23d9af339ec46cdbdc81ded537c9899fa650"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/once/once.js",
-      "sha256": "3db73e347ecbdbafdf8d0db85145c877e133f5372e767360ef90c09f70ac5103"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/once/package.json",
-      "sha256": "33840d74c14c94bfb75c76374765b635531b1eacb88d7f1f2f380c94d0ea1328"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/CHANGELOG.md",
-      "sha256": "7e4c2d7091ded670df5a2ee11eec9e04308a734aa14dc5f03aad2aa3f760ad0c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/CONTRIBUTING.md",
-      "sha256": "e65a6c8971149d9c0bc4721cedcf99f86ec37df9fa7bdf28858ee4d59383c7bb"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/LICENSE",
-      "sha256": "0aa9add6a9158efad3e6649e3affd607c7e2629f6677af19f9988c8fbb0757b0"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/README.md",
-      "sha256": "56e2065c004fadd2ff5f78c02daab3db47d8477a7bf97ff87f815971839ee25b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/asset.js",
-      "sha256": "7d45fb08fb0829581dd00268f1d98f147b659d1cdd8b293d0ddd26fbda941a25"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/bin.js",
-      "sha256": "27e6a2d2e63549eb0b3c2d9a9067b7646f9157a120b7f345a12a1e20c997a998"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/download.js",
-      "sha256": "91663d22ce22740be17b6f22868e3d2687ea5a759c50b75322f597f0f6ccfb15"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/error.js",
-      "sha256": "0df3fa571a7fb2563113d8a7ea83c79e769830abbe7b5d5d9cd430c3ea893f68"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/help.txt",
-      "sha256": "e8e4b86f73fedb870c61bb8ebebe03ca817f33ff75f7bf75ba158e69224d52d6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/index.js",
-      "sha256": "51c1dae166a7da3717cc50ba36118c12f5351ff07a7d23d6dd53828bd857f5b6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/log.js",
-      "sha256": "0bf1d515cc020b8f18cfd91783b2905034cc6886b18a774a615eddfd96580bd9"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/package.json",
-      "sha256": "d8502f5ce977ea10cc7e91e95b595ce845e838cf412801230e9a2f211ad68039"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/proxy.js",
-      "sha256": "ead9b672f19d036389a4d7c2e8712314f200837e8428402f4a0dad5d19cb744f"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/rc.js",
-      "sha256": "a112308f308c194b38f0e5084b12e4b52779d7f3101b0471e01bc3fa66d60cda"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/prebuild-install/util.js",
-      "sha256": "587f23cf9216dfa7e162d83d9760a2daf2744623c38f5576fb3e5ef6d21d6c6c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/pump/.github/FUNDING.yml",
-      "sha256": "f0c83f8e9d290853e910441dcbdd6bca388fe8b728d5566ff1161a10574a82f7"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/pump/.travis.yml",
-      "sha256": "ae9b76c3eae20b29f63571646426760a60a4dcb9cd2132c8e04f5abd74a61179"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/pump/LICENSE",
-      "sha256": "3fe8d55a98dbf260eace67c00cf9bc53edb46234e840098a0b93df3096b97fb6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/pump/README.md",
-      "sha256": "917d565b1c10dad523c417dbd9ee7da48baf40c71a8793c664f3b94c11726d72"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/pump/SECURITY.md",
-      "sha256": "994ea9cf579d2164b7736a6728ba48773ae78b0ae8f20290bee63fc62bb7362e"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/pump/empty.js",
-      "sha256": "7f225b046579df75fa15bafe48cc0384157c8f1d4b77d2725e1fdcba67098765"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/pump/index.js",
-      "sha256": "8fd0d0814ae27d025cbb7e13fb1709f991170235bd5196b84c545ba3ae23046b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/pump/package.json",
-      "sha256": "d369a9c97d4aaca4a637af77b6ead9169146809ff3c27268e62151b613cae016"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/pump/test-browser.js",
-      "sha256": "bfdd31d421d9975519122715df56e81662abf283e386bda1d7141ef277f70191"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/pump/test-node.js",
-      "sha256": "04b7b585e056fccea011f300815d9f19afb190b7c88f5bc575aeac8b5dd00ded"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/LICENSE.APACHE2",
-      "sha256": "e8734448285a2dd773d40136ed5d5e8163a70701dd540cdc796cfca232f67d55"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/LICENSE.BSD",
-      "sha256": "65e7e4d223688c601f42959defde380f8c4aa677fa4706da3b4a53f129bd78a3"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/LICENSE.MIT",
-      "sha256": "d72dea1a8cdf3f4dfa2f594253d0c5b37baefc76e806f5ecb0e426393edcd505"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/README.md",
-      "sha256": "3088babbed9971cd5ac60321b0818863c49ea773be0b14389494b4e7e4248d8d"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/browser.js",
-      "sha256": "6c04801604d01bcc3c9b6db980749bdbd543205af5fef979e6adfc4a835b66c5"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/cli.js",
-      "sha256": "82383f5748af5f9380dbcde8f0166088614bf024e25bdbe073bb87cd385336ba"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/index.js",
-      "sha256": "7a4c19d1025d2669723dd2a939ced7d556d815eedfff62bf288970365b8b26dc"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/lib/utils.js",
-      "sha256": "3eba35eafd078a2c4843a11000c06443b5d8b2fea3b682aae20daeea5be66cd2"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/package.json",
-      "sha256": "96f035349a8e6034d380348ec3d454ed8ea3a602c7a5700eb36ff48310bdbe9f"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/test/ini.js",
-      "sha256": "de40b4f5d4f8d7dfeeaae96d767c512e3cc3a4bfeee8780e608306ac36284a6d"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/test/nested-env-vars.js",
-      "sha256": "5b00a5b450b52b4c5d4432093665c20e62ad39126aed8da24cddc3e6c7871919"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/rc/test/test.js",
-      "sha256": "1e277a1cdda596747a7d3d7d7995b43eb104901ce9f0ecf234dc6e625e2ebe6b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/CONTRIBUTING.md",
-      "sha256": "56e4e12a6934a2c4d36c7bf893f4d8aefa6c96f9ffcec357dfa6476e36c4f1f5"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/GOVERNANCE.md",
-      "sha256": "7a521e462d1c6f3b599c44637fb337bbf969dda311510a87236ec539a415331d"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/LICENSE",
-      "sha256": "ec62dc96da0099b87f4511736c87309335527fb7031639493e06c95728dc8c54"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/README.md",
-      "sha256": "93e374225fa62e8b1423059092bd614b6fe837315f3c10688362f20dfe2c54a4"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/errors-browser.js",
-      "sha256": "346033597378d23e59068d120d6257f7cd85ae88c40b1f85c3329cece0d119c4"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/errors.js",
-      "sha256": "7028cca95b2f124345bd5b816e0d8184e7b7d208fe0aa76eb38df43e8644fd03"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/experimentalWarning.js",
-      "sha256": "5f9beff594347ba6765b806ec36e25699be1407627e2ee91be5d609e40baacb8"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/_stream_duplex.js",
-      "sha256": "e2e55263df344f33d016a3e051de1a86e2206989a2162951e651e5557665954c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/_stream_passthrough.js",
-      "sha256": "af6250df6a49a0148eed8b5f2e28b2f692c3ffa9df538a59dc716a4bd10901e2"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/_stream_readable.js",
-      "sha256": "9837de8cae91f9a80da75368855b45c3ada9a858983355fd873d8885cab1c5ab"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/_stream_transform.js",
-      "sha256": "a2f6e6d17a74dfa75bc7b34b50546ebcb76eeb2f4aac6d1090f80915aee20342"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/_stream_writable.js",
-      "sha256": "0f3f2accecd343dfae91d7daa72f3ad125b6f139d5883ff51362042d8cb65cf6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/internal/streams/async_iterator.js",
-      "sha256": "56a7dde0d36ee9f55032df01e78229602c6afed6b6915362f33dc65bc0359972"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/internal/streams/buffer_list.js",
-      "sha256": "15b266db6ad5c6ee0309d13ed4ce137d8974d2fd236c1af7f3d602b7028a90df"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/internal/streams/destroy.js",
-      "sha256": "e1c1a185a2cc4bee2be5e7d33b5e294eb0fb55c1a47b61853a8c43e50cb822a4"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/internal/streams/end-of-stream.js",
-      "sha256": "2c35cabc9b279cb81e73d0d14859b2056ea10d9688d16a12199d2ca9904b93ae"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/internal/streams/from-browser.js",
-      "sha256": "4b4404c7bd6f66a2175cb7a29c60ce4395c055775ec45eaa35af4357656f604f"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/internal/streams/from.js",
-      "sha256": "b7b5815f476b47a23d094ecfa4f1c53beca69d4f5a42ed452d133b79a1bf28ae"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/internal/streams/pipeline.js",
-      "sha256": "6d51b72e1ae5ee0965f0f549e27ececdb4963605995ffad8b698d5359a9999c2"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/internal/streams/state.js",
-      "sha256": "bf9c5ce1ccde2131d474422bef258dc968d6d19ccac72f9b178e8246faf0c9ed"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/internal/streams/stream-browser.js",
-      "sha256": "72d46a15491627d8fb1489a47d03583cfe5c21902918016ab532b53e615e5a9a"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/lib/internal/streams/stream.js",
-      "sha256": "1e7903927df33aadb3659ecce55266c9c851da65ce6c8b723a60a305c1c5422c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/package.json",
-      "sha256": "469ea81f64037d1f179bcd46412217903a2924dd2e7d7d9b728659b6f12c3e69"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/readable-browser.js",
-      "sha256": "c4ff3ea62ef65a2c68ea721dcbd58b621150660facd02be95ebfc556c4dd123f"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/readable-stream/readable.js",
-      "sha256": "2944f1d3c8c5d5c5e07e7c30d6cbef5fc37440b7c73de47aeb37fa8424f04bf1"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/safe-buffer/LICENSE",
-      "sha256": "c7cc929b57080f4b9d0c6cf57669f0463fc5b39906344dfc8d3bc43426b30eac"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/safe-buffer/README.md",
-      "sha256": "d301a850808775718ddb510d4bf2a922d9b0afa72894e67137daa20fbeafac05"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/safe-buffer/index.d.ts",
-      "sha256": "5e379df3d61561c2ed7789b5995b9ba2143bbba21a905e2381e16efe7d1fa424"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/safe-buffer/index.js",
-      "sha256": "184d5c4a83512e3f49d4d5b52f7073f601f933bad11f1fbb3ad364ca5e6478e1"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/safe-buffer/package.json",
-      "sha256": "e4018fdbfe625433371f48274fee26f520bbe865e0d8c85bf3aa07424134b90c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/LICENSE",
-      "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/README.md",
-      "sha256": "f1a789dcec285150be24db2ea04dd3175031554fa9834ec92fab83fb5e025a57"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/bin/semver.js",
-      "sha256": "bd6c871026985937dc945011fc54b74b47f5998154216d7b8d40d5ed782e4402"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/classes/comparator.js",
-      "sha256": "054202956430d63d5ff4599fae09760ce465b489e4f0b5ef5ce7cc7ac21157ac"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/classes/index.js",
-      "sha256": "3bb69280c2a788d0eb16f915bb9df4dbe812075182024c753dca2283bcea1b17"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/classes/range.js",
-      "sha256": "301811a48b055bb62a0c49240c64cc0b701cb926b67c425758df45920ff985dc"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/classes/semver.js",
-      "sha256": "813b2c185512d30c9b931c2fed8140889d9d7490ceeeedc370da30337dc8ca57"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/clean.js",
-      "sha256": "4eadb0892844cf3ae295121a86163a66c73f89acd1b7f0b114ec115b4539512f"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/cmp.js",
-      "sha256": "a63d74e87b73788e78e9ce0a4892b5333d6b809c0de88b31e4ed76cbf17f94b3"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/coerce.js",
-      "sha256": "28a251c5ab210ddf9e97551b9f37a53329fcce91f0c3943dcbc02de1a1de915a"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/compare-build.js",
-      "sha256": "5ab651d5b40af289bd85c645a92b6d8cfe1a986dc413c797cfcc8d623d7c844c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/compare-loose.js",
-      "sha256": "07b6a3a1db0a5210ceb784c1708bd4679f3a94fc73a9c9eb349349e7070a6f78"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/compare.js",
-      "sha256": "d404b5aa48aaddc8a654c5da8fb7d4443404b7948589b21ac4b045d1cee4e34c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/diff.js",
-      "sha256": "7a11fd39b987cdf06c65e928cb1aca49bec583feb86fb5c8fe47a6fd61d7de31"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/eq.js",
-      "sha256": "b6e30a7168e52723216fc163d300e2bbabf92ec0251f9ac5438bb6ccf57c8936"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/gt.js",
-      "sha256": "135523704aa48cd98834dd170ee9f74f0e68043b379f32d021db11e6304c5c93"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/gte.js",
-      "sha256": "991c5bbe48ecb210a562646872f05862ad9fc0d42186d85aa60bdc6fa323eb9d"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/inc.js",
-      "sha256": "952069fc8690b7d3af0fe9d55f7c54fe2ac067b48c5e74f6a54f9ce19a334493"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/lt.js",
-      "sha256": "1c897a9bc849320e2e9dc0f6c09555c01ee3ddf30734515d717b88ad7740ea25"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/lte.js",
-      "sha256": "3a8d0b1d00423f60cc7cb810b36ab77b61330831ad237dbe73eb5cecfa412800"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/major.js",
-      "sha256": "5c678480d882f511200fed2c16ec3847dfedb08a1d70328dc2f031d35d825276"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/minor.js",
-      "sha256": "1b051794f1713adec2a236517196691687c35f82e0b596ff3316a78b3cc10ae6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/neq.js",
-      "sha256": "a662883751918822c162183b46b9e20d09489132f82686c92ab78bee67f3a127"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/parse.js",
-      "sha256": "29a69e15b6d02fe381d573f861881a89590e9d0f0f0ca740c5f85eaf0234c4ad"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/patch.js",
-      "sha256": "f02d3c1b059fe3d96ce124886f7eef321d381a95638fd3c4a8d5ccd8e76ffadd"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/prerelease.js",
-      "sha256": "baedbf503d5610ad041bfb56071efa48feb331ca278295c399537d35d3ffb593"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/rcompare.js",
-      "sha256": "84fa5e88adf08d15c993cac8cdec6d1a65045b7e95a9c55184230a7f807f4dc0"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/rsort.js",
-      "sha256": "6ec659ce3b6c2b173c719286caab04409adba046c0917874ec3b5e36ddfbc7e3"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/satisfies.js",
-      "sha256": "8cf5e122b757251671ed6c9d9680904b71cd375845853f05312e608cf2cc2946"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/sort.js",
-      "sha256": "c2fe2d3ed0be8a4e9de8f02abdfd5d9c0d3bcc510d88e87af84185592882c4b8"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/truncate.js",
-      "sha256": "e145833a250311927c92f424f56498c52f1b7bb1271ce6afbf006db87773ff43"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/functions/valid.js",
-      "sha256": "0de7ea736cb7807179d46dfac09c830a9338e02b6a07db12d7040cde2def6025"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/index.js",
-      "sha256": "4b3e57d3d40e29e0706002eba113d09f35aea593578376bbeec83b777b9912ab"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/internal/constants.js",
-      "sha256": "8274b2f7ce15171895c43ef98c0da88aeeda1cf937bffe3c23893f159f3cddaa"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/internal/debug.js",
-      "sha256": "8a9f420572260f3cf944463b5090d62a60f0730589dc23a7ec4ca25e2ee41bb3"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/internal/identifiers.js",
-      "sha256": "b4916b09dc7869ae0eb05e71c855c942a3a7365f7e6e89185d59a9e45a2451d7"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/internal/lrucache.js",
-      "sha256": "14d087c87da87b6f5c36fc4cdd7d2d14077874b14a68e20fce5b6138fa2ca34f"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/internal/parse-options.js",
-      "sha256": "fdf51d0de8d5442c35a997ef58cd530d239ce206f961d14c5121354451b01d01"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/internal/re.js",
-      "sha256": "5833262888e2b5d843a69193f83c05e374818dbe55379b497819b5bf58e48cd8"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/internal/trim-comparator-whitespace.js",
-      "sha256": "828e567bc845d9d26a04f66fc442b48be3b2d8e27161733fae15325cd7ea428b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/package.json",
-      "sha256": "0a3f93689bb0be4e2fcdabc585da62ae24695f1abefc6974d68968c8918af381"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/preload.js",
-      "sha256": "edb6808911bebcb324b2df57e5c9935149e56984ff083b74c6cfe215f5b710ba"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/range.bnf",
-      "sha256": "15d0baf9b7b98e6d862c0cb9e822d2533d2bc23e136bb75314d802ca1fcb0392"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/ranges/gtr.js",
-      "sha256": "8fadad28e36d28e93d498ac7ac20badba2a407312845eabc18e82e90a0732b19"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/ranges/intersects.js",
-      "sha256": "fe87ac5d3020010ad3ec00636dadbf0c669ff07d0f57e0a8165a8264f79a676f"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/ranges/ltr.js",
-      "sha256": "e5186fcc03018acf9be6d968755d4c49727aeb0d981d179eb568ae5fbe983038"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/ranges/max-satisfying.js",
-      "sha256": "e1a2c0d6144cc772cd20bbc8ecb9e8a3a4074e9172a3d8e794838b591cdeb416"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/ranges/min-satisfying.js",
-      "sha256": "2681abf54098aa670f12826b76a6ec77a2441186ae4243afde3be8ae4908f7ca"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/ranges/min-version.js",
-      "sha256": "fefba0a88c2bf74d5cede504b5ae50a8dc3edfd69cf0174a491e2cf3e442614b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/ranges/outside.js",
-      "sha256": "3a2b0b23593d2f49419c06af2af75450cab103b0c25d665d48fe5bca495a21ca"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/ranges/simplify.js",
-      "sha256": "7b78581c13322bc68ece2088685386b2a9b51c15b94d0a2063bdf2546bd41934"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/ranges/subset.js",
-      "sha256": "ceb9eb6ed5bfc6c7ac7af7f47e5c3535444a4e66a0e2b58cdad4bd02a35d454d"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/ranges/to-comparators.js",
-      "sha256": "6c5e966210cff270fa2850668aaf8460fac7759f8d99f282521ef7a78f4564e9"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/semver/ranges/valid.js",
-      "sha256": "5ef6f995af801868925940cf8df5735d565ebabb090b068695cae65218bcd3ac"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-concat/.travis.yml",
-      "sha256": "368566d774f3fca611f3b8fd5abc74283f891616925b7c23b95a9d75e6e03258"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-concat/LICENSE",
-      "sha256": "d4c2065e2b936e62a4eb400efb4576edec9ca1388a9f78aa288e147275e7bc8b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-concat/README.md",
-      "sha256": "d7d98a8abc0be19d7d06c204b7fdeb9ee3bc582c0e95d6da9c3c21d95803978d"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-concat/index.js",
-      "sha256": "fbd2a589ece8138da87d9a5e3d537afbbc32f08582bec0939cd3c494002259a4"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-concat/package.json",
-      "sha256": "d6ae2e35a0c64b4469f1e531a3244efd50be7c115ef42d1422e54d14d9359e99"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-concat/test/basic.js",
-      "sha256": "855070c71eef83b431ea9e87f642d147880fa08eeb47eca8c2e647af3f287011"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-get/.github/dependabot.yml",
-      "sha256": "c4982ac89f48fbd97008135057e2768adcdc8bb1581197e3dc2ba87ded910277"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-get/.github/workflows/ci.yml",
-      "sha256": "81797e1b59d82968b131bf5d086fb900a6a0e9b7e733048cec1d630d358156ec"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-get/LICENSE",
-      "sha256": "d4c2065e2b936e62a4eb400efb4576edec9ca1388a9f78aa288e147275e7bc8b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-get/README.md",
-      "sha256": "2659d199c76750c6a4b1d865c3fd685f07d89c5d0a65a3e967750aed7deec764"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-get/index.js",
-      "sha256": "99f995e5d499ad052b9a03a0f1e0d5c24a9705a64d1ac025463ffcbe9522aff6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/simple-get/package.json",
-      "sha256": "8337ba9774d6d8199a5861c6dfa57058f162bfb6210362c01db38f0a593f96d6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/string_decoder/LICENSE",
-      "sha256": "11f2aafb37d06b3ee5bdaf06e9811141d0da05263c316f3d627f45c20d43261b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/string_decoder/README.md",
-      "sha256": "64417fec74bed1e4160c792189c85e6f37f4232a179e2beb04f32d80df76c4cf"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/string_decoder/lib/string_decoder.js",
-      "sha256": "f1d36d47b2c579063392c1a68963467f2d4f51a069af09eb068d974c63ee3b37"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/string_decoder/package.json",
-      "sha256": "dd2896c026c193cf3cc8f4d1f89e57abc9be9cf214c2868290d70033de771d60"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/strip-json-comments/index.js",
-      "sha256": "3fe8c034bfc649c8e80452f4c7052153a49c89a579f3f87a4df6af8bab5ce2b9"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/strip-json-comments/license",
-      "sha256": "6fb9754611c20f6649f68805e8c990e83261f29316e29de9e6cedae607b8634c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/strip-json-comments/package.json",
-      "sha256": "52fba89a1d2724dfeafa21ec58f8c4a8a210103cc6b65b4468ab3fb973ad1753"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/strip-json-comments/readme.md",
-      "sha256": "94092712ac3a26191c967ab828e66cc4c9db56e9e7963fdf37e469488fe4c3e5"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/.travis.yml",
-      "sha256": "b25e86de0cae4aa7a00c17c10c5d3ad2a3f6c8591618672952a7882ebb693429"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/LICENSE",
-      "sha256": "3fe8d55a98dbf260eace67c00cf9bc53edb46234e840098a0b93df3096b97fb6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/README.md",
-      "sha256": "ebaf8360a94df232e303e84f92caba0493a7a60c71ebcc67daea681c9dd4641b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/index.js",
-      "sha256": "5faa9f5cd60cecdde520a13d0aa12838201d4d36c79f4628e1dff6218832a180"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/package.json",
-      "sha256": "b769be58282ad84903b5fcc8d6d24b4483718cf8d3239e76e7b90630c88e1917"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/test/fixtures/a/hello.txt",
-      "sha256": "a948904f2f0f479b8f8197694b30184b0d2ed1c1cd2a1ec0fb85d299a192a447"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/test/fixtures/b/a/test.txt",
-      "sha256": "f2ca1bb6c7e907d06dafe4687e579fce76b37e4e93b7605022da52e6ccc26fd2"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/test/fixtures/d/file1",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/test/fixtures/d/file2",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/test/fixtures/d/sub-dir/file5",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/test/fixtures/d/sub-files/file3",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/test/fixtures/d/sub-files/file4",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/test/fixtures/e/directory/.ignore",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/test/fixtures/e/file",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/test/fixtures/invalid.tar",
-      "sha256": "698c75699d13ae8ef9bc32e951c363553ffc7253014fe7152a8452bcbe598d0c"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-fs/test/index.js",
-      "sha256": "4e3eabfea441698dc8e12195b6eb0184c1bf41190c31d6a2e2eeb4129035810b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-stream/LICENSE",
-      "sha256": "3fe8d55a98dbf260eace67c00cf9bc53edb46234e840098a0b93df3096b97fb6"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-stream/README.md",
-      "sha256": "de7c1f91e8da68d316ad364748df408b2e9e4128f285f521de4d853da9129d32"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-stream/extract.js",
-      "sha256": "6b5edd072ee880c1c23c540d92089d105ea342f9dcbacbf04fda934c090b8a0d"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-stream/headers.js",
-      "sha256": "3bcd61e952038c935c2ea17a891f223b218b3a08decc75c4ea5dec9123ae38a9"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-stream/index.js",
-      "sha256": "0db9eceef5224dbc34c224c398b50eef4b99f937c80c81f660928615a248ed4f"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-stream/pack.js",
-      "sha256": "dfa9a306e8edf3c8b0445d5cc772e6a0a74382dfcbf19ebd3be06e8f31fbf94e"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-stream/package.json",
-      "sha256": "bf26c92d0b2d3b865681bac5cf3bca4cd405e33fcb47f45216899aaed4f81010"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tar-stream/sandbox.js",
-      "sha256": "08c242a5ff86e63801840b6cd6524102f9d044c83369e5245f140bc9994622e9"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tunnel-agent/LICENSE",
-      "sha256": "d446a8c73d7bbe4872d6524b15ae206f9a2d7eb53f8c9cb6e6c893a43acc5276"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tunnel-agent/README.md",
-      "sha256": "c8086e96047bc824a3eefffde0fd5838595b1320c8c5c88efbba0dc8a495feaa"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tunnel-agent/index.js",
-      "sha256": "76ffc88cb84b3f20c2d7999e4d7c4646e6a450132fde37564c8189bf2c960018"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/tunnel-agent/package.json",
-      "sha256": "08a8560b650b49370af44148a8645c11675ba97d21ee7f347d8d434b13c51074"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/util-deprecate/History.md",
-      "sha256": "ab183ff93d075137547f9d96938185f2cd4b29ba1f4e28b29e6fbd573255968d"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/util-deprecate/LICENSE",
-      "sha256": "0154425673db15cdfa80ecba2c9b1f1a867f7197a006764712849bfc3a93cbb7"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/util-deprecate/README.md",
-      "sha256": "d30a5eca847bc6edc7b9723884def8942a66f89d12a5735dc22d1ee1216ff2ea"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/util-deprecate/browser.js",
-      "sha256": "abaef53ebcdc98f3655331f834986a2d11b6a824f58d670369669246d1b7b69b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/util-deprecate/node.js",
-      "sha256": "9a86a29fa34a99b861e707345fb1d1e2e55a6c23edb8f992bed57cc607f42d8e"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/util-deprecate/package.json",
-      "sha256": "7bba467f049074957e693fc06672848b040c38fa071b6eed8690f5fbe090a8b2"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/wrappy/LICENSE",
-      "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/wrappy/README.md",
-      "sha256": "0d2537e86a9e5ae85d8e53910d779895179035c9daa35555874ec19f1225c224"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/wrappy/package.json",
-      "sha256": "712ac9c4c3cef8bc79f42cf6075ff18551f4cb768f35158214fd643853ad7abc"
-    },
-    {
-      "kind": "file",
-      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/wrappy/wrappy.js",
-      "sha256": "153453c4d84a3c2f13589c37055a7daff61d48475dcce554f7eedad15fc7b3e5"
+      "path": "my_vps_infra/services/notification-hub/gateway/node_modules/node-addon-api/tools/conversion.js",
+      "sha256": "9f375b0f9d9ec93c2ded07470478b3f523a2661c6ca707c28b0e9dae15009002"
     },
     {
       "kind": "file",
@@ -3939,17 +2319,17 @@
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/package-lock.json",
-      "sha256": "c4e47590414e03f1848c4416768ef46a1dcf0865cd0338dc6f195d77fa49051d"
+      "sha256": "fb56ba2d73bfaadf1f9fb8b4105191ca30638738261f0a38e6b06a984bf84a0f"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/package.json",
-      "sha256": "248e65d3a1eee1b5f7d21c2ef03045501e0ffc40ca246f9448eac28e9f03c2e2"
+      "sha256": "35f4d3f0eaa99a32c88c5c1dd192588c175f93c8883a2590c9ce24718ba35cb2"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/server.js",
-      "sha256": "bae1207011a531b774164c992a3cadb60129d89cbf6604d4ad797c356d618ce7"
+      "sha256": "1aec81991f0fb01749d6cbbdeb376662d116f9022bd0c97a81e3aeba188a9d97"
     },
     {
       "kind": "file",
@@ -3968,6 +2348,11 @@
     },
     {
       "kind": "file",
+      "path": "my_vps_infra/services/notification-hub/gateway/test/mentions.test.js",
+      "sha256": "50c14611a3ff7e2f6f4c71ac9447e0c1d0deddf2d24179a4434fe4a5dccf6330"
+    },
+    {
+      "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/test/redact.test.js",
       "sha256": "ae1ee38d7bedb31b830fcb236b107f20b4dcbc70018019051b5262c574e16580"
     },
@@ -3979,12 +2364,12 @@
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/test/validation.test.js",
-      "sha256": "1942675ddcd5206509a6815c12619419175c01db6ee5a22e2a763276e4a9ac80"
+      "sha256": "965e6127c1a6d7d1b3c09941836baab24c64cc97c19e86ebf69562fed9ef5b96"
     },
     {
       "kind": "file",
       "path": "my_vps_infra/services/notification-hub/gateway/test/websocket.test.js",
-      "sha256": "7709cd7ad491615973afa44a99234b7e57962b543203f9f45db954c030ff3bc9"
+      "sha256": "eb33fa90c55b8fff1def3ac2ec2b72053a85a3a7a5cd1ed18c7cc681bf9d70d9"
     },
     {
       "kind": "file",

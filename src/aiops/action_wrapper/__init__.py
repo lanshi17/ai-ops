@@ -2,6 +2,7 @@
 
 from .registry import ActionContext, ActionDefinition, ActionError, ActionRegistry, build_default_registry
 from .wrapper import (
+    EXIT_CANCELLED,
     EXIT_EXECUTION_FAILED,
     EXIT_FORBIDDEN_TARGET,
     EXIT_IDEMPOTENCY,
@@ -26,5 +27,5 @@ __all__ = [
     "EXIT_TIMEOUT",
     "EXIT_EXECUTION_FAILED",
     "EXIT_IDEMPOTENCY",
+    "EXIT_CANCELLED",
 ]
-

@@ -8,6 +8,7 @@ from typing import Any
 from ..action_wrapper.registry import ActionDefinition, ActionRegistry, build_default_registry
 from ..config import Settings
 from ..errors import ApiError
+from ..security import redact_data
 from .schema import AIValidationError, validate_ai_output
 
 RISK_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
@@ -49,6 +50,7 @@ def review_ai_output(
         validated = validate_ai_output(payload, expected_incident_id=expected_incident_id)
     except AIValidationError as exc:
         raise ApiError("AI_INVALID_OUTPUT", exc.message, details=exc.details) from exc
+    validated = redact_data(validated)
     reg = registry or build_default_registry(settings)
     action = reg.get(validated["proposed_action"])
     if action is None:
@@ -96,4 +98,3 @@ def review_ai_output(
         ai_risk_level=ai_risk,
         ai_require_human=ai_require_human,
     )
-

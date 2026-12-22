@@ -53,3 +53,13 @@ tasks:
       result: {}
       error: "approved action failed"
       operator: <% ctx().operator %>
+    next:
+      - when: <% succeeded() %>
+        do: escalate_failure
+  escalate_failure:
+    action: aiops.incident_transition
+    input:
+      incident_id: <% ctx().incident_id %>
+      target_status: ESCALATED
+      operator: system
+      reason: "approved action failed; escalated for human review"

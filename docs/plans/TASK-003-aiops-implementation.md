@@ -52,7 +52,8 @@ Incident API 与 PostgreSQL 迁移、Alertmanager/Zabbix 规范化、统一 Acti
   `COMP-INCIDENT-DASHBOARD`.
 - ChangeSet: `CHANGE-003`
 - Write scope: `pyproject.toml`, `.gitignore`, `.dockerignore`, `README.md`,
-  `src/aiops/**`, `tests/**`, `migrations/**`, `dashboard/**`, `stackstorm/**`,
+  `AGENTS.md`, `docs/plans/TASK-002-aiops-implementation-plan.md`,
+  `my_vps_infra/**`, `src/aiops/**`, `tests/**`, `migrations/**`, `dashboard/**`, `stackstorm/**`,
   `deploy/**`, `docs/operations.md`, `docs/plans/TASK-003-aiops-implementation.md`,
   `docs/plans/implementation/README.md`,
   `docs/plans/implementation/06-verification-and-rollout.md`,
@@ -109,14 +110,16 @@ read, printed, hashed into evidence, or committed.
 | Check | Command | Result | Evidence |
 | --- | --- | --- | --- |
 | Python test suite | `.venv/bin/pytest -q` (cwd repo root) | passed (exit 0; 48 passed, 1 skipped) | `EVIDENCE-003` |
+| Current worktree regression suite | `.venv/bin/pytest -o addopts='' -q` (cwd repo root); same suite also run by EPE verify policy | passed (exit 0; 56 passed, 1 skipped) | latest EPE `RUN-*` evidence in `engineering/evidence/` |
 | PostgreSQL migration/API | `AIOPS_TEST_POSTGRES_URL=postgresql://postgres:test@127.0.0.1:32770/aiops_test .venv/bin/pytest -q tests/test_persistence.py::test_postgres_migration_and_api_integration` | passed (exit 0; ephemeral `postgres:16-alpine` container, migration applied twice) | `EVIDENCE-005` |
 | Docs links/paths | `python3 /home/lanshi/.agents/skills/btae-coding-agent/scripts/check-docs-links.py --root . README.md docs/operations.md docs/plans/TASK-003-aiops-implementation.md docs/plans/implementation migrations/README.md deploy/stackstorm/README.md stackstorm/packs/aiops/sensors/README.md` | passed (exit 0) | `EVIDENCE-004` |
 | Compose config | `POSTGRES_PASSWORD=x AIOPS_API_TOKEN=y AIOPS_CALLBACK_SECRET=z docker compose -f deploy/docker-compose.yml config` | passed (exit 0; config validated, nothing deployed) | recorded in this task record |
 | notification-hub baseline | dependency-free Node validation/security/redact/config tests via `tests/test_pack_and_dashboard.py` | passed; full `npm test` needs optional `better-sqlite3` missing from local `node_modules` | recorded in this task record |
 | EPE design registration | `/home/lanshi/.local/bin/epe inspect --root .`; `/home/lanshi/.local/bin/epe mapping validate --root .`; `/home/lanshi/.local/bin/epe graph build --root .` | passed: 22 registered entities, mappings complete, graph published (368 nodes / 318 edges) | `engineering/approvals/**`, `docs/plans/implementation/**`, `engineering/contracts/**` |
 | EPE signed approvals | `/home/lanshi/.local/bin/epe design approve --root . --record ... <entity>` for all 22 current entities | passed: 23 signed records (22 current + 1 historical stale ARCH-001 record); identity `repository-owner` verified by SSH key configured in `engineering/epe.yaml` | `engineering/approvals/APPROVAL-*.json` |
-| EPE check | `/home/lanshi/.local/bin/epe check --root . --task TASK-003` | passed (exit 0): design, mapping, architecture, scope, required-check and evidence gates | recorded in this task record |
-| EPE verify | `/home/lanshi/.local/bin/epe verify --root . TASK-003` | passed (exit 0): pytest suite run, valid RUN evidence and audit event generated | `engineering/evidence/RUN-*/evidence.json` |
+| EPE check (initial implementation baseline) | `/home/lanshi/.local/bin/epe check --root . --task TASK-003` | passed (exit 0): design, mapping, architecture, scope, required-check and evidence gates | recorded in this task record |
+| EPE check (current worktree) | `/home/lanshi/.local/bin/epe check --root . --task TASK-003` | blocked (exit 1): `EPE-GATE-APPROVAL` / `EPE-GATE-DESIGN` for `ARCH-001`, `TASK-003`, `COMP-NOTIFICATION-APPROVAL`; design docs changed after the last signed approvals and the owner signing key is not available in this session | recorded in this task record |
+| EPE verify | `/home/lanshi/.local/bin/epe verify --root . TASK-003` | passed (exit 0): pytest suite run, valid RUN evidence and audit event generated | latest `engineering/evidence/RUN-*/evidence.json` |
 
 PostgreSQL note: the first ephemeral start attempt was attempted while the
 database was still initializing and failed with `the database system is starting
@@ -136,9 +139,14 @@ environment readiness issue.
   validation module, and pure baseline tests pass.
 - No production host, Compose side-effect script, secret file, or real callback
   secret was used. PostgreSQL integration used an ephemeral local container.
-- The EPE design graph, signed approval records, architecture checks,
-  `pytest-suite` verification policy and evidence audit now pass for TASK-003.
-  The manual `EVIDENCE-003/004/005` records retain `validity: unknown`; the
+- The EPE design graph and `pytest-suite` verification policy pass, and
+  `epe verify` records valid `RUN-*` evidence. After the later repository
+  decoupling commits edited `ARCH-001`, `TASK-003`, and
+  `COMP-NOTIFICATION-APPROVAL`, the existing signed approvals no longer cover
+  their current revisions; `epe check` therefore blocks on
+  `EPE-GATE-APPROVAL`/`EPE-GATE-DESIGN` until the repository owner re-signs
+  those design revisions with the owner key. The manual
+  `EVIDENCE-003/004/005` records retain `validity: unknown`; the
   EPE-generated `RUN-*` evidence carries computed validity. `epe changeset
   conflicts` still reports conservative overlap with TASK-002's existing
   `docs/plans/implementation/**` scope.

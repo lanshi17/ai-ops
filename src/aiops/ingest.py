@@ -115,7 +115,9 @@ def normalize_alertmanager(payload: Any) -> list[IncidentCreate]:
     for item in alerts:
         if not isinstance(item, dict):
             raise ApiError("WEBHOOK_INVALID", "Each Alertmanager alert must be an object")
-        status = _clean(item.get("status", "firing"), limit=32).lower()
+        status = _clean(
+            item.get("status", payload.get("status", "firing")), limit=32
+        ).lower()
         if status in {"resolved", "suppressed"}:
             continue
         labels = item.get("labels") if isinstance(item.get("labels"), dict) else {}

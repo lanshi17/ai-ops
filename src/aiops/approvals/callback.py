@@ -44,7 +44,7 @@ def normalize_callback_payload(payload: Any) -> CallbackEnvelope:
         if not isinstance(action, dict):
             raise ApiError("BAD_REQUEST", "notify.action callback is missing action")
         action_id = action.get("id")
-        if not isinstance(action_id, str) or not action_id:
+        if not isinstance(action_id, str) or not action_id.strip():
             raise ApiError("BAD_REQUEST", "notify.action callback is missing action.id")
         raw = action.get("decision")
         if not raw and action.get("status") == "confirmed":
@@ -61,12 +61,33 @@ def normalize_callback_payload(payload: Any) -> CallbackEnvelope:
         if not isinstance(operator, str) or not operator.strip():
             raise ApiError("BAD_REQUEST", "Callback operator is invalid")
         occurred_raw = payload.get("timestamp") or action.get("decided_at")
-        occurred = parse_datetime(occurred_raw) if isinstance(occurred_raw, str) else None
+        try:
+            occurred = parse_datetime(occurred_raw) if isinstance(occurred_raw, str) else None
+        except ValueError as exc:
+            raise ApiError("BAD_REQUEST", "Callback timestamp is not valid ISO-8601") from exc
+        incident_id = payload.get("incident_id") or action.get("incident_id")
+        approved_action = payload.get("approved_action") or action.get("approved_action")
+        approved_params_hash = payload.get("approved_params_hash") or action.get(
+            "approved_params_hash"
+        )
+        if incident_id is not None and not isinstance(incident_id, str):
+            raise ApiError("BAD_REQUEST", "Callback incident_id is invalid")
+        if approved_action is not None and not isinstance(approved_action, str):
+            raise ApiError("BAD_REQUEST", "Callback approved_action is invalid")
+        if approved_params_hash is not None and not isinstance(approved_params_hash, str):
+            raise ApiError("BAD_REQUEST", "Callback approved_params_hash is invalid")
         return CallbackEnvelope(
-            action_id=action_id,
+            action_id=action_id.strip(),
             raw_decision=raw,
             decision=decision,
             operator=operator.strip()[:128],
+            incident_id=incident_id.strip()[:64] if isinstance(incident_id, str) else None,
+            approved_action=approved_action.strip()[:128]
+            if isinstance(approved_action, str)
+            else None,
+            approved_params_hash=approved_params_hash.strip()[:100]
+            if isinstance(approved_params_hash, str)
+            else None,
             occurred_at=occurred,
             source="notification-hub",
         )
@@ -91,11 +112,10 @@ def normalize_callback_payload(payload: Any) -> CallbackEnvelope:
         action_id=parsed.action_id,
         raw_decision=raw,
         decision=decision,
-        operator=(parsed.operator or "unknown-operator").strip()[:128],
+        operator=(parsed.operator or "unknown-operator").strip()[:128] or "unknown-operator",
         incident_id=parsed.incident_id,
         approved_action=parsed.approved_action,
         approved_params_hash=parsed.approved_params_hash,
         occurred_at=parsed.occurred_at,
         source="platform-callback",
     )
-
