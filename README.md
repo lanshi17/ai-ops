@@ -16,7 +16,7 @@
 - **OpenClaw Adapter**：上下文脱敏与大小限制、调用 `/v1/responses` 可配置、严格 JSON Schema 验证、Action 白名单与本地风险/人工审批重判；拒绝未知 Action、非法输出与越权低风险声明。
 - **人工审批回调**：notification-hub 通知模板、`actions + callback_url` 绑定、HMAC-SHA256 签名/时间窗/过期/幂等/绑定校验；confirm/cancel 映射 approve/reject，支持 takeover 与 close。
 - **StackStorm Pack**：`aiops`（Incident/动作/审批/Rules/Orquesta workflows）与 `ops_ai`（`ops_ai.openclaw_diagnose`），含契约 JSON Schema。
-- **Incident Dashboard**：故障中心、机器中心/筛选与注册、时间线、审批卡片、AI 摘要与审计查询；已拒绝/过期/非待审批动作不显示为可执行。
+- **Incident Dashboard**：故障中心、机器中心/筛选与注册、机器详情（脚本/runtime/脱敏凭据/Action 目录）、时间线、审批卡片、AI 摘要与审计查询；Incident 详情展示 alert 审计载荷、机器跳转、“确认告警”与“人工关闭（必填说明）”操作，终态不显示可用操作；已拒绝/过期/非待审批动作不显示为可执行。
 - **部署与治理**：`deploy/docker-compose.yml`（Incident API + PostgreSQL）、Dockerfile、StackStorm/OpenClaw/notification-hub 集成说明与迁移脚本。
 
 ## 目录结构

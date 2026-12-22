@@ -157,6 +157,7 @@ def test_dashboard_assets_and_serving(client):
         "机器详情",
         "脱敏凭据扫描",
         "时间线",
+        "告警/审计载荷",
         "审批卡片",
         "审计查询",
         "incident-rows",
@@ -167,6 +168,8 @@ def test_dashboard_assets_and_serving(client):
         "machine-action-rows",
         "machine-runtime-findings",
         "machine-secret-findings",
+        "incident-actions",
+        "alert-payload",
         "audit-rows",
         "app.js",
         "styles.css",
@@ -191,6 +194,11 @@ def test_dashboard_assets_and_serving(client):
     assert "/actions" in js_text
     assert "secret_scan" in js_text
     assert "machine-secret-findings" in js_text
+    assert "/ack" in js_text
+    assert "/resolve" in js_text
+    assert "manual_close" in js_text
+    assert "incidentMutable" in js_text
+    assert "alert-payload" in js_text
     assert "innerHTML" not in js_text
 
 
@@ -214,6 +222,7 @@ def test_dashboard_frontend_blocks_non_actionable_approvals():
         "global.document={getElementById:()=>({addEventListener(){},value:''}),addEventListener(){},createElement(){return {}}};"
         "require(path);"
         "const gate=window.AIOPS_DASHBOARD.approvalActionable;"
+        "const mutable=window.AIOPS_DASHBOARD.incidentMutable;"
         "const future=new Date(Date.now()+60000).toISOString();"
         "const base={decision:'pending',approval_id:'a',approved_action:'service.restart',approved_params_hash:'sha256:'+'a'.repeat(64),expires_at:future};"
         "const checks=["
@@ -222,7 +231,11 @@ def test_dashboard_frontend_blocks_non_actionable_approvals():
         "gate({status:'AWAITING_HUMAN'},{...base,decision:'approved'})===false,"
         "gate({status:'REMEDIATING'},base)===false,"
         "gate({status:'AWAITING_HUMAN'},{...base,approved_params_hash:'sha256:unbound'})===false,"
-        "gate({status:'AWAITING_HUMAN'},{...base,expires_at:new Date(Date.now()-1000).toISOString()})===false"
+        "gate({status:'AWAITING_HUMAN'},{...base,expires_at:new Date(Date.now()-1000).toISOString()})===false,"
+        "mutable({status:'RECEIVED'})===true,"
+        "mutable({status:'AWAITING_HUMAN'})===true,"
+        "mutable({status:'CLOSED'})===false,"
+        "mutable({status:'SUPPRESSED'})===false"
         "];"
         "console.log(JSON.stringify(checks));"
         "process.exit(checks.every(Boolean)?0:1);"

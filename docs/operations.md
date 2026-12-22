@@ -327,6 +327,18 @@ source reference), and returns 503 `MACHINE_MANIFEST_UNAVAILABLE` when the
 manifest is absent or invalid. It never executes handlers or returns script
 contents/secret values.
 
+Incident detail in the Dashboard shows the raw `alert` audit payload (including
+script-audit path/unit/reason/recommended action metadata), a “查看机器详情”
+button when `machine_id` is present, and for non-terminal Incidents
+(`CLOSED`/`SUPPRESSED` hide the controls) buttons for “确认告警” and “人工关闭”.
+Acknowledge calls `POST /api/v1/incidents/{id}/ack` with a unique request ID
+and optional note; manual close calls `/resolve` with `manual_close=true`, a
+required operator-entered disposition note, and the note recorded in both
+timeline input and resolution. User tokens use their authenticated username
+automatically; the legacy service token prompts for an operator identity. The
+Dashboard actions only record human decisions in Incident API — they do not
+remediate the host, rotate credentials, or alter scripts/systemd.
+
 ## Database migrations and backup
 
 Apply the idempotent PostgreSQL migrations (`0001_initial.sql` and

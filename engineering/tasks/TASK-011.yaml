@@ -1,0 +1,17 @@
+schema_version: 1
+id: TASK-011
+type: feature
+objective: 完善 Incident Dashboard 详情：显示 alert 审计载荷与机器跳转，提供受状态门控的确认告警和必填说明人工关闭操作。
+acceptance:
+- Incident 详情用 textContent 展示 alert JSON 载荷并在有 machine_id 时提供打开机器详情按钮，保留 AI/执行/时间线/审批显示。
+- 仅非终态（非 CLOSED/SUPPRESSED）显示确认/人工关闭；确认调用 /ack，关闭调用 /resolve(manual_close=true, 必填 note)，唯一 request_id，用户 Token 自动绑定用户名，旧服务 Token 提示 operator；成功刷新列表/详情，失败显示错误。
+- Node 门控测试覆盖 incidentMutable 与既有 approval gate；静态测试检查元素/端点/无 innerHTML。
+- 文档/任务/证据/完整验证同步；不修改本机真实 Incident 状态；EPE 审批缺失如实记录。
+risk: medium
+target_entities:
+- MOD-DASHBOARD
+- MOD-INCIDENT
+- TASK-011
+changeset: CHANGE-011
+status: planned
+revision: 1

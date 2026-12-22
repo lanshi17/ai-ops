@@ -1,0 +1,68 @@
+schema_version: 1
+id: EVIDENCE-013
+run_id: RUN-20261222-task011
+task_id: TASK-011
+changeset_id: CHANGE-011
+target_entities:
+- MOD-DASHBOARD
+- MOD-INCIDENT
+- TASK-011
+checker: pytest
+checker_version: 9.2.0
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T12:34:11Z'
+finished_at: '2026-12-22T12:34:16Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 966933ca20fac85773f65fa989dc376af1a95d42f49333ca0b43b48d33e4240b
+  - path: dashboard/app.js
+    sha256: dcbc0cd78fb263efed7406ee96c5396151a2cbd1081a46890319307cb26c267e
+  - path: dashboard/index.html
+    sha256: 87a1d0b13b84612d85a691673d994fe87dd91728d0e7cc8f2e68b858ad7eb2a4
+  - path: docs/operations.md
+    sha256: 87ed9cfae79500c55e33d6357bdfbe4c97e4c57dd805e47151742bbc430d2015
+  - path: tests/test_pack_and_dashboard.py
+    sha256: ea69b448fe8593829489de7c3f9b89b4a77ed44d38c3ab01e88e6088e04b631c
+  digest: 39c6a3e6abcde18aed0a73ed482b3e27d6ce68ca13a8b47b48c0e0d64cfa5b3e
+artifacts:
+- path: data/full-pytest-task011.log
+  sha256: cf11b11305c3f3450e3314aa00358edf9f775fdb7c69ba3170f010bd5372e4bf
+  ephemeral: false
+- path: data/focused-task011.log
+  sha256: 3480f4ab8273d56b0c23d92cfd5a89f84bc5188e45ab4829505fe61b9114dae3
+  ephemeral: false
+- path: data/machine-real-task011.log
+  sha256: 8e58300ffae978a9329fb49672b1556ce8d1b69ff10fc7c35bab229658503df4
+  ephemeral: false
+- path: data/docs-check-task011.log
+  sha256: 337f49acbaf54dda4a336ab3741a7a3eefb54cee2bb07e33e7060ca141b7cbea
+  ephemeral: false
+- path: data/epe-check-task011.txt
+  sha256: 2647894d547bb425b63254425eec42888f3e26f6b36a3c0b86dce29482fe05c1
+  ephemeral: false
+- path: data/epe-verify-task011.txt
+  sha256: 5dbf7fd15afa2e02a1852cd445c1c0bc2b9cd2227e95b372a08f614c9ee25c1b
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: dashboard static/Node tests; no browser or host mutations; existing local
+    incidents untouched; no secret files read
+provenance:
+  commit: 00c35fd5accfe123ba4af446ad09b637ea04bca5
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

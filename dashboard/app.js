@@ -196,6 +196,10 @@
       box.appendChild(element("span", pair[1] === null || pair[1] === undefined ? "-" : String(pair[1])));
       summary.appendChild(box);
     });
+    byId("alert-payload").textContent = incident.alert
+      ? JSON.stringify(incident.alert, null, 2)
+      : "无告警载荷";
+    renderIncidentActions(incident);
 
     var timeline = byId("timeline");
     clearChildren(timeline);
@@ -243,6 +247,107 @@
     return true;
   }
 
+  function incidentMutable(incident) {
+    return Boolean(incident && incident.status !== "CLOSED" && incident.status !== "SUPPRESSED");
+  }
+
+  function currentOperator() {
+    if (state.principal && state.principal.auth_method === "user_token") {
+      return state.principal.username;
+    }
+    var operator = window.prompt("请输入操作者身份（operator）");
+    return operator && operator.trim() ? operator.trim() : null;
+  }
+
+  function newRequestId(prefix) {
+    return prefix + "-" + String(Date.now()) + "-" + Math.random().toString(16).slice(2, 10);
+  }
+
+  function renderIncidentActions(incident) {
+    var container = byId("incident-actions");
+    clearChildren(container);
+    if (incident.machine_id) {
+      var machineButton = element("button", "查看机器详情", "secondary");
+      machineButton.type = "button";
+      machineButton.addEventListener("click", function () {
+        openMachine(incident.machine_id);
+      });
+      container.appendChild(machineButton);
+    }
+    if (!incidentMutable(incident)) {
+      container.appendChild(element("span", "Incident 已终态，无可用操作", "meta"));
+      return;
+    }
+    var ackButton = element("button", "确认告警");
+    ackButton.type = "button";
+    ackButton.addEventListener("click", function () {
+      submitAck(incident.incident_id);
+    });
+    var closeButton = element("button", "人工关闭", "danger");
+    closeButton.type = "button";
+    closeButton.addEventListener("click", function () {
+      submitManualClose(incident.incident_id);
+    });
+    container.appendChild(ackButton);
+    container.appendChild(closeButton);
+  }
+
+  async function submitAck(incidentId) {
+    var operator = currentOperator();
+    if (!operator) return;
+    var note = window.prompt("确认备注（可选，将写入时间线）", "");
+    if (note === null) return;
+    try {
+      await apiRequest(
+        "/api/v1/incidents/" + encodeURIComponent(incidentId) + "/ack",
+        {
+          method: "POST",
+          body: {
+            request_id: newRequestId("dash-ack"),
+            operator: operator,
+            note: note.trim() ? note.trim() : null
+          }
+        }
+      );
+      setMessage("告警已确认，正在刷新...");
+      await loadIncidents();
+      await openIncident(incidentId);
+    } catch (error) {
+      setMessage("确认失败: " + error.message);
+    }
+  }
+
+  async function submitManualClose(incidentId) {
+    var operator = currentOperator();
+    if (!operator) return;
+    var note = window.prompt("请输入人工关闭说明（必填，将写入时间线与 resolution）");
+    if (!note || !note.trim()) {
+      setMessage("人工关闭需要填写说明。");
+      return;
+    }
+    var text = note.trim();
+    try {
+      await apiRequest(
+        "/api/v1/incidents/" + encodeURIComponent(incidentId) + "/resolve",
+        {
+          method: "POST",
+          body: {
+            request_id: newRequestId("dash-close"),
+            operator: operator,
+            manual_close: true,
+            resolution: "manual disposition from Incident Dashboard: " + text,
+            note: text
+          }
+        }
+      );
+      setMessage("Incident 已人工关闭，正在刷新...");
+      await loadIncidents();
+      await openIncident(incidentId);
+    } catch (error) {
+      setMessage("人工关闭失败: " + error.message);
+    }
+  }
+
   function renderApprovalCard(incident, approval) {
     var card = element("div", undefined, "approval-card " + approval.decision);
     card.appendChild(element("div", "Action: " + approval.approved_action));
@@ -271,15 +376,13 @@
   }
 
   async function submitDecision(incidentId, approval, decision) {
-    var operator = state.principal && state.principal.auth_method === "user_token"
-      ? state.principal.username
-      : window.prompt("请输入操作者身份（operator）");
-    if (!operator || !operator.trim()) return;
+    var operator = currentOperator();
+    if (!operator) return;
     var payload = {
       approval_id: approval.approval_id,
       approved_action: approval.approved_action,
       approved_params_hash: approval.approved_params_hash,
-      operator: operator.trim()
+      operator: operator
     };
     if (decision === "reject") {
       payload.reason = "rejected from Incident Dashboard";
@@ -683,6 +786,7 @@
 
   window.AIOPS_DASHBOARD = {
     approvalActionable: approvalActionable,
+    incidentMutable: incidentMutable,
     buildIncidentQuery: buildIncidentQuery,
     buildMachineScriptQuery: buildMachineScriptQuery
   };
