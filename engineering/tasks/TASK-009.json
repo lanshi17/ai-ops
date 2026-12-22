@@ -1,0 +1,23 @@
+{
+  "acceptance": [
+    "GET /machines/{id}/scripts 支持 status/policy_category/q/limit/offset 筛选分页，返回盘点明细/counts/policy_categories/runtime 摘要/manifest_scripts；无盘点 404；已认证角色可读。",
+    "GET /machines/{id}/actions 返回 manifest 登记 Action 的元数据（风险/审批/自动执行/只读/幂等/超时/schema/source），不返回脚本原文/密钥；缺失/非法 manifest 返回 503；已认证角色可读。",
+    "Dashboard 机器行点击打开详情面板，使用 textContent 渲染摘要、runtime findings、脚本筛选表格和 Action 目录；静态与 Node 检查通过。",
+    "测试覆盖筛选/分页/404/503/认证/元数据；真实本机 API 读回 118 脚本、21 Actions、1 runtime finding；文档/任务/证据/完整验证同步，EPE 审批缺失如实记录。"
+  ],
+  "changeset": "CHANGE-009",
+  "id": "TASK-009",
+  "objective": "增加机器脚本盘点/策略处置只读 API 与 Action 元数据目录 API，并在 Dashboard 机器详情面板展示统一管理结果。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "MOD-DASHBOARD",
+    "CONTRACT-INCIDENT-API",
+    "TASK-009"
+  ],
+  "type": "feature"
+}

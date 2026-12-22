@@ -123,6 +123,56 @@
       </form>
     </section>
 
+    <section id="machine-detail-panel" class="panel hidden" aria-live="polite">
+      <div class="panel-heading">
+        <h2 id="machine-detail-title">机器详情</h2>
+        <button id="close-machine-detail" type="button">关闭</button>
+      </div>
+      <div id="machine-detail-summary" class="detail-grid"></div>
+      <h3>Runtime 未覆盖引用</h3>
+      <pre id="machine-runtime-findings" class="code-block"></pre>
+      <h3>脚本盘点</h3>
+      <form id="machine-script-filters" class="filters">
+        <label>Status <input id="machine-filter-status" type="text" placeholder="managed / ignored / duplicate"></label>
+        <label>Policy category <input id="machine-filter-category" type="text" placeholder="security_blocked / duplicate_copy"></label>
+        <label>Path <input id="machine-filter-q" type="text" placeholder="关键字"></label>
+        <button type="submit">查询脚本</button>
+      </form>
+      <p id="machine-script-total" class="status-message" role="status"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Path</th>
+              <th>状态</th>
+              <th>Policy</th>
+              <th>原因</th>
+              <th>SHA-256</th>
+              <th>重复计数</th>
+            </tr>
+          </thead>
+          <tbody id="machine-script-rows"></tbody>
+        </table>
+      </div>
+      <h3>已登记 Actions</h3>
+      <p id="machine-actions-total" class="status-message" role="status"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>风险</th>
+              <th>需人工</th>
+              <th>只读</th>
+              <th>超时(s)</th>
+              <th>来源</th>
+            </tr>
+          </thead>
+          <tbody id="machine-action-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section id="detail-panel" class="panel hidden" aria-live="polite">
       <div class="panel-heading">
         <h2 id="detail-title">Incident 详情</h2>

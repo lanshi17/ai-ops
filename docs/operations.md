@@ -264,6 +264,34 @@ listed in the file, while API-only machines remain unchanged. Existing SSH
 code follows the deployment's host-key policy; production should pin host keys
 and use a least-privilege account.
 
+Machine script and action catalogs are read-only APIs for unified inspection.
+Click a machine row in the Dashboard to open its detail panel (summary, runtime
+findings, filterable script inventory table, and registered Action metadata).
+The same data is available directly:
+
+```bash
+# Inventory rows (118 scanned scripts on the current control host) with filters.
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/scripts?limit=200"
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/scripts?status=managed&policy_category=&q="
+
+# Registered Action metadata (21 Actions on the current control host) without
+# script source or secret values.
+curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
+  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/actions"
+```
+
+`scripts` accepts `status`, `policy_category`, `q`, `limit` (1–500), `offset`
+and returns `items`/`scripts`, `total`, counts, policy categories,
+`manifest_scripts`, and runtime bindings/uncovered findings; a machine without
+an uploaded inventory returns 404. `actions` resolves the machine's manifest
+from its stored `manifest_path` or the machine registry, returns only manifest
+Action metadata (risk/human approval/auto-execute/read-only/timeout/schema/
+source reference), and returns 503 `MACHINE_MANIFEST_UNAVAILABLE` when the
+manifest is absent or invalid. It never executes handlers or returns script
+contents/secret values.
+
 ## Database migrations and backup
 
 Apply the idempotent PostgreSQL migrations (`0001_initial.sql` and

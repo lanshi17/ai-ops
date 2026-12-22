@@ -154,12 +154,17 @@ def test_dashboard_assets_and_serving(client):
     for expected in (
         "故障事件中心",
         "机器中心",
+        "机器详情",
         "时间线",
         "审批卡片",
         "审计查询",
         "incident-rows",
         "machine-rows",
         "filter-machine",
+        "machine-detail-panel",
+        "machine-script-rows",
+        "machine-action-rows",
+        "machine-runtime-findings",
         "audit-rows",
         "app.js",
         "styles.css",
@@ -180,6 +185,8 @@ def test_dashboard_assets_and_serving(client):
     assert "sessionStorage" in js_text
     assert "auth/whoami" in js_text
     assert "machine_id" in js_text
+    assert "/scripts?" in js_text
+    assert "/actions" in js_text
     assert "innerHTML" not in js_text
 
 

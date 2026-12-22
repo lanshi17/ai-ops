@@ -4,14 +4,24 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .errors import ApiError
-from .machine_config import ENV_NAME_RE, ENVIRONMENT_RE, MACHINE_ID_RE, MachineRegistry
+from .config import Settings
+from .machine_config import (
+    ENV_NAME_RE,
+    ENVIRONMENT_RE,
+    MACHINE_ID_RE,
+    MachineConfigError,
+    MachineRegistry,
+    load_machine_registry,
+)
 from .models import Machine, MachineInventory
 from .platform_audit import record_platform_event
 from .runners.base import HOST_RE
@@ -693,6 +703,127 @@ class MachineService:
             "inventory": inventory.report,
             "summary": self._inventory_summary(inventory),
             "machine": self.machine_to_dict(machine, inventory),
+        }
+
+    def list_machine_scripts(
+        self,
+        machine_id: str,
+        *,
+        status: str | None = None,
+        policy_category: str | None = None,
+        q: str | None = None,
+        limit: int = 200,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        inventory = self._inventory_for(machine.machine_id)
+        if inventory is None:
+            raise ApiError("NOT_FOUND", f"Inventory not found for machine: {machine_id}")
+        report = inventory.report if isinstance(inventory.report, dict) else {}
+        scripts = report.get("scripts")
+        rows = scripts if isinstance(scripts, list) else []
+        status_norm = status.strip().lower() if status else None
+        category_norm = policy_category.strip() if policy_category else None
+        query_norm = q.strip().lower() if q else None
+        filtered: list[dict[str, Any]] = []
+        for item in rows:
+            if not isinstance(item, dict):
+                continue
+            if status_norm and str(item.get("status") or "").lower() != status_norm:
+                continue
+            if category_norm and item.get("policy_category") != category_norm:
+                continue
+            if query_norm and query_norm not in str(item.get("path") or "").lower():
+                continue
+            filtered.append(item)
+        total = len(filtered)
+        limit = max(1, min(int(limit), 500))
+        offset = max(0, int(offset))
+        page = filtered[offset : offset + limit]
+        runtime = report.get("runtime_bindings")
+        return {
+            "machine_id": machine.machine_id,
+            "generated_at": report.get("generated_at") or inventory.generated_at,
+            "received_at": isoformat_z(inventory.received_at),
+            "uploaded_by": inventory.uploaded_by,
+            "ok": bool(inventory.ok),
+            "inventory_ok": report.get("inventory_ok", bool(inventory.ok)),
+            "runtime_ok": report.get("runtime_ok"),
+            "counts": inventory.counts,
+            "policy_categories": inventory.policy_categories,
+            "policy": inventory.policy,
+            "policy_rule_count": inventory.policy_rule_count,
+            "filters": {
+                "status": status,
+                "policy_category": policy_category,
+                "q": q,
+            },
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "items": page,
+            "scripts": page,
+            "manifest_scripts": report.get("manifest_scripts", []),
+            "runtime_bindings": runtime if isinstance(runtime, dict) else None,
+        }
+
+    def list_machine_actions(
+        self, machine_id: str, settings: Settings
+    ) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        manifest_text = machine.manifest_path
+        if not manifest_text and settings.machine_registry:
+            try:
+                registry_config = load_machine_registry(settings.machine_registry)
+            except MachineConfigError as exc:
+                raise ApiError(
+                    "MACHINE_MANIFEST_UNAVAILABLE",
+                    "Machine registry configuration is unavailable",
+                ) from exc
+            definition = registry_config.get(machine.machine_id)
+            if definition is not None and definition.manifest_path is not None:
+                manifest_text = str(definition.manifest_path)
+        if not manifest_text:
+            raise ApiError(
+                "MACHINE_MANIFEST_UNAVAILABLE",
+                f"Machine has no script manifest registered: {machine_id}",
+            )
+        manifest_path = Path(manifest_text).expanduser()
+        from .action_wrapper.registry import build_default_registry
+        from .action_wrapper.script_manifest import (
+            ScriptManifestError,
+            load_script_manifest,
+        )
+
+        try:
+            manifest_entries = load_script_manifest(manifest_path)
+            machine_settings = replace(
+                settings,
+                script_manifest=str(manifest_path),
+            )
+            action_registry = build_default_registry(machine_settings)
+        except (ScriptManifestError, OSError, ValueError) as exc:
+            raise ApiError(
+                "MACHINE_MANIFEST_UNAVAILABLE",
+                f"Machine script manifest is unavailable ({type(exc).__name__})",
+            ) from exc
+        actions: list[dict[str, Any]] = []
+        for action_name in sorted(manifest_entries):
+            definition = action_registry.get(action_name)
+            if definition is None:
+                continue
+            metadata = definition.metadata()
+            metadata["machine_id"] = machine.machine_id
+            metadata["manifest_reference"] = manifest_entries[action_name].reference
+            actions.append(metadata)
+        return {
+            "machine_id": machine.machine_id,
+            "manifest": str(manifest_path.resolve()),
+            "transport": machine.transport,
+            "enabled": bool(machine.enabled),
+            "total": len(actions),
+            "items": actions,
+            "actions": actions,
         }
 
     def sync_registry(self, registry: MachineRegistry) -> dict[str, Any]:

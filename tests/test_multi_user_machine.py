@@ -718,6 +718,273 @@ def test_incident_machine_scope_and_filters(tmp_path):
         app.state.engine.dispose()
 
 
+def test_machine_scripts_and_actions_catalog_api(tmp_path):
+    import hashlib
+
+    settings = make_settings(tmp_path)
+    app = create_app(settings)
+    headers = bearer(TEST_API_TOKEN)
+    script = tmp_path / "catalog-script.sh"
+    marker = tmp_path / "must-not-run.marker"
+    script.write_text(
+        f"#!/usr/bin/env bash\ntouch {marker}\nexit 0\n",
+        encoding="utf-8",
+    )
+    digest = hashlib.sha256(script.read_bytes()).hexdigest()
+    manifest = tmp_path / "catalog.manifest.yaml"
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "scripts": [
+                    {
+                        "action": "test.echo",
+                        "script": str(script),
+                        "sha256": digest,
+                        "reference": "scripts/catalog-script.sh",
+                        "source": "catalog-test",
+                        "category": "test",
+                        "description": "catalog test action",
+                        "risk_level": "low",
+                        "requires_human": False,
+                        "auto_execute": True,
+                        "read_only": True,
+                        "deduplicate": False,
+                        "timeout_seconds": 7,
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "message": {"type": "string", "minLength": 1, "maxLength": 50}
+                            },
+                            "required": ["message"],
+                            "additionalProperties": False,
+                        },
+                        "argv": [{"param": "message"}],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    try:
+        with TestClient(app) as client:
+            created = client.post(
+                "/api/v1/machines",
+                json={
+                    "machine_id": "host-catalog",
+                    "address": "catalog.example.invalid",
+                    "transport": "ssh",
+                    "manifest_path": str(manifest),
+                },
+                headers=headers,
+            )
+            assert created.status_code == 200, created.text
+            runtime_bindings = {
+                "schema_version": 1,
+                "generated_at": "2026-12-22T12:00:00Z",
+                "inventory": "machine:host-catalog",
+                "references_count": 1,
+                "classification_counts": {"missing_path": 1},
+                "uncovered_references": [
+                    {
+                        "source_type": "systemd",
+                        "unit": "/etc/systemd/system/gap.service",
+                        "directive": "ExecStart",
+                        "script_path_candidate": "/home/ops/missing.sh",
+                        "inventory_classification": "missing_path",
+                    }
+                ],
+                "references": [],
+                "ok": False,
+            }
+            report = {
+                "schema_version": 1,
+                "machine_id": "host-catalog",
+                "generated_at": "2026-12-22T12:00:00Z",
+                "manifest": str(manifest),
+                "policy": "data/policy.yaml",
+                "policy_rule_count": 1,
+                "roots": [],
+                "counts": {
+                    "scanned": 3,
+                    "managed": 1,
+                    "ignored": 1,
+                    "duplicate": 1,
+                    "unmanaged": 0,
+                },
+                "policy_categories": {"security_blocked": 1},
+                "manifest_scripts": [
+                    {
+                        "action": "test.echo",
+                        "path": str(script),
+                        "reference": "scripts/catalog-script.sh",
+                        "status": "ok",
+                    }
+                ],
+                "duplicate_groups": [],
+                "scripts": [
+                    {
+                        "path": "/home/ops/a.sh",
+                        "status": "managed",
+                        "sha256": "a" * 64,
+                        "duplicate_count": 1,
+                    },
+                    {
+                        "path": "/home/ops/b.py",
+                        "status": "ignored",
+                        "policy_category": "security_blocked",
+                        "policy_reason": "hardcoded credential",
+                        "sha256": "b" * 64,
+                        "duplicate_count": 1,
+                    },
+                    {
+                        "path": "/home/ops/c.sh",
+                        "status": "duplicate",
+                        "sha256": "c" * 64,
+                        "duplicate_count": 2,
+                    },
+                ],
+                "unreadable": [],
+                "ok": False,
+                "inventory_ok": True,
+                "runtime_ok": False,
+                "runtime_bindings": runtime_bindings,
+            }
+            upload = client.post(
+                "/api/v1/machines/host-catalog/inventory",
+                json=report,
+                headers=headers,
+            )
+            assert upload.status_code == 200, upload.text
+            assert upload.json()["inventory_summary"]["runtime_uncovered_count"] == 1
+
+            scripts = client.get(
+                "/api/v1/machines/host-catalog/scripts", headers=headers
+            )
+            assert scripts.status_code == 200, scripts.text
+            body = scripts.json()
+            assert body["total"] == 3
+            assert [item["path"] for item in body["items"]] == [
+                "/home/ops/a.sh",
+                "/home/ops/b.py",
+                "/home/ops/c.sh",
+            ]
+            assert body["counts"]["scanned"] == 3
+            assert body["policy_categories"] == {"security_blocked": 1}
+            assert body["inventory_ok"] is True
+            assert body["runtime_ok"] is False
+            assert body["runtime_bindings"]["ok"] is False
+            assert len(body["runtime_bindings"]["uncovered_references"]) == 1
+            assert body["manifest_scripts"][0]["action"] == "test.echo"
+            assert "scripts" in body and len(body["scripts"]) == 3
+
+            ignored = client.get(
+                "/api/v1/machines/host-catalog/scripts",
+                params={"status": "IGNORED"},
+                headers=headers,
+            ).json()
+            assert ignored["total"] == 1
+            assert ignored["items"][0]["path"] == "/home/ops/b.py"
+            blocked = client.get(
+                "/api/v1/machines/host-catalog/scripts",
+                params={"policy_category": "security_blocked"},
+                headers=headers,
+            ).json()
+            assert blocked["total"] == 1
+            assert blocked["items"][0]["policy_category"] == "security_blocked"
+            queried = client.get(
+                "/api/v1/machines/host-catalog/scripts",
+                params={"q": "c.sh"},
+                headers=headers,
+            ).json()
+            assert queried["total"] == 1
+            assert queried["items"][0]["path"] == "/home/ops/c.sh"
+            paged = client.get(
+                "/api/v1/machines/host-catalog/scripts",
+                params={"limit": 1, "offset": 1},
+                headers=headers,
+            ).json()
+            assert paged["total"] == 3
+            assert paged["limit"] == 1 and paged["offset"] == 1
+            assert [item["path"] for item in paged["items"]] == ["/home/ops/b.py"]
+
+            actions = client.get(
+                "/api/v1/machines/host-catalog/actions", headers=headers
+            )
+            assert actions.status_code == 200, actions.text
+            action_body = actions.json()
+            assert action_body["machine_id"] == "host-catalog"
+            assert action_body["total"] == 1
+            action = action_body["items"][0]
+            assert action["name"] == "test.echo"
+            assert action["machine_id"] == "host-catalog"
+            assert action["risk_level"] == "low"
+            assert action["requires_human"] is False
+            assert action["auto_execute"] is True
+            assert action["read_only"] is True
+            assert action["deduplicate"] is False
+            assert action["timeout_seconds"] == 7.0
+            assert action["schema"]["properties"]["message"]["type"] == "string"
+            assert action["source_script"] == "scripts/catalog-script.sh"
+            assert str(script) not in actions.text
+            assert marker.exists() is False
+
+            # Missing inventory / manifest fail with stable errors.
+            no_inventory = client.post(
+                "/api/v1/machines",
+                json={
+                    "machine_id": "host-noinv",
+                    "address": "noinv.example.invalid",
+                    "transport": "ssh",
+                },
+                headers=headers,
+            )
+            assert no_inventory.status_code == 200, no_inventory.text
+            assert client.get(
+                "/api/v1/machines/host-noinv/scripts", headers=headers
+            ).status_code == 404
+            no_manifest = client.get(
+                "/api/v1/machines/host-noinv/actions", headers=headers
+            )
+            assert no_manifest.status_code == 503
+            assert no_manifest.json()["code"] == "MACHINE_MANIFEST_UNAVAILABLE"
+            bad_manifest_machine = client.post(
+                "/api/v1/machines",
+                json={
+                    "machine_id": "host-badmanifest",
+                    "address": "badmanifest.example.invalid",
+                    "transport": "ssh",
+                    "manifest_path": str(tmp_path / "missing.manifest.yaml"),
+                },
+                headers=headers,
+            )
+            assert bad_manifest_machine.status_code == 200, bad_manifest_machine.text
+            bad_manifest = client.get(
+                "/api/v1/machines/host-badmanifest/actions", headers=headers
+            )
+            assert bad_manifest.status_code == 503
+            assert bad_manifest.json()["code"] == "MACHINE_MANIFEST_UNAVAILABLE"
+
+            # Viewer can read both catalogs; anonymous requests are rejected.
+            viewer = create_user(client, headers, "catalog-viewer", "viewer")
+            viewer_token = create_token(client, headers, viewer["user_id"], "viewer")
+            viewer_headers = bearer(viewer_token["token"])
+            assert client.get(
+                "/api/v1/machines/host-catalog/scripts", headers=viewer_headers
+            ).status_code == 200
+            assert client.get(
+                "/api/v1/machines/host-catalog/actions", headers=viewer_headers
+            ).status_code == 200
+            assert client.get(
+                "/api/v1/machines/host-catalog/scripts"
+            ).status_code == 401
+            assert client.get(
+                "/api/v1/machines/host-catalog/actions"
+            ).status_code == 401
+    finally:
+        app.state.engine.dispose()
+
+
 def test_approval_notification_includes_machine_identity():
     payload = build_approval_notification(
         {

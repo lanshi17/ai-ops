@@ -7,6 +7,7 @@
     machines: [],
     incidents: [],
     selectedIncidentId: null,
+    selectedMachineId: null,
     offset: 0,
     limit: 50,
     total: 0
@@ -371,6 +372,10 @@
     }
     state.machines.forEach(function (machine) {
       var row = element("tr");
+      row.className = "clickable";
+      row.addEventListener("click", function () {
+        openMachine(machine.machine_id);
+      });
       row.appendChild(element("td", machine.machine_id));
       row.appendChild(element("td", machine.name));
       row.appendChild(element("td", machine.transport));
@@ -448,6 +453,164 @@
     }
   }
 
+  function buildMachineScriptQuery() {
+    var params = new URLSearchParams();
+    var fields = [
+      ["status", "machine-filter-status"],
+      ["policy_category", "machine-filter-category"],
+      ["q", "machine-filter-q"]
+    ];
+    fields.forEach(function (pair) {
+      var value = byId(pair[1]).value.trim();
+      if (value) params.set(pair[0], value);
+    });
+    params.set("limit", "200");
+    return params.toString();
+  }
+
+  function renderMachineDetail(machine, scriptData) {
+    byId("machine-detail-title").textContent = "机器 " + machine.machine_id + " · " + machine.status;
+    var summary = byId("machine-detail-summary");
+    clearChildren(summary);
+    var inventory = machine.latest_inventory || {};
+    var fields = [
+      ["Machine ID", machine.machine_id],
+      ["名称", machine.name],
+      ["传输", machine.transport],
+      ["地址", machine.address],
+      ["环境", machine.environment],
+      ["状态", machine.status],
+      ["Registered via", machine.registered_via],
+      ["Tags", (machine.tags || []).join(", ") || "-"],
+      ["最近心跳", formatTime(machine.last_seen_at)],
+      ["盘点一致", inventory.ok === undefined ? "-" : (inventory.ok ? "是" : "否")],
+      ["Runtime", inventory.runtime_ok === undefined || inventory.runtime_ok === null
+        ? "-"
+        : (inventory.runtime_ok ? "一致" : "异常(" + String(inventory.runtime_uncovered_count || 0) + ")")]
+    ];
+    fields.forEach(function (pair) {
+      var box = element("div");
+      box.appendChild(element("strong", pair[0]));
+      box.appendChild(element("span", pair[1] === null || pair[1] === undefined ? "-" : String(pair[1])));
+      summary.appendChild(box);
+    });
+    renderMachineRuntime(scriptData);
+    renderMachineScripts(scriptData);
+  }
+
+  function renderMachineRuntime(scriptData) {
+    var runtime = (scriptData && scriptData.runtime_bindings) || null;
+    var uncovered = runtime && Array.isArray(runtime.uncovered_references)
+      ? runtime.uncovered_references
+      : [];
+    byId("machine-runtime-findings").textContent = uncovered.length
+      ? JSON.stringify(uncovered, null, 2)
+      : (runtime ? "无未覆盖引用" : "暂无 runtime 审计数据");
+  }
+
+  function renderMachineScripts(data) {
+    var tbody = byId("machine-script-rows");
+    clearChildren(tbody);
+    var items = Array.isArray(data.items) ? data.items : [];
+    var total = Number(data.total || 0);
+    var offset = Number(data.offset || 0);
+    var shownEnd = offset + items.length;
+    byId("machine-script-total").textContent =
+      "共 " + total + " 条脚本，显示第 " + (items.length ? (offset + 1) : 0) + " - " + shownEnd + " 条";
+    if (items.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "没有匹配的脚本", "");
+      emptyCell.colSpan = 6;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    items.forEach(function (item) {
+      var row = element("tr");
+      row.appendChild(element("td", item.path || "-"));
+      var statusCell = element("td");
+      statusCell.appendChild(element("span", item.status || "-", "badge " + (item.status || "low")));
+      row.appendChild(statusCell);
+      row.appendChild(element("td", item.policy_category || "-"));
+      row.appendChild(element("td", item.policy_reason || "-"));
+      var digest = item.sha256 ? String(item.sha256).slice(0, 16) : "-";
+      row.appendChild(element("td", digest));
+      row.appendChild(element("td", String(item.duplicate_count || 0)));
+      tbody.appendChild(row);
+    });
+  }
+
+  function renderMachineActions(data) {
+    var tbody = byId("machine-action-rows");
+    clearChildren(tbody);
+    var rawActions = data.items || data.actions || [];
+    var actions = Array.isArray(rawActions) ? rawActions : [];
+    byId("machine-actions-total").textContent = "共 " + actions.length + " 个已登记 Actions";
+    if (actions.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", data.error || "暂无已登记 Actions", "");
+      emptyCell.colSpan = 6;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    actions.forEach(function (action) {
+      var row = element("tr");
+      row.appendChild(element("td", action.name || "-"));
+      var riskCell = element("td");
+      riskCell.appendChild(element("span", action.risk_level || "unknown", "badge " + (action.risk_level || "low")));
+      row.appendChild(riskCell);
+      row.appendChild(element("td", action.requires_human ? "是" : "否"));
+      row.appendChild(element("td", action.read_only ? "是" : "否"));
+      row.appendChild(element("td", action.timeout_seconds));
+      row.appendChild(element("td", action.source_script || "-"));
+      tbody.appendChild(row);
+    });
+  }
+
+  async function loadMachineScripts() {
+    if (!state.selectedMachineId) return;
+    try {
+      var data = await apiRequest(
+        "/api/v1/machines/" + encodeURIComponent(state.selectedMachineId) +
+        "/scripts?" + buildMachineScriptQuery()
+      );
+      renderMachineRuntime(data);
+      renderMachineScripts(data);
+    } catch (error) {
+      byId("machine-script-total").textContent = "脚本加载失败: " + error.message;
+    }
+  }
+
+  async function loadMachineActions(machineId) {
+    try {
+      var data = await apiRequest(
+        "/api/v1/machines/" + encodeURIComponent(machineId) + "/actions"
+      );
+      renderMachineActions(data);
+    } catch (error) {
+      renderMachineActions({ items: [], error: "Actions 加载失败: " + error.message });
+    }
+  }
+
+  async function openMachine(machineId) {
+    state.selectedMachineId = machineId;
+    byId("machine-detail-panel").classList.remove("hidden");
+    try {
+      var results = await Promise.all([
+        apiRequest("/api/v1/machines/" + encodeURIComponent(machineId)),
+        apiRequest(
+          "/api/v1/machines/" + encodeURIComponent(machineId) +
+          "/scripts?" + buildMachineScriptQuery()
+        )
+      ]);
+      renderMachineDetail(results[0], results[1]);
+    } catch (error) {
+      setMessage("读取机器详情失败: " + error.message);
+    }
+    loadMachineActions(machineId);
+  }
+
   function restoreToken() {
     try {
       var saved = window.sessionStorage.getItem("aiops_api_token");
@@ -470,11 +633,23 @@
     byId("refresh-all").addEventListener("click", function () {
       loadIncidents();
       loadMachines();
+      if (state.selectedMachineId) openMachine(state.selectedMachineId);
       if (state.selectedIncidentId) openIncident(state.selectedIncidentId);
       loadAudit();
     });
-    byId("refresh-machines").addEventListener("click", loadMachines);
+    byId("refresh-machines").addEventListener("click", function () {
+      loadMachines();
+      if (state.selectedMachineId) openMachine(state.selectedMachineId);
+    });
     byId("machine-form").addEventListener("submit", registerMachine);
+    byId("machine-script-filters").addEventListener("submit", function (event) {
+      event.preventDefault();
+      loadMachineScripts();
+    });
+    byId("close-machine-detail").addEventListener("click", function () {
+      byId("machine-detail-panel").classList.add("hidden");
+      state.selectedMachineId = null;
+    });
     byId("filters").addEventListener("submit", function (event) {
       event.preventDefault();
       state.offset = 0;
@@ -492,7 +667,8 @@
 
   window.AIOPS_DASHBOARD = {
     approvalActionable: approvalActionable,
-    buildIncidentQuery: buildIncidentQuery
+    buildIncidentQuery: buildIncidentQuery,
+    buildMachineScriptQuery: buildMachineScriptQuery
   };
 
   document.addEventListener("DOMContentLoaded", function () {

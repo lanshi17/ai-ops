@@ -774,6 +774,38 @@ def create_app(
     ) -> dict[str, Any]:
         return machines.get_inventory(machine_id)
 
+    @app.get("/api/v1/machines/{machine_id}/scripts")
+    def list_machine_scripts(
+        machine_id: str,
+        status: str | None = Query(default=None),
+        policy_category: str | None = Query(default=None),
+        q: str | None = Query(default=None),
+        limit: int = Query(default=200, ge=1, le=500),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        return machines.list_machine_scripts(
+            machine_id,
+            status=status,
+            policy_category=policy_category,
+            q=q,
+            limit=limit,
+            offset=offset,
+        )
+
+    @app.get("/api/v1/machines/{machine_id}/actions")
+    def list_machine_actions(
+        machine_id: str,
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        return machines.list_machine_actions(
+            machine_id,
+            request.app.state.settings,
+        )
+
     # ---------------------------------------------------------------- audit
 
     @app.get("/api/v1/audit/events", dependencies=[Depends(authenticate)])

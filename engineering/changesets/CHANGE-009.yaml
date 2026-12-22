@@ -1,0 +1,56 @@
+schema_version: 1
+id: CHANGE-009
+task: TASK-009
+owner: dsh-pi
+affected_entities:
+- MOD-INCIDENT
+- MOD-ORCHESTRATION
+- MOD-DASHBOARD
+- CONTRACT-INCIDENT-API
+- TASK-009
+write_scope:
+- README.md
+- docs/operations.md
+- docs/plans/TASK-009-machine-script-catalog.md
+- docs/plans/implementation/03-contracts/incident-api.md
+- src/aiops/api.py
+- src/aiops/machines.py
+- src/aiops/errors.py
+- dashboard/index.html
+- dashboard/app.js
+- tests/test_multi_user_machine.py
+- tests/test_pack_and_dashboard.py
+- engineering/tasks/TASK-009.yaml
+- engineering/tasks/TASK-009.json
+- engineering/changesets/CHANGE-009.yaml
+- engineering/changesets/CHANGE-009.json
+- engineering/changesets/CHANGE-009.baseline.json
+- engineering/evidence/EVIDENCE-011.yaml
+- engineering/evidence/RUN-*/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: CONTRACT-INCIDENT-API
+  version: v1
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1
