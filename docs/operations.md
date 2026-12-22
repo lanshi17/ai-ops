@@ -39,6 +39,8 @@ evidence.
 | `AIOPS_MACHINE_REGISTRY` | Incident API / Action Wrapper | Optional machine routing YAML; API syncs metadata on startup, Wrapper resolves target → machine manifest/transport; template [machines.example.yaml](../deploy/machines.example.yaml) |
 | `AIOPS_MACHINE_OFFLINE_SECONDS` | Incident API | Heartbeat freshness threshold for `online`/`offline` status; default 300 |
 | `AIOPS_MACHINE_ID` | Script inventory CLI | Optional default machine identifier written into inventory reports |
+| `AIOPS_INCIDENT_API_URL` | Machine report CLI | Optional default Incident API base URL for explicit `--upload`; default localhost:8080 |
+| `AIOPS_API_TOKEN` | Machine report CLI / API clients | Bearer token read from env name (never passed on CLI/logged); report upload uses it when `--upload` |
 | `AIOPS_WEBHOOK_TOKEN` | Webhook receivers | Falls back to `AIOPS_API_TOKEN` if unset |
 | `AIOPS_CALLBACK_SECRET` | Callback verification | Must match notification-hub `CALLBACK_SIGNING_SECRET` (or its fallback token) |
 | `AIOPS_CALLBACK_TOLERANCE_SECONDS` | Callback verification | Default 300 seconds |
@@ -175,6 +177,37 @@ curl -fsS -X POST -H "Authorization: Bearer $AIOPS_API_TOKEN" \
 curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
   http://127.0.0.1:8080/api/v1/machines/host-a/inventory
 ```
+
+For a complete machine onboarding report (script inventory + systemd/cron runtime
+binding audit), use the read-only report CLI. It resolves the machine manifest
+from `AIOPS_MACHINE_REGISTRY` when `--manifest` is omitted, prints a combined
+JSON report, and only sends an HTTP request when `--upload` is explicit. The
+Bearer token is read from the named environment variable (`--api-token-env`,
+default `AIOPS_API_TOKEN`), never from a CLI argument or output log:
+
+```bash
+.venv/bin/aiops-machine-report \
+  --machine-id host-a \
+  --machine-registry data/machines.yaml \
+  --policy data/scripts-inventory-policy.yaml \
+  --root ~/scripts --root /usr/local/bin \
+  --output data/host-a-report.json \
+  --upload --api-url http://127.0.0.1:8080
+```
+
+The combined report keeps the inventory schema version 1 fields and adds
+`inventory_ok`, `runtime_ok`, `runtime_bindings`, and combined `ok`. Exit codes:
+`0` report and optional upload succeeded; `1` report has inventory/runtime
+issues or the API rejected the upload (report is still written to `--output`);
+`2` usage/config/manifest/transport error. The API validates
+`runtime_bindings` (schema version 1, reference/classification counts,
+uncovered list) and stores the summary; systemd/cron units referencing missing
+or unmanaged script paths remain visible as `runtime_ok=false` until their
+owner-approved remediation or disposition. On the current control host the
+untracked `data/machines.yaml` registers `lanshi-ms-7d99` (aliases `local`,
+`localhost`) with the existing `data/scripts-manifest.yaml`; the real local
+report and runtime finding are under gitignored `data/` and are not copied into
+this repository.
 
 Incident creation accepts optional `machine_id`; if omitted, a target matching
 a registered machine ID/name/address/alias resolves to it. Unknown or disabled

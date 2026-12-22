@@ -9,7 +9,6 @@ outside version control while the logical reference remains traceable.
 from __future__ import annotations
 
 import hashlib
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,44 +16,11 @@ from typing import Any
 
 import yaml
 
+from ..script_paths import ScriptManifestError, expand_script_path
+
 ACTION_NAME_RE = re.compile(r"^[a-z][a-z0-9_.-]{0,63}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-_ENV_PATTERN = re.compile(
-    r"\$\{(?P<braced>[A-Za-z_][A-Za-z0-9_]*)(?::-(?P<default>[^}]*))?\}"
-    r"|\$(?P<plain>[A-Za-z_][A-Za-z0-9_]*)"
-)
 _RISK_LEVELS = {"low", "medium", "high", "critical"}
-
-
-class ScriptManifestError(ValueError):
-    """Raised when a script manifest is missing required fields or invalid."""
-
-
-def expand_script_path(value: Any, *, base_dir: Path | None = None) -> Path:
-    if not isinstance(value, str) or not value.strip():
-        raise ScriptManifestError("script path must be a non-empty string")
-    unresolved: list[str] = []
-
-    def replace(match: re.Match[str]) -> str:
-        name = match.group("braced") or match.group("plain")
-        resolved = os.environ.get(name)
-        if resolved is None or resolved == "":
-            default = match.group("default")
-            if default is not None:
-                return default
-            unresolved.append(name)
-            return match.group(0)
-        return resolved
-
-    expanded = _ENV_PATTERN.sub(replace, value)
-    if unresolved:
-        names = ", ".join(sorted(set(unresolved)))
-        raise ScriptManifestError(f"unresolved environment variable(s) in script path: {names}")
-    expanded = os.path.expanduser(expanded)
-    path = Path(expanded)
-    if not path.is_absolute():
-        path = (base_dir if base_dir is not None else Path.cwd()) / path
-    return path.resolve()
 
 
 def file_sha256(path: Path) -> str:

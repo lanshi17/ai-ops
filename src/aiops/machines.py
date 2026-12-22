@@ -33,6 +33,20 @@ INVENTORY_TOP_LEVEL_KEYS = {
     "scripts",
     "unreadable",
     "ok",
+    "inventory_ok",
+    "runtime_ok",
+    "runtime_bindings",
+}
+RUNTIME_BINDING_KEYS = {
+    "schema_version",
+    "generated_at",
+    "inventory",
+    "source_inventory",
+    "references_count",
+    "classification_counts",
+    "uncovered_references",
+    "references",
+    "ok",
 }
 
 
@@ -91,12 +105,22 @@ class MachineService:
     def _inventory_summary(inventory: MachineInventory | None) -> dict[str, Any] | None:
         if inventory is None:
             return None
+        report = inventory.report if isinstance(inventory.report, dict) else {}
+        runtime = report.get("runtime_bindings")
+        runtime_dict = runtime if isinstance(runtime, dict) else None
         return {
             "schema_version": inventory.schema_version,
             "generated_at": inventory.generated_at,
             "received_at": isoformat_z(inventory.received_at),
             "uploaded_by": inventory.uploaded_by,
             "ok": bool(inventory.ok),
+            "inventory_ok": report.get("inventory_ok", bool(inventory.ok)),
+            "runtime_ok": report.get("runtime_ok"),
+            "runtime_uncovered_count": (
+                len(runtime_dict.get("uncovered_references", []))
+                if runtime_dict is not None
+                else None
+            ),
             "counts": inventory.counts,
             "policy_categories": inventory.policy_categories,
             "policy": inventory.policy,
@@ -484,6 +508,96 @@ class MachineService:
         ok = payload.get("ok")
         if not isinstance(ok, bool):
             raise ApiError("VALIDATION_ERROR", "inventory ok must be a boolean")
+        inventory_ok = payload.get("inventory_ok", ok)
+        if not isinstance(inventory_ok, bool):
+            raise ApiError("VALIDATION_ERROR", "inventory_ok must be a boolean")
+        runtime_ok = payload.get("runtime_ok")
+        if runtime_ok is not None and not isinstance(runtime_ok, bool):
+            raise ApiError("VALIDATION_ERROR", "runtime_ok must be a boolean or null")
+        runtime_bindings = payload.get("runtime_bindings")
+        runtime_selected: dict[str, Any] | None = None
+        if runtime_bindings is not None:
+            if not isinstance(runtime_bindings, dict):
+                raise ApiError(
+                    "VALIDATION_ERROR", "runtime_bindings must be an object or null"
+                )
+            unknown_runtime = set(runtime_bindings) - RUNTIME_BINDING_KEYS
+            if unknown_runtime:
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "runtime_bindings contains unknown fields",
+                    details={"unknown": sorted(unknown_runtime)},
+                )
+            if runtime_bindings.get("schema_version") != 1:
+                raise ApiError(
+                    "VALIDATION_ERROR", "runtime_bindings schema_version must be 1"
+                )
+            runtime_binding_ok = runtime_bindings.get("ok")
+            if not isinstance(runtime_binding_ok, bool):
+                raise ApiError("VALIDATION_ERROR", "runtime_bindings ok must be a boolean")
+            references_count = runtime_bindings.get("references_count")
+            if (
+                isinstance(references_count, bool)
+                or not isinstance(references_count, int)
+                or references_count < 0
+            ):
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "runtime_bindings references_count must be a non-negative integer",
+                )
+            classification_counts = runtime_bindings.get("classification_counts")
+            if not isinstance(classification_counts, dict) or not all(
+                isinstance(key, str)
+                and isinstance(value, int)
+                and not isinstance(value, bool)
+                and value >= 0
+                for key, value in classification_counts.items()
+            ):
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "runtime_bindings classification_counts must map strings to non-negative integers",
+                )
+            uncovered_references = runtime_bindings.get("uncovered_references")
+            if not isinstance(uncovered_references, list) or not all(
+                isinstance(item, dict) for item in uncovered_references
+            ):
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "runtime_bindings uncovered_references must be a list of objects",
+                )
+            references = runtime_bindings.get("references", [])
+            if not isinstance(references, list) or not all(
+                isinstance(item, dict) for item in references
+            ):
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "runtime_bindings references must be a list of objects",
+                )
+            for optional_text_key in ("generated_at", "inventory", "source_inventory"):
+                value = runtime_bindings.get(optional_text_key)
+                if value is not None and not isinstance(value, str):
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        f"runtime_bindings {optional_text_key} must be a string or null",
+                    )
+            runtime_selected = {
+                "schema_version": 1,
+                "generated_at": runtime_bindings.get("generated_at"),
+                "inventory": runtime_bindings.get("inventory")
+                or runtime_bindings.get("source_inventory"),
+                "references_count": references_count,
+                "classification_counts": classification_counts,
+                "uncovered_references": uncovered_references,
+                "references": references,
+                "ok": runtime_binding_ok,
+            }
+            if runtime_ok is None:
+                runtime_ok = runtime_binding_ok
+            elif runtime_ok != runtime_binding_ok:
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "runtime_ok does not match runtime_bindings ok",
+                )
         generated_at = payload.get("generated_at")
         if generated_at is not None and not isinstance(generated_at, str):
             raise ApiError("VALIDATION_ERROR", "inventory generated_at must be a string")
@@ -502,6 +616,9 @@ class MachineService:
             "scripts": payload.get("scripts", []),
             "unreadable": payload.get("unreadable", []),
             "ok": ok,
+            "inventory_ok": inventory_ok,
+            "runtime_ok": runtime_ok,
+            "runtime_bindings": runtime_selected,
         }
         return selected
 

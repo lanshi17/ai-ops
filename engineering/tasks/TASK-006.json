@@ -1,0 +1,24 @@
+{
+  "acceptance": [
+    "aiops-machine-report 按机器 ID/注册表解析清单，生成合并只读报告并支持显式上传；退出码 0/1/2 与负向控制明确。",
+    "机器 inventory API 支持可选 runtime_bindings/inventory_ok/runtime_ok 校验与摘要，旧直接 inventory 上报兼容。",
+    "当前控制机通过未入库 data/machines.yaml 注册，真实报告上传/读回，机器目标经 SHA-256 路由执行只读 Action；不读密钥文件、不执行副作用脚本。",
+    "测试、文档、任务记录、证据与完整验证同步。"
+  ],
+  "changeset": "CHANGE-006",
+  "id": "TASK-006",
+  "objective": "提供只读机器脚本盘点+systemd/cron 运行时绑定报告 CLI 与上报 API 扩展，并将当前控制机实际注册、上报盘点报告、通过机器目标执行只读脚本。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-CORE",
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "MOD-DASHBOARD",
+    "CONTRACT-INCIDENT-API",
+    "TASK-006"
+  ],
+  "type": "feature"
+}

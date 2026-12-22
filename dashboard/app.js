@@ -380,8 +380,13 @@
       row.appendChild(statusCell);
       row.appendChild(element("td", formatTime(machine.last_seen_at)));
       var inventory = machine.latest_inventory;
+      var runtimeSuffix = "";
+      if (inventory && inventory.runtime_ok === true) runtimeSuffix = " · runtime 一致";
+      if (inventory && inventory.runtime_ok === false) {
+        runtimeSuffix = " · runtime 异常(" + String(inventory.runtime_uncovered_count || 0) + ")";
+      }
       var inventoryText = inventory
-        ? ((inventory.ok ? "一致" : "异常") + " · managed " + ((inventory.counts || {}).managed || 0))
+        ? ((inventory.ok ? "一致" : "异常") + " · managed " + ((inventory.counts || {}).managed || 0) + runtimeSuffix)
         : "-";
       row.appendChild(element("td", inventoryText));
       tbody.appendChild(row);

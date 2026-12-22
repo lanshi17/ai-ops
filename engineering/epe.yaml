@@ -23,6 +23,7 @@ managed:
     - src/aiops/models.py
     - src/aiops/platform_audit.py
     - src/aiops/schemas.py
+    - src/aiops/script_paths.py
     - src/aiops/security.py
     - src/aiops/state_machine.py
     - src/aiops/validation_samples.py
@@ -33,6 +34,7 @@ managed:
     MOD-ORCHESTRATION:
     - src/aiops/action_wrapper
     - src/aiops/machine_config.py
+    - src/aiops/machine_report.py
     - src/aiops/machines.py
     - src/aiops/runtime_binding.py
     - src/aiops/script_inventory.py

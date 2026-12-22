@@ -24,6 +24,15 @@ DEFAULT_CRON_DIRS = (
     "/etc/cron.monthly",
 )
 SYSTEM_BINARY_PREFIXES = ("/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/")
+LOCAL_SCRIPT_PREFIXES = (
+    "/home/",
+    "/root/",
+    "/tmp/",
+    "/usr/local/",
+    "/mnt/data/",
+    "/opt/",
+    "/srv/",
+)
 SCRIPT_SUFFIXES = {".sh", ".bash", ".zsh", ".py", ".mjs"}
 EXEC_RE = re.compile(r"^\s*(ExecStart|ExecStop|ExecReload)\s*=\s*(.*)$")
 
@@ -33,7 +42,7 @@ def _is_path_candidate(token: str) -> bool:
         return False
     if token.startswith(SYSTEM_BINARY_PREFIXES):
         return False
-    return True
+    return token.startswith(LOCAL_SCRIPT_PREFIXES)
 
 
 def _looks_like_script(path: Path) -> bool:
@@ -48,13 +57,7 @@ def _looks_like_script(path: Path) -> bool:
     return False
 
 
-def _load_inventory_map(path: Path) -> dict[str, str]:
-    try:
-        document = json.loads(path.read_text(encoding="utf-8"))
-    except OSError as exc:
-        raise ValueError(f"unable to read inventory JSON {path}: {exc}") from exc
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"inventory JSON is invalid: {exc}") from exc
+def inventory_map_from_document(document: dict[str, Any]) -> dict[str, str]:
     scripts = document.get("scripts")
     if not isinstance(scripts, list):
         raise ValueError("inventory JSON is missing scripts list")
@@ -62,7 +65,33 @@ def _load_inventory_map(path: Path) -> dict[str, str]:
     for item in scripts:
         if isinstance(item, dict) and isinstance(item.get("path"), str):
             mapping[item["path"]] = str(item.get("status") or "unknown")
+    manifest_scripts = document.get("manifest_scripts")
+    if isinstance(manifest_scripts, list):
+        manifest_status = {
+            "ok": "managed",
+            "unverified": "managed",
+            "drift": "managed_drift",
+            "missing": "missing_path",
+            "unreadable": "unreadable",
+        }
+        for item in manifest_scripts:
+            if not isinstance(item, dict) or not isinstance(item.get("path"), str):
+                continue
+            status = str(item.get("status") or "unknown")
+            mapping[item["path"]] = manifest_status.get(status, status)
     return mapping
+
+
+def _load_inventory_map(path: Path) -> dict[str, str]:
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ValueError(f"unable to read inventory JSON {path}: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"inventory JSON is invalid: {exc}") from exc
+    if not isinstance(document, dict):
+        raise ValueError("inventory JSON root must be an object")
+    return inventory_map_from_document(document)
 
 
 def _collect_references(
@@ -170,6 +199,21 @@ def audit_runtime_bindings(
 ) -> dict[str, Any]:
     inventory_file = Path(inventory_path).expanduser().resolve()
     inventory = _load_inventory_map(inventory_file)
+    return audit_runtime_bindings_from_map(
+        inventory,
+        unit_dirs=unit_dirs,
+        cron_dirs=cron_dirs,
+        inventory_label=str(inventory_file),
+    )
+
+
+def audit_runtime_bindings_from_map(
+    inventory: dict[str, str],
+    *,
+    unit_dirs: Sequence[str | Path] | None = None,
+    cron_dirs: Sequence[str | Path] | None = None,
+    inventory_label: str = "<inline>",
+) -> dict[str, Any]:
     references = _collect_references(unit_dirs, cron_dirs)
     seen: dict[tuple[str, str], dict[str, Any]] = {}
     for reference in references:
@@ -185,12 +229,21 @@ def audit_runtime_bindings(
         item
         for item in deduped
         if item["inventory_classification"]
-        in {"script_not_in_inventory", "missing_path", "symlink_other"}
+        in {
+            "script_not_in_inventory",
+            "missing_path",
+            "symlink_other",
+            "unmanaged",
+            "managed_drift",
+            "managed_unverified",
+            "managed_invalid",
+            "unreadable",
+        }
     ]
     return {
         "schema_version": 1,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "inventory": str(inventory_file),
+        "inventory": inventory_label,
         "references_count": len(deduped),
         "classification_counts": dict(
             sorted(Counter(item["inventory_classification"] for item in deduped).items())

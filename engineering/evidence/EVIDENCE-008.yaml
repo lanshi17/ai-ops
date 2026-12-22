@@ -1,0 +1,112 @@
+schema_version: 1
+id: EVIDENCE-008
+run_id: RUN-20261222-task006
+task_id: TASK-006
+changeset_id: CHANGE-006
+target_entities:
+- MOD-CORE
+- MOD-INCIDENT
+- MOD-ORCHESTRATION
+- MOD-DASHBOARD
+- CONTRACT-INCIDENT-API
+- TASK-006
+checker: pytest
+checker_version: 9.2.0
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T11:46:22Z'
+finished_at: '2026-12-22T11:46:27Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: ab649fc53f250a80fa4ed6b26c33dcf736d24bec69889e65ae96988702e19559
+  - path: dashboard/app.js
+    sha256: c8689bef7e64f501deba0618dad9fcf342d2fe91eb0fd2bf7d05a32e54150f90
+  - path: docs/operations.md
+    sha256: 725537069b4c8294e8a34f51c17849052ff1f35a8fec6893284d9f4d1b30b21d
+  - path: docs/plans/implementation/03-contracts/incident-api.md
+    sha256: 74edb4c3975c7c2842fc38bea485baac83f8dfa9b0bccacc8b958a0af8cb758d
+  - path: engineering/epe.yaml
+    sha256: dba91d41f48aee0a74da2d29dac27a618209c743f8589fd9a90ac92d503eae62
+  - path: pyproject.toml
+    sha256: acf739d5fa959feb65bb80456def6679e7f388702600ba5eee3a9d6e0305f95e
+  - path: src/aiops/action_wrapper/script_manifest.py
+    sha256: 69d0cfa84db62481b0245bdc6b0f9f68d9cd2c0f3dcd6acd6228b32cad988c9b
+  - path: src/aiops/machine_config.py
+    sha256: c7f7d5d469379ed565068c2488f8e212a5b87967121cbbe0d16486732f0e36d6
+  - path: src/aiops/machine_report.py
+    sha256: bdcf314f908fce489a54e2e872026c5a0a0bb669f0ce79206aad19d71ff99ff5
+  - path: src/aiops/machines.py
+    sha256: 13492ad85911d93bf4028fca90da04f7523b9feddd2850e7e585eab2282709fd
+  - path: src/aiops/runtime_binding.py
+    sha256: 2b9757a1fa2bdc5be47d33048333a320e0953a00d506d32abf02eb39a4024294
+  - path: src/aiops/script_inventory.py
+    sha256: 7d7b1030d82876eea4ec92f41e58a66fca3a3ddc1c90f0b52b503ba0e0e19538
+  - path: src/aiops/script_paths.py
+    sha256: feac65f9c8d03012d3ebbc01aa6f355dc1c90897544d7280babb2f2fe40ecf0b
+  - path: src/aiops/security.py
+    sha256: 716f5ec9e07524ea6c9db79b322e23e075e48f803de14375b494bcb97bfaec93
+  - path: tests/test_machine_reporting.py
+    sha256: 21531295c7eaf8fd2e595d7e14e8db3e7e187afa018e7d7b91bbbbec95b70b52
+  - path: tests/test_multi_user_machine.py
+    sha256: ab79755252dfa4a888a0b82e6bc21e6efbb339bac43cd8b98c9bfdd85ffdb59e
+  digest: 32f42fdce410f212c7502575ec7eb6f61091fb5e655950f80101f9b18693ce49
+artifacts:
+- path: data/full-pytest-task006.log
+  sha256: 3be9225b2f276fa62fdae7398eac724ab09469326fc02413c849c74dd9ed9e2d
+  ephemeral: false
+- path: data/focused-task006.log
+  sha256: a587501b06aa203f5330536c01a6ac0bc891745b4bda275beef1ddacc7823b7d
+  ephemeral: false
+- path: data/machine-real-task006.log
+  sha256: f840fd2b926a4da9809a911f88f4f16615bf30be2e03203fc077909563f8328b
+  ephemeral: false
+- path: data/local-onboarding-task006.log
+  sha256: f21352948a77ceb548a5e227ef09124d292e5acd8f357a2749b6e7c86abb1e0f
+  ephemeral: false
+- path: data/local-machine-report.json
+  sha256: a968c4c06dff2275b9417a50573ea9a2c22662c3e1ea1ed5970401b10faaae4d
+  ephemeral: false
+- path: data/local-machine-onboard-check.json
+  sha256: c2e181d8fd1890313a7525bb7fd74aca5f15cc2f74a9f7b0e4852db2549457ca
+  ephemeral: false
+- path: data/local-machine-runtime-finding.json
+  sha256: 752b32551cdcb6d0fef537bcc4d87c178abecc9a6db4d4748fb83afe2710e866
+  ephemeral: false
+- path: data/local-machine-wrapper-mihomo-upgrade-check.json
+  sha256: 0993f14ba25a530979d6552713501529023654cbba16a2dd245dae3c72d916cb
+  ephemeral: false
+- path: data/local-machine-actions.json
+  sha256: 1123e20590e196977cbce23174e40d98eb02e4262a1a283708fc63e0c1a8efaf
+  ephemeral: false
+- path: data/docs-check-task006.log
+  sha256: fda8dc7f5269346aee658a4873ed73909e62566506247238e3635a06f26d8b31
+  ephemeral: false
+- path: data/epe-check-task006.txt
+  sha256: cc14f20462c735718a98f1a0e79260dd5b5829a352b6704cad21938879209151
+  ephemeral: false
+- path: data/epe-verify-task006.txt
+  sha256: 65b4dcc3f6689e3266032ad90d6f5b4f21d9d6c2564ff4e7e763bfd0b7d2635b
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: local SQLite onboarding on data/aiops.db; temporary API token from shell env,
+    not recorded; read-only systemd/cron audit; no secret files read; local machine
+    runtime finding logged (1 uncovered missing_path)
+provenance:
+  commit: 181453f5327dc2724b30e218c78e70696f3cea9e
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

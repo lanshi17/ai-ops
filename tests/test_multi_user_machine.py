@@ -448,6 +448,71 @@ def test_machine_inventory_upload_and_heartbeat(tmp_path, capsys):
             assert detail["status"] == "online"
             assert detail["latest_inventory"]["counts"]["scanned"] == 2
 
+            runtime_bindings = {
+                "schema_version": 1,
+                "generated_at": "2026-12-22T11:30:00Z",
+                "inventory": "machine:host-inv",
+                "references_count": 1,
+                "classification_counts": {"managed": 1},
+                "uncovered_references": [],
+                "references": [{"source_type": "systemd", "script_path_candidate": "/x.sh"}],
+                "ok": True,
+            }
+            with_runtime = dict(
+                report,
+                runtime_bindings=runtime_bindings,
+                inventory_ok=True,
+                runtime_ok=True,
+                ok=True,
+            )
+            runtime_upload = client.post(
+                "/api/v1/machines/host-inv/inventory",
+                json=with_runtime,
+                headers=headers,
+            )
+            assert runtime_upload.status_code == 200, runtime_upload.text
+            runtime_summary = runtime_upload.json()["inventory_summary"]
+            assert runtime_summary["runtime_ok"] is True
+            assert runtime_summary["runtime_uncovered_count"] == 0
+            runtime_fetch = client.get(
+                "/api/v1/machines/host-inv/inventory", headers=headers
+            ).json()
+            assert runtime_fetch["inventory"]["runtime_bindings"]["ok"] is True
+
+            bad_runtime_version = dict(
+                with_runtime,
+                runtime_bindings=dict(runtime_bindings, schema_version=2),
+            )
+            assert client.post(
+                "/api/v1/machines/host-inv/inventory",
+                json=bad_runtime_version,
+                headers=headers,
+            ).status_code == 422
+            bad_runtime_unknown = dict(
+                with_runtime,
+                runtime_bindings=dict(runtime_bindings, unexpected="x"),
+            )
+            assert client.post(
+                "/api/v1/machines/host-inv/inventory",
+                json=bad_runtime_unknown,
+                headers=headers,
+            ).status_code == 422
+            bad_runtime_flag = dict(with_runtime, runtime_ok=False)
+            assert client.post(
+                "/api/v1/machines/host-inv/inventory",
+                json=bad_runtime_flag,
+                headers=headers,
+            ).status_code == 422
+            bad_runtime_uncovered = dict(
+                with_runtime,
+                runtime_bindings=dict(runtime_bindings, uncovered_references="not-a-list"),
+            )
+            assert client.post(
+                "/api/v1/machines/host-inv/inventory",
+                json=bad_runtime_uncovered,
+                headers=headers,
+            ).status_code == 422
+
             mismatch = dict(report, machine_id="other")
             assert client.post(
                 "/api/v1/machines/host-inv/inventory", json=mismatch, headers=headers

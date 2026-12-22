@@ -35,6 +35,7 @@ aiops-incident-api = "aiops.main:run"
 aiops-action = "aiops.action_wrapper.__main__:main"
 aiops-scripts = "aiops.script_inventory:main"
 aiops-runtime-audit = "aiops.runtime_binding:main"
+aiops-machine-report = "aiops.machine_report:main"
 aiops-openclaw = "aiops.ai.adapter:main"
 
 [tool.setuptools]

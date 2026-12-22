@@ -9,8 +9,8 @@ from typing import Any
 
 import yaml
 
-from .action_wrapper.script_manifest import ScriptManifestError, expand_script_path
 from .runners.base import HOST_RE
+from .script_paths import ScriptManifestError, expand_script_path
 
 MACHINE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
 ENVIRONMENT_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
