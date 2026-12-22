@@ -374,6 +374,8 @@ def test_agent_container_assets_and_dockerfile_are_read_only_safe():
     dockerfile = (REPO / "deploy" / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY deploy/agent/entrypoint.sh /app/deploy/agent/entrypoint.sh" in dockerfile
     assert "chmod +x /app/deploy/entrypoint.sh /app/deploy/agent/entrypoint.sh" in dockerfile
+    assert "RUN python -m venv --copies --system-site-packages /app/.venv" in dockerfile
+    assert 'ENV PATH="/app/.venv/bin:' in dockerfile
     assert "USER aiops" in dockerfile
     dockerignore = (REPO / ".dockerignore").read_text(encoding="utf-8")
     for line in ("data", ".env", "*.env", "linxi-chat-secrets.env"):
@@ -387,6 +389,7 @@ def test_agent_container_assets_and_dockerfile_are_read_only_safe():
     assert service["build"]["dockerfile"] == "deploy/Dockerfile"
     assert service["command"] == ["/app/deploy/agent/entrypoint.sh"]
     assert service["env_file"] == ["../../data/agent.env"]
+    assert service["user"] == "${AIOPS_AGENT_UID:-1000}:${AIOPS_AGENT_GID:-1000}"
     assert service["read_only"] is True
     assert "ALL" in service["cap_drop"]
     assert "no-new-privileges:true" in service["security_opt"]

@@ -1,0 +1,19 @@
+schema_version: 1
+id: TASK-029
+type: feature
+objective: 完成 TASK-025 阶段 3 容器验证：修复镜像 Python 被宿主 /usr/local/bin 挂载遮挡问题，实际构建并只读运行子容器向 Railway 上报。
+acceptance:
+- Dockerfile 在 /app/.venv 创建 copy-based venv 并优先 PATH，避免 /usr/local/bin 等只读挂载遮挡 Python；entrypoint 复制/权限/非 root 保持。
+- Compose 示例增加 UID/GID 映射与用户 systemd 挂载；README/operations 记录 UID/GID、/app/.venv、运行时引用路径挂载注意事项。
+- 本地代理配置下 docker build 成功；compose example config 成功；实际容器运行（read_only/tmpfs/cap_drop ALL/no-new-privileges/无 docker socket/uid 1000/全部 roots/systemd/cron/引用路径只读挂载）上报 report+heartbeat。
+- 容器上报 120/18/0/102/1、manifest_ok 21、catalog 21、masked findings 4、snapshot_id 4、history total 4、diff 3→4 unchanged、online；真实 HOME 下 runtime refs 12/uncovered 3 与宿主一致；记录验证产生的 11 个 Railway Incidents 未自行关闭。
+- 全量 pytest/聚焦/文档检查/Compose/EPE verify 并提交；lab 实机留待后续。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-025
+- TASK-029
+changeset: CHANGE-029
+status: planned
+revision: 1

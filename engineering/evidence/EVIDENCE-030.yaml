@@ -1,0 +1,80 @@
+schema_version: 1
+id: EVIDENCE-030
+run_id: RUN-20261222-task029
+task_id: TASK-029
+changeset_id: CHANGE-029
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-025
+- TASK-029
+checker: docker+pytest+railway-container-e2e
+checker_version: docker-cli/railway-cli-5.77.2
+command:
+- docker
+- compose
+- -f
+- data/agent.compose.local.yml
+- run
+- --rm
+- aiops-agent
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T16:03:00Z'
+finished_at: '2026-12-22T16:03:30Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: deploy/Dockerfile
+    sha256: 21bbcf515a5936ff71b8ecca0fd244b85f853bb85d38ac6301c3b3f3a8bba8ff
+  - path: deploy/agent/README.md
+    sha256: 863ec9f9e75f0f506ad742d964d2b74f90722b5091d020f2b21011a7b90a785d
+  - path: deploy/agent/docker-compose.example.yml
+    sha256: 72e24fddb3b964f16720b74b6d0d3fe5bbe48bbc31422db380841ab9f1df5ffc
+  - path: docs/operations.md
+    sha256: e49c69f685591d90589411afb55b1344d3b8ea97f749cafd7f731503ee7d7c57
+  - path: docs/plans/TASK-025-parent-child-container-plan.md
+    sha256: c3cc9a3c90e6937398e1619bf9bdf6f421d29b6101f0525511acd9eb36d5f168
+  - path: tests/test_machine_agent.py
+    sha256: 19ed658772161c99e9915a1194e84bfad10fb0556d6849355432ebf78a136718
+  digest: 897d7cc0bf5a9897815b2a47319d0f7ffa33d685812b6267defa0736358f6421
+artifacts:
+- path: data/full-pytest-task029.log
+  sha256: 2f003b3098951590fca1463a1c53b59415998de06139b3c0de869dca4b076704
+  ephemeral: false
+- path: data/focused-task029.log
+  sha256: 3853a46d04285a9161f9a435081809172afba3e2cd93d869d514c38c19b97737
+  ephemeral: false
+- path: data/railway-lanshi-dev-container-events.jsonl
+  sha256: 3dd01880e8145ba325941230d7351f9cb1dc8293dbe4e254a01ce5554022f3f0
+  ephemeral: false
+- path: data/railway-lanshi-dev-container-check.json
+  sha256: 58518b89f13d9daa275d37eb8b06bab614d46a0aeff2e709448dae5564d5a313
+  ephemeral: false
+- path: data/docker-build-task029c.log
+  sha256: 0d738bff46c86c9ebdf32dda39ee44f9c02dc177bdb3d1a48343773eb9ae439a
+  ephemeral: false
+- path: data/docs-check-task029.log
+  sha256: 72296a60bbd3866f36a1e882943e92ff1f95db5a60b8aa6da230efc49d5eea6a
+  ephemeral: false
+- path: data/epe-check-task029.txt
+  sha256: a825784ce2758b349f7fc3dbd12d7a426d77dd90da39352e652e286f00b051c2
+  ephemeral: false
+- path: data/epe-verify-task029.txt
+  sha256: e023364b251e928c994c2b039cb74164397dbae584c97cd2046369147c9f9c60
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  note: local Docker build with proxy config succeeded; child container read-only
+    mounts uploaded snapshot 4 to Railway; runtime refs 12/uncovered 3 matches host
+    real HOME; extra Railway incidents from verification left untouched; no tokens/proxy
+    configs in evidence
+provenance:
+  commit: 68ec83f03e899662df95a46f6516a70eba2319e4
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

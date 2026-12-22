@@ -43,6 +43,22 @@ container runs with a read-only root filesystem, `/tmp` tmpfs, all capabilities
 dropped, and `no-new-privileges`; it does not mount the Docker socket and does
 not enable privileged mode.
 
+The example runs as numeric user `${AIOPS_AGENT_UID:-1000}:${AIOPS_AGENT_GID:-1000}`
+so host-local `0600`/`0700` script directories can be read while root-owned
+`0600` files still report PermissionError. Set `AIOPS_AGENT_UID`/`AIOPS_AGENT_GID`
+in the shell (or compose `.env`) to match the host user if different. The image
+puts a copy-based Python venv at `/app/.venv` and PATH resolves that first, so
+mounting host `/usr/local/bin`, `/opt`, `/srv` or `/home` roots read-only does
+not hide the agent's Python interpreter.
+
+The `${HOME}/.config/systemd/user` read-only mount is optional; remove it if
+the host has no user systemd unit directory.
+
+If systemd/cron units reference files outside the manifest `roots` (for example
+a symlink target or a tool path), add those paths read-only as well so runtime
+audit classifications match the host; do not mount a broad `/opt` or `/usr`
+over the image if it would shadow `/app`, `/usr/bin`, or `/usr/lib`.
+
 ## Run and verify
 
 ```bash

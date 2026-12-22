@@ -14,6 +14,10 @@ RUN groupadd --system aiops \
 COPY pyproject.toml README.md ./
 COPY src ./src
 RUN pip install --no-cache-dir .
+# Keep a copy-based venv outside commonly bind-mounted host roots (/usr/local,
+# /opt, /srv, /home): host script mounts may shadow those image paths.
+RUN python -m venv --copies --system-site-packages /app/.venv
+ENV PATH="/app/.venv/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 COPY migrations ./migrations
 COPY dashboard ./dashboard

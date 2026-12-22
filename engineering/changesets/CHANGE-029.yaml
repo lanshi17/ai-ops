@@ -1,0 +1,52 @@
+schema_version: 1
+id: CHANGE-029
+task: TASK-029
+owner: dsh-pi
+affected_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-025
+- TASK-029
+write_scope:
+- deploy/Dockerfile
+- deploy/agent/docker-compose.example.yml
+- deploy/agent/README.md
+- docs/operations.md
+- docs/plans/TASK-025-parent-child-container-plan.md
+- docs/plans/TASK-029-child-container-run.md
+- tests/test_machine_agent.py
+- engineering/tasks/TASK-029.yaml
+- engineering/tasks/TASK-029.json
+- engineering/changesets/CHANGE-029.yaml
+- engineering/changesets/CHANGE-029.json
+- engineering/changesets/CHANGE-029.baseline.json
+- engineering/evidence/EVIDENCE-030.yaml
+- engineering/evidence/RUN-*/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+- data/railway-parent.env
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

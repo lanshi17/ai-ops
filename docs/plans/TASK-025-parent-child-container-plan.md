@@ -187,6 +187,17 @@ Railway 项目 `unified-aiops` 已创建并链接；本文件确定拓扑、目�
   `/actions` 21（inventory_report）、`/inventory/history` 2。子容器 Compose
   使用真实本地 env 配置校验通过；实际 Docker 镜像构建因当前沙箱网络限制
   尚未执行，`lab` 实机容器待后续阶段。
+- 阶段 3（容器验证补全）：在配置本地代理后成功构建镜像
+  `unified-aiops-agent:local-task029`；为兼容宿主 `/usr/local/bin` 等只读挂载，
+  Dockerfile 在 `/app/.venv` 建立复制型 venv 并优先写入 PATH；Compose 示例
+  增加宿主 UID/GID 与用户 systemd 目录挂载。以真实只读挂载（全部 15 个
+  manifest roots、systemd/cron 目录及其引用路径）运行容器成功上报：
+  120/18/0/102/1、manifest_ok 21、catalog 21、masked findings 4，快照 4，
+  diff 3→4 无变更、心跳 online。容器以真实 HOME 扫描用户 systemd 单元，
+  得到 runtime refs 12/uncovered 3（clipboard 缺失路径、archive-pack 与
+  jupyter 脚本未纳管）；此前宿主测试因 HOME 被 harness 指向临时目录未扫描
+  用户单元，故该差异已如实记录，Railway 上新增的 script-audit Incident
+  需仓库所有者评审/处置。`lab` 实机容器仍待后续阶段。
 
 ## 验收条件（实施阶段）
 

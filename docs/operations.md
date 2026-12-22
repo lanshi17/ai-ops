@@ -829,6 +829,16 @@ at `AIOPS_AGENT_REPORT_INTERVAL_SECONDS` (default 1800), stopping cleanly on
 SIGTERM/SIGINT. `AIOPS_PROD_SCRIPTS_ENABLED=false` and the container boundary
 keep all script execution/approval local and separate.
 
+The image keeps a copy-based Python venv at `/app/.venv` (PATH priority) so
+bind-mounting host script roots such as `/usr/local/bin` read-only does not
+hide the container's Python interpreter. The compose example runs as
+`${AIOPS_AGENT_UID:-1000}:${AIOPS_AGENT_GID:-1000}` to match host file
+permissions, and mounts `${HOME}/.config/systemd/user` read-only alongside the
+system-level unit/cron directories. If systemd/cron units reference files
+outside the manifest `roots`, mount those paths read-only too (without
+shadowing `/app`, `/usr/bin` or `/usr/lib`) so runtime classifications match
+the host.
+
 Use a least-privilege agent user instead of the Railway service token on the
 machine: create an `operator` user with `machine_scope: ["lanshi-dev"]` (or
 `["lab"]`) via `POST /api/v1/users` and create its token via

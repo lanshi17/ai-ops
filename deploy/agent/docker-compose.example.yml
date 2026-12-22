@@ -14,6 +14,9 @@ services:
       dockerfile: deploy/Dockerfile
     image: unified-aiops-agent:local
     restart: unless-stopped
+    # Match the host user so local 0600/0700 script dirs stay readable and
+    # root-owned 0600 files remain PermissionError.
+    user: "${AIOPS_AGENT_UID:-1000}:${AIOPS_AGENT_GID:-1000}"
     command: ["/app/deploy/agent/entrypoint.sh"]
     env_file:
       - ../../data/agent.env
@@ -30,6 +33,7 @@ services:
       - /etc/cron.daily:/etc/cron.daily:ro
       - /etc/cron.weekly:/etc/cron.weekly:ro
       - /etc/cron.monthly:/etc/cron.monthly:ro
+      - ${HOME}/.config/systemd/user:${HOME}/.config/systemd/user:ro
       # Example script roots; add all manifest `roots` read-only here.
       - /home/lanshi/scripts:/home/lanshi/scripts:ro
       - /usr/local/bin:/usr/local/bin:ro
