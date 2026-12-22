@@ -496,6 +496,9 @@
       if (inventory && inventory.secret_ok === false) {
         runtimeSuffix += " · secret 发现(" + String(inventory.secret_findings_count || 0) + ")";
       }
+      if (inventory && Number(inventory.unreadable_count || 0) > 0) {
+        runtimeSuffix += " · unreadable " + String(inventory.unreadable_count);
+      }
       var inventoryText = inventory
         ? ((inventory.ok ? "一致" : "异常") + " · managed " + ((inventory.counts || {}).managed || 0) + runtimeSuffix)
         : "-";
@@ -605,6 +608,7 @@
     });
     renderMachineRuntime(scriptData);
     renderMachineSecrets(scriptData);
+    renderMachineInventoryNotes(scriptData);
     renderMachineScripts(scriptData);
   }
 
@@ -624,6 +628,22 @@
     byId("machine-secret-findings").textContent = scan
       ? (findings.length ? JSON.stringify(findings, null, 2) : "未发现内联凭据")
       : "未执行凭据扫描";
+  }
+
+  function renderMachineInventoryNotes(scriptData) {
+    var notes = {
+      unreadable: scriptData && Array.isArray(scriptData.unreadable) ? scriptData.unreadable : [],
+      unreadable_policy_categories: scriptData && scriptData.unreadable_policy_categories
+        ? scriptData.unreadable_policy_categories
+        : {},
+      duplicate_groups: scriptData && Array.isArray(scriptData.duplicate_groups)
+        ? scriptData.duplicate_groups
+        : []
+    };
+    var hasNotes = notes.unreadable.length > 0 || notes.duplicate_groups.length > 0;
+    byId("machine-inventory-notes").textContent = hasNotes
+      ? JSON.stringify(notes, null, 2)
+      : "无不可读文件或重复组";
   }
 
   function renderMachineScripts(data) {
@@ -695,6 +715,7 @@
       );
       renderMachineRuntime(data);
       renderMachineSecrets(data);
+      renderMachineInventoryNotes(data);
       renderMachineScripts(data);
     } catch (error) {
       byId("machine-script-total").textContent = "脚本加载失败: " + error.message;

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from aiops import script_inventory as inventory_module
 from aiops.action_wrapper import (
     EXIT_EXECUTION_FAILED,
     EXIT_OK,
@@ -512,6 +513,94 @@ def test_explicit_policy_disposition_overrides_duplicate_copy_classification(tmp
         "dev_tooling": 1,
         "security_blocked": 1,
     }
+
+
+def test_unreadable_scripts_can_match_policy_dispositions(tmp_path, capsys, monkeypatch):
+    root = tmp_path / "root"
+    root.mkdir()
+    protected = root / "protected.py"
+    protected.write_text("print('unreadable to current user')\n", encoding="utf-8")
+    readable = root / "readable.sh"
+    readable.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    real_sha = inventory_module.file_sha256
+
+    def fake_sha(path: Path) -> str:
+        if Path(path).name == "protected.py":
+            raise PermissionError("permission denied")
+        return real_sha(path)
+
+    monkeypatch.setattr(inventory_module, "file_sha256", fake_sha)
+    policy = write_manifest(
+        tmp_path / "policy.yaml",
+        {
+            "schema_version": 1,
+            "exclude": [
+                {
+                    "pattern": str(protected),
+                    "category": "root_owned_dependency",
+                    "reason": "root-owned dependency; unreadable to platform user",
+                }
+            ],
+        },
+    )
+    assert inventory_main(["--policy", str(policy), "--root", str(root)]) == 0
+    inventory = json.loads(capsys.readouterr().out)
+    assert inventory["counts"]["unreadable"] == 1
+    assert inventory["counts"]["managed"] == 0
+    assert inventory["unreadable_policy_categories"] == {
+        "root_owned_dependency": 1
+    }
+    assert inventory["unreadable"] == [
+        {
+            "path": str(protected.resolve()),
+            "error": "PermissionError",
+            "policy_category": "root_owned_dependency",
+            "policy_reason": "root-owned dependency; unreadable to platform user",
+        }
+    ]
+
+
+def test_duplicate_groups_annotate_reviewed_and_unreviewed_paths(tmp_path, capsys):
+    root = tmp_path / "root"
+    root.mkdir()
+    first = root / "first.sh"
+    second = root / "second.sh"
+    content = "#!/usr/bin/env bash\necho duplicate\n"
+    first.write_text(content, encoding="utf-8")
+    second.write_text(content, encoding="utf-8")
+    policy = write_manifest(
+        tmp_path / "policy.yaml",
+        {
+            "schema_version": 1,
+            "exclude": [
+                {
+                    "pattern": str(first),
+                    "category": "duplicate_copy",
+                    "reason": "reviewed copy",
+                },
+                {
+                    "pattern": str(second),
+                    "category": "duplicate_copy",
+                    "reason": "reviewed copy",
+                },
+            ],
+        },
+    )
+    assert inventory_main(["--policy", str(policy), "--root", str(root)]) == 0
+    inventory = json.loads(capsys.readouterr().out)
+    assert inventory["counts"]["duplicate"] == 0
+    assert inventory["counts"]["ignored"] == 2
+    assert inventory["counts"]["duplicate_groups"] == 1
+    assert inventory["counts"]["unreviewed_duplicate_groups"] == 0
+    group = inventory["duplicate_groups"][0]
+    assert group["paths"] == sorted([str(first.resolve()), str(second.resolve())])
+    assert group["managed_paths"] == []
+    assert group["unreviewed_paths"] == []
+    assert len(group["dispositioned_paths"]) == 2
+    assert all(
+        item["policy_category"] == "duplicate_copy"
+        for item in group["dispositioned_paths"]
+    )
 
 
 def test_runtime_binding_audit_detects_uncovered_and_classifies_references(tmp_path, capsys):

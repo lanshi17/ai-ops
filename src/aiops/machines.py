@@ -38,6 +38,7 @@ INVENTORY_TOP_LEVEL_KEYS = {
     "roots",
     "counts",
     "policy_categories",
+    "unreadable_policy_categories",
     "manifest_scripts",
     "duplicate_groups",
     "scripts",
@@ -73,6 +74,7 @@ SECRET_SCAN_KEYS = {
 }
 SECRET_FINDING_KEYS = {"path", "line", "kind", "key", "severity", "fingerprint"}
 SECRET_UNREADABLE_KEYS = {"path", "error_type"}
+UNREADABLE_KEYS = {"path", "error", "policy_category", "policy_reason"}
 
 
 def _clean_text(value: Any, field_name: str, *, max_length: int = 256) -> str:
@@ -161,6 +163,12 @@ class MachineService:
             ),
             "counts": inventory.counts,
             "policy_categories": inventory.policy_categories,
+            "unreadable_count": len(report.get("unreadable", []))
+            if isinstance(report.get("unreadable"), list)
+            else None,
+            "unreadable_policy_categories": report.get(
+                "unreadable_policy_categories", {}
+            ),
             "policy": inventory.policy,
             "policy_rule_count": inventory.policy_rule_count,
         }
@@ -506,6 +514,18 @@ class MachineService:
                 "VALIDATION_ERROR",
                 "inventory policy_categories must map strings to non-negative integers",
             )
+        unreadable_policy_categories = payload.get("unreadable_policy_categories", {})
+        if not isinstance(unreadable_policy_categories, dict) or not all(
+            isinstance(key, str)
+            and isinstance(value, int)
+            and not isinstance(value, bool)
+            and value >= 0
+            for key, value in unreadable_policy_categories.items()
+        ):
+            raise ApiError(
+                "VALIDATION_ERROR",
+                "inventory unreadable_policy_categories must map strings to non-negative integers",
+            )
         policy_rule_count = payload.get("policy_rule_count", 0)
         if isinstance(policy_rule_count, bool) or not isinstance(policy_rule_count, int) or policy_rule_count < 0:
             raise ApiError("VALIDATION_ERROR", "policy_rule_count must be a non-negative integer")
@@ -539,6 +559,14 @@ class MachineService:
                     raise ApiError("VALIDATION_ERROR", f"inventory {list_key} entries must be objects")
                 if not isinstance(entry.get("path"), str) or not entry["path"]:
                     raise ApiError("VALIDATION_ERROR", f"inventory {list_key} entry requires path")
+                if list_key == "unreadable":
+                    unknown_unreadable = set(entry) - UNREADABLE_KEYS
+                    if unknown_unreadable:
+                        raise ApiError(
+                            "VALIDATION_ERROR",
+                            "inventory unreadable entry contains unknown fields",
+                            details={"unknown": sorted(unknown_unreadable)},
+                        )
                 if list_key != "unreadable" and (
                     not isinstance(entry.get("status"), str) or not entry["status"]
                 ):
@@ -767,6 +795,7 @@ class MachineService:
             "roots": roots,
             "counts": clean_counts,
             "policy_categories": policy_categories,
+            "unreadable_policy_categories": unreadable_policy_categories,
             "manifest_scripts": payload.get("manifest_scripts", []),
             "duplicate_groups": duplicate_groups,
             "scripts": payload.get("scripts", []),
@@ -919,6 +948,11 @@ class MachineService:
                 if isinstance(report.get("secret_scan"), dict)
                 else None
             ),
+            "unreadable": report.get("unreadable", []),
+            "unreadable_policy_categories": report.get(
+                "unreadable_policy_categories", {}
+            ),
+            "duplicate_groups": report.get("duplicate_groups", []),
         }
 
     def list_machine_actions(

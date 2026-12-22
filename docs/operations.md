@@ -327,6 +327,20 @@ source reference), and returns 503 `MACHINE_MANIFEST_UNAVAILABLE` when the
 manifest is absent or invalid. It never executes handlers or returns script
 contents/secret values.
 
+Inventory policy also annotates unreadable candidates matching an explicit
+reviewed rule: entries remain under `unreadable` (with `error`,
+`policy_category`, `policy_reason`), are counted in
+`unreadable_policy_categories`, and remain visible through `/scripts` and the
+Dashboard notes panel. Duplicate content groups include `managed_paths`,
+`dispositioned_paths`, and `unreviewed_paths`; `counts.duplicate_groups` keeps
+the raw content-group count while `counts.unreviewed_duplicate_groups` reports
+only groups still containing an unreviewed `duplicate` copy. On the current
+control host `/usr/local/bin/send_sms.py` is explicitly classified as
+`root_owned_dependency` (unreadable; content/hash verification requires
+root/owner authorization), and all 9 raw duplicate groups have no unreviewed
+copies. `/scripts` exposes both `unreadable` and `duplicate_groups` for
+Dashboard inspection; unreviewed duplicates remain actionable.
+
 Incident detail in the Dashboard shows the raw `alert` audit payload (including
 script-audit path/unit/reason/recommended action metadata), a “查看机器详情”
 button when `machine_id` is present, and for non-terminal Incidents

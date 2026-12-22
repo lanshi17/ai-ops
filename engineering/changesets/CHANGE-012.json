@@ -1,0 +1,74 @@
+{
+  "affected_entities": [
+    "MOD-ORCHESTRATION",
+    "MOD-INCIDENT",
+    "MOD-DASHBOARD",
+    "TASK-012"
+  ],
+  "baseline_manifest": "2e8ad3d15a5cbd840f8d4a7bbc898dc80a5a9ced85f7c9d0f9ab2852d4556ad6",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "CONTRACT-INCIDENT-API",
+      "version": "v1"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-012",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-012",
+  "write_scope": [
+    "README.md",
+    "docs/operations.md",
+    "docs/plans/TASK-012-unreadable-duplicate-dispositions.md",
+    "docs/plans/implementation/03-contracts/incident-api.md",
+    "src/aiops/script_inventory.py",
+    "src/aiops/machines.py",
+    "dashboard/index.html",
+    "dashboard/app.js",
+    "tests/test_script_management.py",
+    "tests/test_multi_user_machine.py",
+    "tests/test_pack_and_dashboard.py",
+    "engineering/tasks/TASK-012.yaml",
+    "engineering/tasks/TASK-012.json",
+    "engineering/changesets/CHANGE-012.yaml",
+    "engineering/changesets/CHANGE-012.json",
+    "engineering/changesets/CHANGE-012.baseline.json",
+    "engineering/evidence/EVIDENCE-014.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}

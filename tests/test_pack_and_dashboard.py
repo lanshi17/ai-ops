@@ -156,6 +156,7 @@ def test_dashboard_assets_and_serving(client):
         "机器中心",
         "机器详情",
         "脱敏凭据扫描",
+        "不可读文件与重复组",
         "时间线",
         "告警/审计载荷",
         "审批卡片",
@@ -168,6 +169,7 @@ def test_dashboard_assets_and_serving(client):
         "machine-action-rows",
         "machine-runtime-findings",
         "machine-secret-findings",
+        "machine-inventory-notes",
         "incident-actions",
         "alert-payload",
         "audit-rows",
@@ -194,6 +196,9 @@ def test_dashboard_assets_and_serving(client):
     assert "/actions" in js_text
     assert "secret_scan" in js_text
     assert "machine-secret-findings" in js_text
+    assert "machine-inventory-notes" in js_text
+    assert "unreadable_policy_categories" in js_text
+    assert "duplicate_groups" in js_text
     assert "/ack" in js_text
     assert "/resolve" in js_text
     assert "manual_close" in js_text

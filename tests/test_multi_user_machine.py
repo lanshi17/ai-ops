@@ -838,6 +838,7 @@ def test_machine_scripts_and_actions_catalog_api(tmp_path):
                     "unmanaged": 0,
                 },
                 "policy_categories": {"security_blocked": 1},
+                "unreadable_policy_categories": {"root_owned_dependency": 1},
                 "manifest_scripts": [
                     {
                         "action": "test.echo",
@@ -846,7 +847,15 @@ def test_machine_scripts_and_actions_catalog_api(tmp_path):
                         "status": "ok",
                     }
                 ],
-                "duplicate_groups": [],
+                "duplicate_groups": [
+                    {
+                        "sha256": "c" * 64,
+                        "paths": ["/home/ops/a.sh", "/home/ops/c.sh"],
+                        "managed_paths": ["/home/ops/a.sh"],
+                        "dispositioned_paths": [],
+                        "unreviewed_paths": ["/home/ops/c.sh"],
+                    }
+                ],
                 "scripts": [
                     {
                         "path": "/home/ops/a.sh",
@@ -869,7 +878,14 @@ def test_machine_scripts_and_actions_catalog_api(tmp_path):
                         "duplicate_count": 2,
                     },
                 ],
-                "unreadable": [],
+                "unreadable": [
+                    {
+                        "path": "/usr/local/bin/send_sms.py",
+                        "error": "PermissionError",
+                        "policy_category": "root_owned_dependency",
+                        "policy_reason": "root-owned dependency",
+                    }
+                ],
                 "ok": False,
                 "inventory_ok": True,
                 "runtime_ok": False,
@@ -887,6 +903,10 @@ def test_machine_scripts_and_actions_catalog_api(tmp_path):
             assert upload.json()["inventory_summary"]["secret_ok"] is False
             assert upload.json()["inventory_summary"]["secret_findings_count"] == 1
             assert upload.json()["inventory_summary"]["secret_unreadable_count"] == 1
+            assert upload.json()["inventory_summary"]["unreadable_count"] == 1
+            assert upload.json()["inventory_summary"]["unreadable_policy_categories"] == {
+                "root_owned_dependency": 1
+            }
 
             scripts = client.get(
                 "/api/v1/machines/host-catalog/scripts", headers=headers
@@ -901,6 +921,11 @@ def test_machine_scripts_and_actions_catalog_api(tmp_path):
             ]
             assert body["counts"]["scanned"] == 3
             assert body["policy_categories"] == {"security_blocked": 1}
+            assert body["unreadable_policy_categories"] == {
+                "root_owned_dependency": 1
+            }
+            assert body["unreadable"][0]["policy_category"] == "root_owned_dependency"
+            assert body["duplicate_groups"][0]["unreviewed_paths"] == ["/home/ops/c.sh"]
             assert body["inventory_ok"] is True
             assert body["runtime_ok"] is False
             assert body["runtime_bindings"]["ok"] is False
@@ -931,6 +956,21 @@ def test_machine_scripts_and_actions_catalog_api(tmp_path):
             )
             assert rejected_secret.status_code == 422
             assert rejected_secret.json()["code"] == "VALIDATION_ERROR"
+            bad_unreadable = dict(
+                report,
+                unreadable=[
+                    {
+                        "path": "/usr/local/bin/send_sms.py",
+                        "error": "PermissionError",
+                        "value": "synthetic-must-not-be-stored",
+                    }
+                ],
+            )
+            assert client.post(
+                "/api/v1/machines/host-catalog/inventory",
+                json=bad_unreadable,
+                headers=headers,
+            ).status_code == 422
             bad_secret_flag = dict(report, secret_ok=True)
             assert client.post(
                 "/api/v1/machines/host-catalog/inventory",

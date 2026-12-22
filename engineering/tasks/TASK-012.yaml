@@ -1,0 +1,18 @@
+schema_version: 1
+id: TASK-012
+type: feature
+objective: 为本机盘点补充不可读文件策略处置与重复组评审元数据，并通过 API/Dashboard 暴露与验证。
+acceptance:
+- 不可读候选匹配 policy 时保留 unreadable 条目与 category/reason，输出 unreadable_policy_categories；重复组输出 managed/dispositioned/unreviewed paths 与 counts.unreviewed_duplicate_groups；测试覆盖已评审/未评审行为。
+- inventory API 校验 unreadable_policy_categories 与受限 unreadable 字段，拒绝额外字段；摘要与 /scripts 暴露 unreadable/duplicate_groups；旧报告兼容。
+- 未入库 policy 将 send_sms.py 标为 root_owned_dependency；本机 counts=118/18/0/100/1、manifest_ok=21、duplicate_groups=9、unreviewed=0；两轮上传/emit 保持 5 个 Incident 去重。
+- Dashboard 机器详情展示不可读与重复组 notes；文档/任务/证据/完整验证/提交同步；EPE 审批缺失如实记录。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- MOD-DASHBOARD
+- TASK-012
+changeset: CHANGE-012
+status: planned
+revision: 1

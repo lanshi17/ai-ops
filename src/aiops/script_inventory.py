@@ -192,7 +192,7 @@ def build_inventory(
         manifest_by_path[str(path)] = result
 
     scanned: list[dict[str, Any]] = []
-    unreadable: list[dict[str, str]] = []
+    unreadable: list[dict[str, Any]] = []
     seen_paths: set[str] = set()
     for raw_root in roots:
         root = expand_script_path(str(raw_root))
@@ -205,7 +205,12 @@ def build_inventory(
                 digest = file_sha256(candidate)
                 size = candidate.stat().st_size
             except OSError as exc:
-                unreadable.append({"path": resolved, "error": type(exc).__name__})
+                entry: dict[str, Any] = {"path": resolved, "error": type(exc).__name__}
+                policy_match = _match_policy(resolved, policy_rules)
+                if policy_match is not None:
+                    entry["policy_category"] = policy_match["category"]
+                    entry["policy_reason"] = policy_match["reason"]
+                unreadable.append(entry)
                 continue
             scanned.append(
                 {
@@ -219,15 +224,6 @@ def build_inventory(
     by_digest: dict[str, list[dict[str, Any]]] = {}
     for item in scanned:
         by_digest.setdefault(item["sha256"], []).append(item)
-    duplicate_groups = [
-        {
-            "sha256": digest,
-            "paths": sorted(entry["path"] for entry in entries),
-        }
-        for digest, entries in sorted(by_digest.items())
-        if len(entries) > 1
-    ]
-
     for item in scanned:
         manifest_item = manifest_by_path.get(item["path"])
         if manifest_item is not None:
@@ -253,6 +249,42 @@ def build_inventory(
                 item["status"] = "unmanaged"
         item["duplicate_count"] = len(by_digest[item["sha256"]])
 
+    classified_by_path = {item["path"]: item for item in scanned}
+    duplicate_groups: list[dict[str, Any]] = []
+    unreviewed_duplicate_groups = 0
+    for digest, entries in sorted(by_digest.items()):
+        if len(entries) <= 1:
+            continue
+        paths = sorted(entry["path"] for entry in entries)
+        managed_paths: list[str] = []
+        dispositioned_paths: list[dict[str, Any]] = []
+        unreviewed_paths: list[str] = []
+        for path in paths:
+            item = classified_by_path[path]
+            if item["status"] == "managed":
+                managed_paths.append(path)
+            elif item["status"] == "duplicate":
+                unreviewed_paths.append(path)
+            else:
+                dispositioned_paths.append(
+                    {
+                        "path": path,
+                        "status": item["status"],
+                        "policy_category": item.get("policy_category"),
+                    }
+                )
+        if unreviewed_paths:
+            unreviewed_duplicate_groups += 1
+        duplicate_groups.append(
+            {
+                "sha256": digest,
+                "paths": paths,
+                "managed_paths": managed_paths,
+                "dispositioned_paths": dispositioned_paths,
+                "unreviewed_paths": unreviewed_paths,
+            }
+        )
+
     counts: dict[str, int] = {
         "scanned": len(scanned),
         "managed": sum(1 for item in scanned if item["status"] == "managed"),
@@ -265,6 +297,7 @@ def build_inventory(
         "unmanaged": sum(1 for item in scanned if item["status"] == "unmanaged"),
         "unreadable": len(unreadable),
         "duplicate_groups": len(duplicate_groups),
+        "unreviewed_duplicate_groups": unreviewed_duplicate_groups,
         "manifest_ok": sum(1 for item in manifest_results if item["status"] == "ok"),
         "manifest_unverified": sum(
             1 for item in manifest_results if item["status"] == "unverified"
@@ -280,6 +313,13 @@ def build_inventory(
         if item["status"] == "ignored":
             category = item.get("policy_category", "ignored")
             policy_categories[category] = policy_categories.get(category, 0) + 1
+    unreadable_policy_categories: dict[str, int] = {}
+    for item in unreadable:
+        category = item.get("policy_category")
+        if category:
+            unreadable_policy_categories[category] = (
+                unreadable_policy_categories.get(category, 0) + 1
+            )
     return {
         "schema_version": 1,
         "machine_id": machine_id,
@@ -290,6 +330,7 @@ def build_inventory(
         "roots": [str(expand_script_path(str(root))) for root in roots],
         "counts": counts,
         "policy_categories": dict(sorted(policy_categories.items())),
+        "unreadable_policy_categories": dict(sorted(unreadable_policy_categories.items())),
         "manifest_scripts": manifest_results,
         "duplicate_groups": duplicate_groups,
         "scripts": sorted(scanned, key=lambda item: item["path"]),
