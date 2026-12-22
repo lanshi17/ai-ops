@@ -461,7 +461,7 @@ def test_inventory_policy_excludes_classified_noise_and_rejects_invalid(tmp_path
     assert "schema_version must be 1" in error_output["error"]
 
 
-def test_security_blocked_policy_overrides_duplicate_copy_classification(tmp_path, capsys):
+def test_explicit_policy_disposition_overrides_duplicate_copy_classification(tmp_path, capsys):
     root = tmp_path / "root"
     root.mkdir()
     secret_original = root / "secret-original.py"
@@ -487,7 +487,7 @@ def test_security_blocked_policy_overrides_duplicate_copy_classification(tmp_pat
                 {
                     "pattern": str(benign_b),
                     "category": "dev_tooling",
-                    "reason": "non-security policy should remain duplicate until reviewed",
+                    "reason": "explicitly reviewed non-operational helper",
                 },
             ],
         },
@@ -504,11 +504,14 @@ def test_security_blocked_policy_overrides_duplicate_copy_classification(tmp_pat
     assert "hardcoded credential" in by_path[str(secret_copy.resolve())]["policy_reason"]
     assert by_path[str(secret_original.resolve())]["status"] == "duplicate"
     assert by_path[str(benign_a.resolve())]["status"] == "duplicate"
-    assert by_path[str(benign_b.resolve())]["status"] == "duplicate"
-    assert "policy_category" not in by_path[str(benign_b.resolve())]
-    assert inventory["counts"]["ignored"] == 1
-    assert inventory["counts"]["duplicate"] == 3
-    assert inventory["policy_categories"] == {"security_blocked": 1}
+    assert by_path[str(benign_b.resolve())]["status"] == "ignored"
+    assert by_path[str(benign_b.resolve())]["policy_category"] == "dev_tooling"
+    assert inventory["counts"]["ignored"] == 2
+    assert inventory["counts"]["duplicate"] == 2
+    assert inventory["policy_categories"] == {
+        "dev_tooling": 1,
+        "security_blocked": 1,
+    }
 
 
 def test_runtime_binding_audit_detects_uncovered_and_classifies_references(tmp_path, capsys):

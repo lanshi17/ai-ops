@@ -1,0 +1,69 @@
+{
+  "affected_entities": [
+    "MOD-ORCHESTRATION",
+    "MOD-INCIDENT",
+    "CONTRACT-INCIDENT-API",
+    "TASK-008"
+  ],
+  "baseline_manifest": "f32c8577e1f53aa45a8c6c14ef27c4745d6ce44048d369cb67782c8f68e8c5af",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "CONTRACT-INCIDENT-API",
+      "version": "v1"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-008",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-008",
+  "write_scope": [
+    "README.md",
+    "docs/operations.md",
+    "docs/plans/TASK-008-local-script-dispositions.md",
+    "docs/plans/implementation/03-contracts/incident-api.md",
+    "src/aiops/script_inventory.py",
+    "tests/test_script_management.py",
+    "engineering/tasks/TASK-008.yaml",
+    "engineering/tasks/TASK-008.json",
+    "engineering/changesets/CHANGE-008.yaml",
+    "engineering/changesets/CHANGE-008.json",
+    "engineering/changesets/CHANGE-008.baseline.json",
+    "engineering/evidence/EVIDENCE-010.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}

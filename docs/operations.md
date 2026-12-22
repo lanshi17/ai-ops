@@ -223,14 +223,17 @@ Incident dedup count. This loop only records findings in the platform Incident
 lifecycle; it does not modify scripts, systemd units, or host state.
 
 Inventory screening policy precedence: managed manifest paths remain first;
-then a matching `security_blocked` policy rule is applied even for duplicate
-copies so credential-bearing duplicates cannot be hidden as ordinary
-duplicates; other policy categories still apply after duplicate review. On the
-current control host, the added rules classify known credential-bearing panel
-copies as `security_blocked`, and the generated report creates five local
-script-audit Incidents (three security-blocked, one runtime drift, one missing
-systemd script path), which remain visible in the Incident Dashboard for
-owner-approved remediation.
+any explicit policy rule (for example `security_blocked`, `duplicate_copy`,
+`out_of_scope`, `dev_tooling`) is a reviewed disposition and applies before
+generic duplicate grouping; duplicate remains the fallback for unreviewed
+copies; otherwise the script is `unmanaged`. On the current control host the
+reviewed policy dispositions remove all unreviewed duplicate classifications,
+and `auto-clean.sh` is registered in the local manifest as the high-risk gated
+Action `host.auto_clean.apply` (fixed `--yes` argv, SHA-256 checked, requires
+human approval; never executed by the audit). The generated report creates or
+deduplicates five local script-audit Incidents (three security-blocked, one
+runtime drift, one missing systemd script path), which remain visible in the
+Incident Dashboard for owner-approved remediation.
 
 Incident creation accepts optional `machine_id`; if omitted, a target matching
 a registered machine ID/name/address/alias resolves to it. Unknown or disabled
@@ -349,10 +352,10 @@ exclude:
 
 `pattern` is matched against the resolved absolute script path with shell
 glob semantics (`fnmatch`). Managed scripts take precedence over policy rules;
-`security_blocked` rules take precedence over duplicate classification so
-credential-bearing copies cannot hide as ordinary duplicates, while other
-policy categories still apply after duplicate review (duplicates remain
-`duplicate` for canonical-copy review). The inventory output
+any explicit policy disposition takes precedence over duplicate classification
+so reviewed copies (including credential-bearing ones) do not hide as
+unreviewed duplicates; duplicate remains the fallback for unreviewed copies.
+The inventory output
 adds `policy`, `policy_rule_count`, `counts.ignored`, `policy_categories`, and
 per-script `policy_category` / `policy_reason` fields. Keep the real policy
 file under gitignored `data/` and pass `--policy data/scripts-inventory-policy.yaml`

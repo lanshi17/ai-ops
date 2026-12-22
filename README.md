@@ -10,7 +10,7 @@
 - **事件接入**：Alertmanager 与 Zabbix Webhook 规范化、大小限制、脱敏和去重，支持 `/api/v1/webhooks/alertmanager` 与 `/api/v1/webhooks/zabbix`。
 - **执行域 Runner**：Linux（Local/SSH 可选）、Docker（SDK，可注入测试客户端）、Kubernetes（Python Client，可注入测试客户端），均只接受注册操作与校验参数。
 - **本机脚本纳管与盘点**：Action Wrapper 支持 `AIOPS_SCRIPT_MANIFEST` 外部清单纳管部署主机上散落的既有脚本（不复制、不重写；SHA-256 完整性校验；内置 Action 路径覆盖与自定义只读 Action），`AIOPS_MACHINE_REGISTRY` 为每台机器路由独立清单并在 SSH 机器上用固定 argv + 远程 `sha256sum` 校验执行；`python -m aiops.script_inventory` 与 `aiops-runtime-audit` 只读盘点/核验 systemd/cron 绑定；真实本机测试见 `tests/test_machine_scripts_real.py`，说明见 [docs/operations.md](docs/operations.md)。
-- **机器报告与上报**：`aiops-machine-report` 合并只读脚本盘点与 systemd/cron 运行时绑定审计，输出 `inventory_ok`/`runtime_ok`/`runtime_bindings`，可按机器清单解析并显式 `--upload` 上报到 `/api/v1/machines/{id}/inventory`；`--emit-incidents` 进一步把 runtime 未覆盖引用、manifest 完整性失败、`security_blocked` 与 `runtime_drift` 策略项写入统一 Incident（稳定 fingerprint 去重，不自动修复主机）；Token 仅从环境变量读取，不上命令行/日志；机器中心显示 runtime 审计状态。
+- **机器报告与上报**：`aiops-machine-report` 合并只读脚本盘点与 systemd/cron 运行时绑定审计，输出 `inventory_ok`/`runtime_ok`/`runtime_bindings`，可按机器清单解析并显式 `--upload` 上报到 `/api/v1/machines/{id}/inventory`；`--emit-incidents` 进一步把 runtime 未覆盖引用、manifest 完整性失败、`security_blocked` 与 `runtime_drift` 策略项写入统一 Incident（稳定 fingerprint 去重，不自动修复主机）；盘点中显式 policy disposition 优先于 duplicate 分类；Token 仅从环境变量读取，不上命令行/日志；机器中心显示 runtime 审计状态。
 - **OpenClaw Adapter**：上下文脱敏与大小限制、调用 `/v1/responses` 可配置、严格 JSON Schema 验证、Action 白名单与本地风险/人工审批重判；拒绝未知 Action、非法输出与越权低风险声明。
 - **人工审批回调**：notification-hub 通知模板、`actions + callback_url` 绑定、HMAC-SHA256 签名/时间窗/过期/幂等/绑定校验；confirm/cancel 映射 approve/reject，支持 takeover 与 close。
 - **StackStorm Pack**：`aiops`（Incident/动作/审批/Rules/Orquesta workflows）与 `ops_ai`（`ops_ai.openclaw_diagnose`），含契约 JSON Schema。

@@ -1,0 +1,18 @@
+schema_version: 1
+id: TASK-008
+type: feature
+objective: 完成本机脚本处置收口，将 auto-clean 以高风险 gated Action 纳管，并让任意显式 policy disposition 优先于 duplicate 分类。
+acceptance:
+- 盘点分类优先级 managed > 显式 policy > duplicate > unmanaged，任意显式 policy 覆盖 duplicate、未评审副本保留 duplicate，正负向测试通过。
+- auto-clean.sh 注册为 host.auto_clean.apply（固定 --yes、封闭 schema、SHA-256、high risk/requires_human/auto_execute=false/deduplicate=true/timeout 600），坏参数 exit 2、禁用 exit 4，未执行副作用。
+- 本机 policy 处置剩余重复副本后报告 managed=18/duplicate=0/unmanaged=0/ignored=100/manifest_ok=21/unreadable=1；上传并重跑 --emit-incidents 均 created=0/dedup=5；不改主机/脚本、不读密钥文件。
+- 文档、测试、任务、证据与完整验证同步，EPE 审批缺失如实记录。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- CONTRACT-INCIDENT-API
+- TASK-008
+changeset: CHANGE-008
+status: planned
+revision: 1

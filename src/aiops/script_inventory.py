@@ -243,19 +243,12 @@ def build_inventory(
                 item["status"] = "managed_invalid"
         else:
             policy_match = _match_policy(item["path"], policy_rules)
-            if (
-                policy_match is not None
-                and policy_match["category"] == "security_blocked"
-            ):
+            if policy_match is not None:
                 item["status"] = "ignored"
                 item["policy_category"] = policy_match["category"]
                 item["policy_reason"] = policy_match["reason"]
             elif len(by_digest[item["sha256"]]) > 1:
                 item["status"] = "duplicate"
-            elif policy_match is not None:
-                item["status"] = "ignored"
-                item["policy_category"] = policy_match["category"]
-                item["policy_reason"] = policy_match["reason"]
             else:
                 item["status"] = "unmanaged"
         item["duplicate_count"] = len(by_digest[item["sha256"]])
