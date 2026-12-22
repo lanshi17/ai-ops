@@ -323,6 +323,32 @@ def build_machine_report(
     else:
         report["secret_scan"] = None
         report["secret_ok"] = None
+    action_catalog: list[dict[str, Any]] = []
+    action_catalog_error: str | None = None
+    if resolved_manifest:
+        try:
+            from dataclasses import replace
+
+            from .action_wrapper.registry import build_default_registry
+            from .action_wrapper.script_manifest import load_script_manifest
+            from .config import Settings
+
+            manifest_entries = load_script_manifest(resolved_manifest)
+            settings = replace(Settings(), script_manifest=str(resolved_manifest))
+            registry = build_default_registry(settings)
+            for action_name in sorted(manifest_entries):
+                definition = registry.get(action_name)
+                if definition is None:
+                    continue
+                metadata = definition.metadata()
+                metadata["machine_id"] = machine_id
+                metadata["manifest_reference"] = manifest_entries[action_name].reference
+                action_catalog.append(metadata)
+        except (ScriptManifestError, OSError, ValueError, TypeError) as exc:
+            action_catalog = []
+            action_catalog_error = type(exc).__name__
+    report["action_catalog"] = action_catalog
+    report["action_catalog_error"] = action_catalog_error
     report["ok"] = bool(
         report["inventory_ok"]
         and (report["runtime_ok"] is not False)

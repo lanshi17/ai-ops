@@ -41,6 +41,8 @@ INVENTORY_TOP_LEVEL_KEYS = {
     "unreadable_policy_categories",
     "manifest_scripts",
     "duplicate_groups",
+    "action_catalog",
+    "action_catalog_error",
     "scripts",
     "unreadable",
     "ok",
@@ -75,6 +77,25 @@ SECRET_SCAN_KEYS = {
 SECRET_FINDING_KEYS = {"path", "line", "kind", "key", "severity", "fingerprint"}
 SECRET_UNREADABLE_KEYS = {"path", "error_type"}
 UNREADABLE_KEYS = {"path", "error", "policy_category", "policy_reason"}
+ACTION_CATALOG_KEYS = {
+    "name",
+    "description",
+    "timeout_seconds",
+    "retry_policy",
+    "idempotency_key",
+    "health_check",
+    "risk_level",
+    "requires_human",
+    "auto_execute",
+    "read_only",
+    "deduplicate",
+    "targets",
+    "category",
+    "source_script",
+    "schema",
+    "machine_id",
+    "manifest_reference",
+}
 
 
 def _clean_text(value: Any, field_name: str, *, max_length: int = 256) -> str:
@@ -169,6 +190,9 @@ class MachineService:
             "unreadable_policy_categories": report.get(
                 "unreadable_policy_categories", {}
             ),
+            "action_catalog_count": len(report.get("action_catalog", []))
+            if isinstance(report.get("action_catalog"), list)
+            else None,
             "policy": inventory.policy,
             "policy_rule_count": inventory.policy_rule_count,
         }
@@ -546,6 +570,114 @@ class MachineService:
             raise ApiError(
                 "VALIDATION_ERROR", "inventory duplicate_groups must be a list of objects"
             )
+        action_catalog = payload.get("action_catalog", [])
+        if not isinstance(action_catalog, list):
+            raise ApiError(
+                "VALIDATION_ERROR", "inventory action_catalog must be a list"
+            )
+        action_catalog_selected: list[dict[str, Any]] = []
+        for item in action_catalog:
+            if not isinstance(item, dict):
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "inventory action_catalog entries must be objects",
+                )
+            unknown_catalog = set(item) - ACTION_CATALOG_KEYS
+            if unknown_catalog:
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "inventory action_catalog entry contains unknown fields",
+                    details={"unknown": sorted(unknown_catalog)},
+                )
+            if not isinstance(item.get("name"), str) or not item["name"]:
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "inventory action_catalog entry requires name",
+                )
+            catalog_machine = item.get("machine_id")
+            if catalog_machine is not None and catalog_machine != machine_id:
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "inventory action_catalog machine_id must match inventory machine_id",
+                )
+            for catalog_text_key in ("machine_id", "manifest_reference"):
+                if catalog_text_key in item and not isinstance(
+                    item[catalog_text_key], str
+                ):
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        f"inventory action_catalog {catalog_text_key} must be a string",
+                    )
+            for boolean_key in (
+                "health_check",
+                "requires_human",
+                "auto_execute",
+                "read_only",
+                "deduplicate",
+            ):
+                if boolean_key in item and not isinstance(item[boolean_key], bool):
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        f"inventory action_catalog {boolean_key} must be a boolean",
+                    )
+            if "schema" in item and not isinstance(item["schema"], dict):
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "inventory action_catalog schema must be an object",
+                )
+            if "retry_policy" in item and not isinstance(item["retry_policy"], dict):
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "inventory action_catalog retry_policy must be an object",
+                )
+            if "timeout_seconds" in item:
+                timeout = item["timeout_seconds"]
+                if (
+                    isinstance(timeout, bool)
+                    or not isinstance(timeout, (int, float))
+                    or timeout <= 0
+                ):
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        "inventory action_catalog timeout_seconds must be positive",
+                    )
+            if "targets" in item and item["targets"] is not None:
+                targets = item["targets"]
+                if not isinstance(targets, list) or not all(
+                    isinstance(target, str) for target in targets
+                ):
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        "inventory action_catalog targets must be a list of strings or null",
+                    )
+            for text_key in (
+                "description",
+                "risk_level",
+                "category",
+            ):
+                if text_key in item and not isinstance(item[text_key], str):
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        f"inventory action_catalog {text_key} must be a string",
+                    )
+            for nullable_text_key in (
+                "idempotency_key",
+                "source_script",
+            ):
+                if nullable_text_key in item and item[nullable_text_key] is not None and not isinstance(
+                    item[nullable_text_key], str
+                ):
+                    raise ApiError(
+                        "VALIDATION_ERROR",
+                        f"inventory action_catalog {nullable_text_key} must be a string or null",
+                    )
+            action_catalog_selected.append(dict(item))
+        action_catalog_error = payload.get("action_catalog_error")
+        if action_catalog_error is not None and not isinstance(action_catalog_error, str):
+            raise ApiError(
+                "VALIDATION_ERROR",
+                "inventory action_catalog_error must be a string or null",
+            )
         for list_key in ("manifest_scripts", "scripts", "unreadable"):
             entries = payload.get(list_key)
             if entries is None and list_key in {"scripts", "manifest_scripts"}:
@@ -798,6 +930,8 @@ class MachineService:
             "unreadable_policy_categories": unreadable_policy_categories,
             "manifest_scripts": payload.get("manifest_scripts", []),
             "duplicate_groups": duplicate_groups,
+            "action_catalog": action_catalog_selected,
+            "action_catalog_error": action_catalog_error,
             "scripts": payload.get("scripts", []),
             "unreadable": payload.get("unreadable", []),
             "ok": ok,
@@ -959,6 +1093,31 @@ class MachineService:
         self, machine_id: str, settings: Settings
     ) -> dict[str, Any]:
         machine = self._get_machine(machine_id)
+        inventory = self._inventory_for(machine.machine_id)
+        inventory_report = (
+            inventory.report
+            if inventory is not None and isinstance(inventory.report, dict)
+            else {}
+        )
+        uploaded_catalog = inventory_report.get("action_catalog")
+        if isinstance(uploaded_catalog, list) and uploaded_catalog:
+            actions = []
+            for item in uploaded_catalog:
+                if not isinstance(item, dict):
+                    continue
+                metadata = dict(item)
+                metadata.setdefault("machine_id", machine.machine_id)
+                actions.append(metadata)
+            return {
+                "machine_id": machine.machine_id,
+                "manifest": inventory_report.get("manifest"),
+                "catalog_source": "inventory_report",
+                "transport": machine.transport,
+                "enabled": bool(machine.enabled),
+                "total": len(actions),
+                "items": actions,
+                "actions": actions,
+            }
         manifest_text = machine.manifest_path
         if not manifest_text and settings.machine_registry:
             try:
@@ -1007,6 +1166,7 @@ class MachineService:
         return {
             "machine_id": machine.machine_id,
             "manifest": str(manifest_path.resolve()),
+            "catalog_source": "local_manifest",
             "transport": machine.transport,
             "enabled": bool(machine.enabled),
             "total": len(actions),

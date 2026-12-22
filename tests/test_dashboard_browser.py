@@ -159,7 +159,6 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                     "transport": "ssh",
                     "environment": "test",
                     "tags": ["browser"],
-                    "manifest_path": str(manifest),
                 },
                 headers=headers,
             )
@@ -271,6 +270,37 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                     "counts_by_kind": {"sensitive_assignment": 1},
                     "ok": False,
                 },
+                "action_catalog": [
+                    {
+                        "name": "test.echo",
+                        "description": "browser test action",
+                        "timeout_seconds": 7.0,
+                        "retry_policy": {
+                            "max_attempts": 1,
+                            "backoff_seconds": 0,
+                            "decided_by": "stackstorm",
+                        },
+                        "idempotency_key": None,
+                        "health_check": False,
+                        "risk_level": "low",
+                        "requires_human": False,
+                        "auto_execute": True,
+                        "read_only": True,
+                        "deduplicate": False,
+                        "targets": None,
+                        "category": "test",
+                        "source_script": "scripts/echo.sh",
+                        "schema": {
+                            "type": "object",
+                            "properties": {"message": {"type": "string"}},
+                            "required": [],
+                            "additionalProperties": False,
+                        },
+                        "machine_id": "ui-host",
+                        "manifest_reference": "scripts/echo.sh",
+                    }
+                ],
+                "action_catalog_error": None,
             }
             upload = client.post(
                 "/api/v1/machines/ui-host/inventory",

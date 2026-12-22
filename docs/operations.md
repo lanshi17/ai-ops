@@ -304,7 +304,7 @@ allowlists the masked finding fields and rejects any extra field such as
 endpoint. `--emit-incidents` creates a high `ScriptSecretFinding` Incident per
 unreviewed path (stable fingerprint, no values in alert), while paths already
 classified `security_blocked` skip secret Incident duplication. On the current
-control host the scan of 118 scripts produced 4 masked findings (three panel
+control host the scan of 120 scripts produced 4 masked findings (three panel
 copies with key `secret` at line 33 and the update script with `api_token` at
 line 6); all are already `security_blocked`, so the existing 5 script-audit
 Incidents were deduplicated rather than duplicated, and no raw value was
@@ -345,7 +345,7 @@ findings, filterable script inventory table, and registered Action metadata).
 The same data is available directly:
 
 ```bash
-# Inventory rows (118 scanned scripts on the current control host) with filters.
+# Inventory rows (120 scanned scripts on the current control host) with filters.
 curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
   "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/scripts?limit=200"
 curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
@@ -360,12 +360,15 @@ curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
 `scripts` accepts `status`, `policy_category`, `q`, `limit` (1–500), `offset`
 and returns `items`/`scripts`, `total`, counts, policy categories,
 `manifest_scripts`, and runtime bindings/uncovered findings; a machine without
-an uploaded inventory returns 404. `actions` resolves the machine's manifest
-from its stored `manifest_path` or the machine registry, returns only manifest
-Action metadata (risk/human approval/auto-execute/read-only/timeout/schema/
-source reference), and returns 503 `MACHINE_MANIFEST_UNAVAILABLE` when the
-manifest is absent or invalid. It never executes handlers or returns script
-contents/secret values.
+an uploaded inventory returns 404. `actions` prefers the sanitized
+`action_catalog` uploaded in the latest inventory report (`catalog_source:
+inventory_report`) so a central Railway control plane can show registered
+actions without local manifest files; otherwise it resolves the manifest from
+stored `manifest_path` or the machine registry (`catalog_source: local_manifest`)
+and returns 503 `MACHINE_MANIFEST_UNAVAILABLE` when both are absent/invalid.
+The catalog includes risk/human approval/auto-execute/read-only/timeout/schema/
+source reference plus relative `manifest_reference`, and never includes argv,
+script contents, absolute script paths or secret values.
 
 Inventory policy also annotates unreadable candidates matching an explicit
 reviewed rule: entries remain under `unreadable` (with `error`,
@@ -380,6 +383,15 @@ control host `/usr/local/bin/send_sms.py` is explicitly classified as
 root/owner authorization), and all 9 raw duplicate groups have no unreviewed
 copies. `/scripts` exposes both `unreadable` and `duplicate_groups` for
 Dashboard inspection; unreviewed duplicates remain actionable.
+
+Two newly appeared browser-login helpers under `/home/lanshi/aTrust-of-CSU/`
+(`atrust-chrome-cookie-keys.py`, `atrust-chrome-cookies.mjs`) were reviewed and
+explicitly dispositioned `out_of_scope` (desktop keyring/browser-profile cookie
+helpers; not eligible for Action Wrapper or automated execution). The current
+control host inventory is 120 scanned / 18 managed / 0 duplicate / 0 unmanaged
+/ 102 policy-ignored / 1 unreadable (`root_owned_dependency`) / 21 manifest-ok,
+9 raw duplicate groups (0 unreviewed); the uploaded report carries 21 sanitized
+`action_catalog` entries and `/actions` reads them from the inventory report.
 
 Incident detail in the Dashboard shows the raw `alert` audit payload (including
 script-audit path/unit/reason/recommended action metadata), a “查看机器详情”
@@ -413,7 +425,8 @@ invalid ID, timeout, connection failure). The CLI accepts `--machine-id`,
 `--api-url`, `--api-token-env` (default `AIOPS_API_TOKEN`) and
 `--request-timeout`. On the current control host a real heartbeat changed
 `lanshi-ms-7d99` from `offline` to `online`, updated `last_seen_at`, and left
-118 scripts/18 managed/21 Actions/5 script-audit Incidents unchanged.
+120 scripts/18 managed/102 ignored/21 Actions/5 script-audit Incidents unchanged
+(after the two reviewed `out_of_scope` dispositions).
 
 ## Database migrations and backup
 
@@ -628,8 +641,10 @@ addresses/secrets were supplied, so nothing was deployed):
    - Do not set `PORT` manually; Railway injects it and health checks use it.
      Avoid setting `AIOPS_MACHINE_REGISTRY` on Railway unless the referenced
      manifest files are mounted/readable inside the container; register
-     machines through the API/Dashboard for central reporting, and keep the
-     execution routing registry on the local runner host.
+     machines through the API/Dashboard for central reporting. Uploaded
+     `action_catalog` metadata from `aiops-machine-report` lets Dashboard
+     `/actions` work centrally without container manifests; keep the execution
+     routing registry/scripts on the local runner host.
 3. Open the Railway public domain: `/health` should return 200, `/dashboard/`
    should show the Dashboard, and `/docs`/`/openapi.json` are available. Confirm
    the idempotent migrations ran in the deploy logs (0001/0002/0003).
