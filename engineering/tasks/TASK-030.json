@@ -1,0 +1,22 @@
+{
+  "acceptance": [
+    "4 个真实服务/agent Token 值不出现在任何 Git 跟踪文件；本地 agent.env/railway-parent.env/docker-config/本地 compose 均 gitignored 且未跟踪；无跟踪私钥标记。",
+    "实际容器镜像内无本地 manifest/policy/env 文件；python=/app/.venv/bin/python、默认 user=aiops。",
+    "Railway 母容器 /health（database ok）、/dashboard/、/openapi.json 均 200。",
+    "全量 pytest 通过；parent/agent example/local agent 三个 compose config 通过；git diff --check 通过；更新 TASK-025 阶段 4 进度、文件证据、文档检查、EPE verify 并提交。",
+    "不修改主机脚本、不处置 Railway 上 11 个 script-audit Incidents；lab 实机仍待所有者提供信息。"
+  ],
+  "changeset": "CHANGE-030",
+  "id": "TASK-030",
+  "objective": "完成 TASK-025 阶段 4：敏感边界核对、容器/母容器健康复核、最终回归并记录仅剩 lab 实机外部依赖。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-ORCHESTRATION",
+    "TASK-025",
+    "TASK-030"
+  ],
+  "type": "feature"
+}

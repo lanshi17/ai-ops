@@ -1,0 +1,46 @@
+schema_version: 1
+id: CHANGE-030
+task: TASK-030
+owner: dsh-pi
+affected_entities:
+- MOD-ORCHESTRATION
+- TASK-025
+- TASK-030
+write_scope:
+- docs/plans/TASK-025-parent-child-container-plan.md
+- docs/plans/TASK-030-final-boundary-regression.md
+- engineering/tasks/TASK-030.yaml
+- engineering/tasks/TASK-030.json
+- engineering/changesets/CHANGE-030.yaml
+- engineering/changesets/CHANGE-030.json
+- engineering/changesets/CHANGE-030.baseline.json
+- engineering/evidence/EVIDENCE-031.yaml
+- engineering/evidence/RUN-*/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+- data/railway-parent.env
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

@@ -198,6 +198,15 @@ Railway 项目 `unified-aiops` 已创建并链接；本文件确定拓扑、目�
   jupyter 脚本未纳管）；此前宿主测试因 HOME 被 harness 指向临时目录未扫描
   用户单元，故该差异已如实记录，Railway 上新增的 script-audit Incident
   需仓库所有者评审/处置。`lab` 实机容器仍待后续阶段。
+- 阶段 4（边界与回归收口）：完成状态/密钥/镜像边界检查——4 个本地服务/
+  agent Token 均未出现在 Git 跟踪文件，`data/railway-parent.env`、
+  `data/agent.env`、`data/docker-config/config.json` 与本地 compose 均被
+  gitignore；无跟踪的私钥标记；镜像内无本地 manifest/policy/env 文件，
+  `python=/app/.venv/bin/python`、`user=aiops`；Railway 母容器 `/health`、
+  `/dashboard/`、`/openapi.json` 仍 200；完整 pytest `120 passed, 3 skipped`，
+  三个 Compose 配置均通过。当前唯一未完成的计划项为 `lab` 实机子容器接入
+  （需 lab 的本地清单/策略/roots 与网络信息，由仓库所有者提供后在 lab 本机
+  执行）以及 Railway 上验证产生的额外 Incident 处置决策。
 
 ## 验收条件（实施阶段）
 

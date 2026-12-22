@@ -1,0 +1,64 @@
+schema_version: 1
+id: EVIDENCE-031
+run_id: RUN-20261222-task030
+task_id: TASK-030
+changeset_id: CHANGE-030
+target_entities:
+- MOD-ORCHESTRATION
+- TASK-025
+- TASK-030
+checker: pytest+boundary+compose+railway
+checker_version: 9.2.0/docker/railway
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T16:10:12Z'
+finished_at: '2026-12-22T16:10:21Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: docs/plans/TASK-025-parent-child-container-plan.md
+    sha256: 425981612ecdf02a152b43561b300255441cc83897abf52b9ecec72dc77dce42
+  digest: 8e5d90815bdb769d07a04b4d558561c9fcd18787b08fc61a2f651ff55e6c7f20
+artifacts:
+- path: data/boundary-task030.json
+  sha256: 63efb4a4ca1b12294756123dcd35187b025c35a67db4886543422e9b2a66c48a
+  ephemeral: false
+- path: data/container-boundary-task030.out
+  sha256: cec14a58e70fd6b1a492bf4f1b4555828cc886872ccf6f9a31360685883f7072
+  ephemeral: false
+- path: data/railway-parent-final-check.json
+  sha256: 76f1d5f36b1ef3e7a694096b3f4d72ffd7874b18f34f2caa550357f3697ec04f
+  ephemeral: false
+- path: data/full-pytest-task030.log
+  sha256: 90af6ce2bb03ee24e333f601fe9f9b265e79bfabd27e8cb11499b6f4dd443590
+  ephemeral: false
+- path: data/docs-check-task030.log
+  sha256: 9327ae886e55edb785dee3af582990927f904e3d7a1bb3ccce0daeae4d4b3729
+  ephemeral: false
+- path: data/epe-check-task030.txt
+  sha256: f39eb06f0ff144ffc6f8a516017102227be2201fe17da4d43802fda1732d6cbe
+  ephemeral: false
+- path: data/epe-verify-task030.txt
+  sha256: 0cbd837db413bfad55bdbcf9acab784d45d738df4fcfb9c2ac75226f927b080d
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: final sensitive-boundary and regression checks for TASK-025 phase 4; secret
+    values compared only, never printed; local secret/config files gitignored; container
+    image clean; Railway parent healthy; lab host remains owner-dependent
+provenance:
+  commit: 11e588834add3379e5f2fe74592f5d1307af825a
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi
