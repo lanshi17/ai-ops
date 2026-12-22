@@ -117,6 +117,40 @@ def _bind_actor(
                 setattr(payload, field, default_actor)
 
 
+def _machine_scope(principal: Principal) -> frozenset[str] | None:
+    """Return a restricted machine set; admins/service tokens are global."""
+
+    if principal.role == "admin" or principal.auth_method == "service_token":
+        return None
+    if not principal.machine_scope:
+        return None
+    return frozenset(principal.machine_scope)
+
+
+def _require_machine_access(principal: Principal, machine_id: str) -> None:
+    scope = _machine_scope(principal)
+    if scope is not None and machine_id not in scope:
+        raise ApiError(
+            "FORBIDDEN",
+            "Machine is outside the user's machine scope",
+            details={"machine_id": machine_id},
+        )
+
+
+def _get_scoped_incident(
+    principal: Principal, api: IncidentService, incident_id: str
+) -> dict[str, Any]:
+    incident = api.get_incident(incident_id)
+    scope = _machine_scope(principal)
+    if scope is not None and incident.get("machine_id") not in scope:
+        raise ApiError(
+            "FORBIDDEN",
+            "Incident is outside the user's machine scope",
+            details={"incident_id": incident_id},
+        )
+    return incident
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -387,14 +421,18 @@ def create_app(
         service: IncidentService = Depends(get_service),
     ) -> JSONResponse:
         require_role(principal, "operator")
+        allowed_machine_ids = _machine_scope(principal)
         result, status_code = service.create_incident(
-            payload, request_id=_request_id(request)
+            payload,
+            request_id=_request_id(request),
+            allowed_machine_ids=allowed_machine_ids,
         )
         return JSONResponse(status_code=status_code, content=result)
 
-    @app.get("/api/v1/incidents", dependencies=[Depends(authenticate)])
+    @app.get("/api/v1/incidents")
     def list_incidents(
         request: Request,
+        principal: Principal = Depends(authenticate),
         service: str | None = Query(default=None),
         severity: str | None = Query(default=None),
         status: str | None = Query(default=None),
@@ -409,6 +447,13 @@ def create_app(
         offset: int = Query(default=0, ge=0),
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        scope = _machine_scope(principal)
+        if machine_id and scope is not None and machine_id not in scope:
+            raise ApiError(
+                "FORBIDDEN",
+                "Machine is outside the user's machine scope",
+                details={"machine_id": machine_id},
+            )
         return api.list_incidents(
             service=service,
             severity=severity,
@@ -416,17 +461,20 @@ def create_app(
             fingerprint=fingerprint,
             source=source,
             machine_id=machine_id,
+            machine_ids=scope,
             from_time=from_time or start,
             to_time=to_time or end,
             limit=limit,
             offset=offset,
         )
 
-    @app.get("/api/v1/incidents/{incident_id}", dependencies=[Depends(authenticate)])
+    @app.get("/api/v1/incidents/{incident_id}")
     def get_incident(
-        incident_id: str, api: IncidentService = Depends(get_service)
+        incident_id: str,
+        principal: Principal = Depends(authenticate),
+        api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
-        return api.get_incident(incident_id)
+        return _get_scoped_incident(principal, api, incident_id)
 
     @app.post("/api/v1/incidents/{incident_id}/ack")
     def ack_incident(
@@ -436,6 +484,7 @@ def create_app(
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
         _bind_actor(payload, principal, default_actor="service")
         return api.ack_incident(incident_id, payload)
 
@@ -447,6 +496,7 @@ def create_app(
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
         _bind_actor(
             payload,
             principal,
@@ -465,6 +515,7 @@ def create_app(
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
         _bind_actor(
             payload,
             principal,
@@ -483,19 +534,26 @@ def create_app(
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
         _bind_actor(payload, principal, default_actor="service")
         return api.resolve_incident(incident_id, payload)
 
-    @app.get("/api/v1/incidents/{incident_id}/timeline", dependencies=[Depends(authenticate)])
+    @app.get("/api/v1/incidents/{incident_id}/timeline")
     def timeline(
-        incident_id: str, api: IncidentService = Depends(get_service)
+        incident_id: str,
+        principal: Principal = Depends(authenticate),
+        api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        _get_scoped_incident(principal, api, incident_id)
         return api.get_timeline(incident_id)
 
-    @app.get("/api/v1/incidents/{incident_id}/approvals", dependencies=[Depends(authenticate)])
+    @app.get("/api/v1/incidents/{incident_id}/approvals")
     def approvals(
-        incident_id: str, api: IncidentService = Depends(get_service)
+        incident_id: str,
+        principal: Principal = Depends(authenticate),
+        api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
+        _get_scoped_incident(principal, api, incident_id)
         return api.get_approvals(incident_id)
 
     # ---------------------------------------------------------------- workflow/service endpoints
@@ -508,6 +566,7 @@ def create_app(
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
         _bind_actor(payload, principal, system_default=True, default_actor=None)
         return api.transition_incident(incident_id, payload)
 
@@ -519,6 +578,7 @@ def create_app(
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
         _bind_actor(payload, principal, system_default=True, default_actor=None)
         return api.record_execution(incident_id, payload)
 
@@ -530,6 +590,7 @@ def create_app(
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
         _bind_actor(payload, principal, system_default=True, default_actor=None)
         return api.record_health_check(incident_id, payload)
 
@@ -541,6 +602,7 @@ def create_app(
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
         return api.record_ai_diagnosis(incident_id, payload)
 
     @app.post("/api/v1/incidents/{incident_id}/approval-requests")
@@ -551,6 +613,7 @@ def create_app(
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
         return api.create_approval_request(incident_id, payload)
 
     @app.post("/api/v1/incidents/{incident_id}/approval-actions")
@@ -561,6 +624,7 @@ def create_app(
         api: IncidentService = Depends(get_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
         return api.bind_notification_action(incident_id, payload)
 
     # ---------------------------------------------------------------- identity/users
@@ -582,6 +646,7 @@ def create_app(
             display_name=payload.display_name,
             role=payload.role,
             active=payload.active,
+            machine_scope=payload.machine_scope,
             actor=principal,
             request_id=_request_id(request),
         )
@@ -612,11 +677,13 @@ def create_app(
         session: Session = Depends(get_session),
     ) -> dict[str, Any]:
         require_role(principal, "admin")
+        fields = payload.model_fields_set
         return UserService(session).update_user(
             user_id,
-            display_name=payload.display_name,
-            role=payload.role,
-            active=payload.active,
+            display_name=payload.display_name if "display_name" in fields else None,
+            role=payload.role if "role" in fields else None,
+            active=payload.active if "active" in fields else None,
+            machine_scope=payload.machine_scope if "machine_scope" in fields else None,
             actor=principal,
             request_id=_request_id(request),
         )
@@ -674,12 +741,21 @@ def create_app(
         principal: Principal = Depends(authenticate),
         machines: MachineService = Depends(get_machine_service),
     ) -> dict[str, Any]:
-        return machines.list_machines(
+        result = machines.list_machines(
             enabled=enabled,
             transport=transport,
             environment=environment,
             tag=tag,
         )
+        scope = _machine_scope(principal)
+        if scope is not None:
+            items = [
+                item for item in result["items"] if item["machine_id"] in scope
+            ]
+            result["items"] = items
+            result["machines"] = items
+            result["total"] = len(items)
+        return result
 
     @app.get("/api/v1/machines/{machine_id}")
     def get_machine(
@@ -687,6 +763,7 @@ def create_app(
         principal: Principal = Depends(authenticate),
         machines: MachineService = Depends(get_machine_service),
     ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
         return machines.get_machine(machine_id)
 
     @app.post("/api/v1/machines")
@@ -746,6 +823,7 @@ def create_app(
         machines: MachineService = Depends(get_machine_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _require_machine_access(principal, machine_id)
         return machines.heartbeat(machine_id)
 
     @app.post("/api/v1/machines/{machine_id}/inventory")
@@ -757,6 +835,7 @@ def create_app(
         machines: MachineService = Depends(get_machine_service),
     ) -> dict[str, Any]:
         require_role(principal, "operator")
+        _require_machine_access(principal, machine_id)
         return machines.record_inventory(
             machine_id,
             payload,
@@ -772,6 +851,7 @@ def create_app(
         principal: Principal = Depends(authenticate),
         machines: MachineService = Depends(get_machine_service),
     ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
         return machines.get_inventory(machine_id)
 
     @app.get("/api/v1/machines/{machine_id}/scripts")
@@ -785,6 +865,7 @@ def create_app(
         principal: Principal = Depends(authenticate),
         machines: MachineService = Depends(get_machine_service),
     ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
         return machines.list_machine_scripts(
             machine_id,
             status=status,
@@ -801,6 +882,7 @@ def create_app(
         principal: Principal = Depends(authenticate),
         machines: MachineService = Depends(get_machine_service),
     ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
         return machines.list_machine_actions(
             machine_id,
             request.app.state.settings,
@@ -808,8 +890,9 @@ def create_app(
 
     # ---------------------------------------------------------------- audit
 
-    @app.get("/api/v1/audit/events", dependencies=[Depends(authenticate)])
+    @app.get("/api/v1/audit/events")
     def audit_events(
+        principal: Principal = Depends(authenticate),
         incident_id: str | None = Query(default=None),
         operator: str | None = Query(default=None),
         event_type: str | None = Query(default=None),
@@ -822,12 +905,20 @@ def create_app(
         format: str = Query(default="json"),
         api: IncidentService = Depends(get_service),
     ) -> Any:
+        scope = _machine_scope(principal)
+        if machine_id and scope is not None and machine_id not in scope:
+            raise ApiError(
+                "FORBIDDEN",
+                "Machine is outside the user's machine scope",
+                details={"machine_id": machine_id},
+            )
         result = api.list_audit(
             incident_id=incident_id,
             operator=operator,
             event_type=event_type,
             stage=stage,
             machine_id=machine_id,
+            machine_ids=scope,
             from_time=from_time,
             to_time=to_time,
             limit=limit,

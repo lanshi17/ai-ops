@@ -143,6 +143,19 @@ be deactivated or demoted. Never put Token values in audit payloads or logs;
 platform administration events are stored redacted and queried with
 `GET /api/v1/audit/platform`.
 
+Machine scope: admins can set `machine_scope` (a list of `machine_id`s) when
+creating or updating a user, e.g.
+`{"username":"lab-operator","role":"operator","machine_scope":["lab"]}`.
+For non-admin users with a non-empty scope, `/machines`, machine detail,
+`/scripts`, `/actions`, inventory read/upload and heartbeat are limited to
+those machines; incident create/list/get/mutations and `/audit/events` are
+limited to incidents assigned to those machines (an incident without
+`machine_id`, including legacy rows, is visible only to global users). Out of
+scope access returns `403 FORBIDDEN`. An empty list keeps legacy global
+behavior; `admin` and the deployment `AIOPS_API_TOKEN` remain global. Updating
+a user's scope takes effect immediately for existing tokens; scope changes are
+recorded in platform audit.
+
 Machine routing is described by an untracked schema-version-1 YAML file copied
 from [`deploy/machines.example.yaml`](../deploy/machines.example.yaml). Each
 machine has a stable `machine_id`, address, `local` or `ssh` transport,

@@ -1,0 +1,61 @@
+schema_version: 1
+id: CHANGE-015
+task: TASK-015
+owner: dsh-pi
+affected_entities:
+- MOD-CORE
+- MOD-INCIDENT
+- MOD-ORCHESTRATION
+- CONTRACT-INCIDENT-API
+- TASK-015
+write_scope:
+- README.md
+- docs/operations.md
+- docs/plans/TASK-015-machine-scoped-users.md
+- docs/plans/implementation/03-contracts/incident-api.md
+- src/aiops/models.py
+- src/aiops/db.py
+- src/aiops/identity.py
+- src/aiops/schemas.py
+- src/aiops/service.py
+- src/aiops/api.py
+- dashboard/app.js
+- migrations/README.md
+- migrations/postgres/0003_machine_scope.sql
+- tests/test_machine_scope.py
+- tests/test_persistence.py
+- tests/test_pack_and_dashboard.py
+- engineering/tasks/TASK-015.yaml
+- engineering/tasks/TASK-015.json
+- engineering/changesets/CHANGE-015.yaml
+- engineering/changesets/CHANGE-015.json
+- engineering/changesets/CHANGE-015.baseline.json
+- engineering/evidence/EVIDENCE-017.yaml
+- engineering/evidence/RUN-*/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: CONTRACT-INCIDENT-API
+  version: v1
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

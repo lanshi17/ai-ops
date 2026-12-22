@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from aiops.action_wrapper import ActionWrapper
 from aiops.action_wrapper.idempotency import ActionIdempotencyStore
 from aiops.api import create_app
+from aiops.db import create_db_engine, ensure_sqlite_compatibility
 from aiops.migrate import apply_migrations
 from aiops.security import params_hash
 
@@ -214,6 +215,39 @@ def test_postgres_multi_user_machine_migration_is_idempotent_and_complete():
     assert sql.count("CREATE INDEX IF NOT EXISTS") >= 8
 
 
+def test_postgres_machine_scope_migration_is_idempotent_and_complete():
+    sql = (
+        REPO / "migrations" / "postgres" / "0003_machine_scope.sql"
+    ).read_text(encoding="utf-8")
+    assert "ALTER TABLE users" in sql
+    assert "ADD COLUMN IF NOT EXISTS machine_scope" in sql
+    assert "JSONB NOT NULL DEFAULT '[]'::jsonb" in sql
+    assert sql.count("BEGIN;") == 1 and sql.count("COMMIT;") == 1
+
+
+def test_sqlite_compatibility_upgrades_legacy_columns(tmp_path):
+    db_path = tmp_path / "legacy.db"
+    with sqlite3.connect(db_path) as connection:
+        connection.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, user_id TEXT)")
+        connection.execute(
+            "CREATE TABLE incidents (id INTEGER PRIMARY KEY, incident_id TEXT)"
+        )
+    engine = create_db_engine(f"sqlite:///{db_path}")
+    try:
+        ensure_sqlite_compatibility(engine)
+        with sqlite3.connect(db_path) as connection:
+            user_columns = {
+                row[1] for row in connection.execute("PRAGMA table_info(users)")
+            }
+            incident_columns = {
+                row[1] for row in connection.execute("PRAGMA table_info(incidents)")
+            }
+        assert "machine_scope" in user_columns
+        assert "machine_id" in incident_columns
+    finally:
+        engine.dispose()
+
+
 def test_migrate_fails_closed_when_no_sql_migrations_exist(tmp_path):
     with pytest.raises(SystemExit, match="No PostgreSQL migration files"):
         apply_migrations(
@@ -228,8 +262,8 @@ def test_migrate_fails_closed_when_no_sql_migrations_exist(tmp_path):
 )
 def test_postgres_migration_and_api_integration(tmp_path):
     postgres_url = os.environ["AIOPS_TEST_POSTGRES_URL"]
-    assert apply_migrations(postgres_url) == 2
-    assert apply_migrations(postgres_url) == 2  # idempotent re-run
+    assert apply_migrations(postgres_url) == 3
+    assert apply_migrations(postgres_url) == 3  # idempotent re-run
     settings = make_settings(
         tmp_path,
         database_url=postgres_url.replace("postgresql://", "postgresql+psycopg://", 1),

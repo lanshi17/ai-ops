@@ -5,7 +5,7 @@
 ## 已实现范围
 
 - **Incident API（FastAPI + SQLAlchemy/PostgreSQL）**：告警创建/按 fingerprint 并发去重、状态机、时间线、审批绑定（action + params hash）、过期校验、幂等请求、审计查询/JSONL 导出、Prometheus 文本指标；本地 SQLite 与 PostgreSQL 迁移均支持。
-- **多用户与 RBAC**：数据库用户（`admin` / `operator` / `viewer`）与可撤销/可过期的 API Token；Token 仅保存 SHA-256 摘要、明文只在创建时返回一次；用户 Token 自动绑定操作者并阻止请求体冒充；`AIOPS_API_TOKEN` 继续作为部署/StackStorm 服务管理员凭据。
+- **多用户与 RBAC**：数据库用户（`admin` / `operator` / `viewer`）与可撤销/可过期的 API Token；Token 仅保存 SHA-256 摘要、明文只在创建时返回一次；用户 Token 自动绑定操作者并阻止请求体冒充；`machine_scope` 可按机器隔离 operator/viewer 的机器、脚本/Action 目录、盘点/心跳、Incident 与审计（空列表=全部，admin/service 全局）；`AIOPS_API_TOKEN` 继续作为部署/StackStorm 服务管理员凭据。
 - **多机器注册与作用域**：机器注册表（machine_id、地址、local/ssh、环境、标签、启停、心跳与最近盘点摘要），启动时从 `AIOPS_MACHINE_REGISTRY` 幂等同步；Incident 可关联并按 `machine_id` 过滤，审计与恢复工作流载荷携带机器标识；各机器只读盘点可通过 API 上报。
 - **事件接入**：Alertmanager 与 Zabbix Webhook 规范化、大小限制、脱敏和去重，支持 `/api/v1/webhooks/alertmanager` 与 `/api/v1/webhooks/zabbix`。
 - **执行域 Runner**：Linux（Local/SSH 可选）、Docker（SDK，可注入测试客户端）、Kubernetes（Python Client，可注入测试客户端），均只接受注册操作与校验参数。

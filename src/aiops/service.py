@@ -323,7 +323,11 @@ class IncidentService:
 
     # ------------------------------------------------------------------ incidents
 
-    def _resolve_machine_id(self, data: IncidentCreate) -> str | None:
+    def _resolve_machine_id(
+        self,
+        data: IncidentCreate,
+        allowed_machine_ids: frozenset[str] | None = None,
+    ) -> str | None:
         if data.machine_id:
             machine = self.session.scalar(
                 select(Machine).where(Machine.machine_id == data.machine_id)
@@ -338,24 +342,43 @@ class IncidentService:
                     "MACHINE_DISABLED",
                     f"Machine is disabled: {machine.machine_id}",
                 )
-            return machine.machine_id
-        machine = MachineService(
-            self.session,
-            offline_seconds=self.settings.machine_offline_seconds,
-        ).resolve(data.target)
-        if machine is None:
-            return None
-        if not machine.enabled:
+            resolved_machine_id = machine.machine_id
+        else:
+            machine = MachineService(
+                self.session,
+                offline_seconds=self.settings.machine_offline_seconds,
+            ).resolve(data.target)
+            if machine is None:
+                if allowed_machine_ids is not None:
+                    raise ApiError(
+                        "FORBIDDEN",
+                        "Machine-scoped user requires an incident assigned to a machine in scope",
+                    )
+                return None
+            if not machine.enabled:
+                raise ApiError(
+                    "MACHINE_DISABLED",
+                    f"Machine is disabled: {machine.machine_id}",
+                )
+            resolved_machine_id = machine.machine_id
+        if allowed_machine_ids is not None and resolved_machine_id not in allowed_machine_ids:
             raise ApiError(
-                "MACHINE_DISABLED",
-                f"Machine is disabled: {machine.machine_id}",
+                "FORBIDDEN",
+                f"Machine is outside the user's machine scope: {resolved_machine_id}",
+                details={"machine_id": resolved_machine_id},
             )
-        return machine.machine_id
+        return resolved_machine_id
 
     def create_incident(
-        self, data: IncidentCreate, *, request_id: str | None = None
+        self,
+        data: IncidentCreate,
+        *,
+        request_id: str | None = None,
+        allowed_machine_ids: frozenset[str] | None = None,
     ) -> tuple[dict[str, Any], int]:
-        machine_id = self._resolve_machine_id(data)
+        machine_id = self._resolve_machine_id(
+            data, allowed_machine_ids=allowed_machine_ids
+        )
         existing = self.session.scalar(
             select(Incident).where(
                 Incident.source == data.source,
@@ -464,6 +487,7 @@ class IncidentService:
         fingerprint: str | None = None,
         source: str | None = None,
         machine_id: str | None = None,
+        machine_ids: frozenset[str] | set[str] | None = None,
         from_time: datetime | None = None,
         to_time: datetime | None = None,
         limit: int = 50,
@@ -486,6 +510,8 @@ class IncidentService:
             conditions.append(Incident.source == source.lower())
         if machine_id:
             conditions.append(Incident.machine_id == machine_id)
+        if machine_ids is not None:
+            conditions.append(Incident.machine_id.in_(sorted(machine_ids)))
         if from_time:
             conditions.append(Incident.created_at >= as_utc(from_time))
         if to_time:
@@ -549,6 +575,7 @@ class IncidentService:
         event_type: str | None = None,
         stage: str | None = None,
         machine_id: str | None = None,
+        machine_ids: frozenset[str] | set[str] | None = None,
         from_time: datetime | None = None,
         to_time: datetime | None = None,
         limit: int = 100,
@@ -569,6 +596,14 @@ class IncidentService:
             conditions.append(
                 IncidentEvent.incident_id.in_(
                     select(Incident.incident_id).where(Incident.machine_id == machine_id)
+                )
+            )
+        if machine_ids is not None:
+            conditions.append(
+                IncidentEvent.incident_id.in_(
+                    select(Incident.incident_id).where(
+                        Incident.machine_id.in_(sorted(machine_ids))
+                    )
                 )
             )
         if from_time:

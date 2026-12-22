@@ -204,6 +204,7 @@ def test_dashboard_assets_and_serving(client):
     assert "manual_close" in js_text
     assert "incidentMutable" in js_text
     assert "alert-payload" in js_text
+    assert "machine_scope" in js_text
     assert "innerHTML" not in js_text
 
 

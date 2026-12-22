@@ -1,0 +1,23 @@
+{
+  "acceptance": [
+    "users 增加 machine_scope 列表（校验/去重/最多 64），用户 API 与 whoami 暴露，平台审计记录变更；SQLite 兼容升级与 PostgreSQL 0003 幂等迁移通过。",
+    "非管理员非空范围限制 /machines 列表与机器详情/scripts/actions/inventory/heartbeat/inventory 上传，范围外 403；admin/service 全局，空范围全局。",
+    "Incident 创建必须解析到范围内机器；列表/详情/时间线/审批/所有写操作与审计仅范围内；旧无 machine_id Incident 仅全局用户可见；角色边界不变。",
+    "正负向测试覆盖 admin/operator/viewer/service、范围更新、未知/范围外机器、actor 绑定与迁移；文档/任务/证据/完整验证/提交同步，T3 审批缺失如实记录。"
+  ],
+  "changeset": "CHANGE-015",
+  "id": "TASK-015",
+  "objective": "增加每用户 machine_scope 机器范围授权，隔离非管理员对机器/脚本/Action/盘点/Incident/审计的访问，admin 与服务 Token 保持全局。",
+  "revision": 2,
+  "risk": "high",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-CORE",
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "CONTRACT-INCIDENT-API",
+    "TASK-015"
+  ],
+  "type": "feature"
+}

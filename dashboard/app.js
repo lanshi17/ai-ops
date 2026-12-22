@@ -456,7 +456,11 @@
     try {
       var data = await apiRequest("/api/v1/auth/whoami");
       state.principal = data;
-      byId("current-user").textContent = (data.display_name || data.username) + " · " + data.role;
+      var scopeText = Array.isArray(data.machine_scope) && data.machine_scope.length
+        ? " · 机器 " + data.machine_scope.join(", ")
+        : "";
+      byId("current-user").textContent =
+        (data.display_name || data.username) + " · " + data.role + scopeText;
     } catch (error) {
       state.principal = null;
       byId("current-user").textContent = "未认证";

@@ -44,7 +44,18 @@ def ensure_sqlite_compatibility(engine: Engine) -> None:
     if engine.dialect.name != "sqlite":
         return
     inspector = inspect(engine)
-    if "incidents" not in inspector.get_table_names():
+    tables = set(inspector.get_table_names())
+    if "users" in tables:
+        user_columns = {column["name"] for column in inspector.get_columns("users")}
+        if "machine_scope" not in user_columns:
+            with engine.begin() as connection:
+                connection.execute(
+                    text(
+                        "ALTER TABLE users ADD COLUMN machine_scope JSON "
+                        "NOT NULL DEFAULT '[]'"
+                    )
+                )
+    if "incidents" not in tables:
         return
     columns = {column["name"] for column in inspector.get_columns("incidents")}
     if "machine_id" not in columns:

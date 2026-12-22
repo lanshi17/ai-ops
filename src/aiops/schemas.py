@@ -330,6 +330,7 @@ class UserCreate(StrictModel):
     display_name: str | None = Field(default=None, max_length=256)
     role: Literal["viewer", "operator", "admin"] = "viewer"
     active: bool = True
+    machine_scope: list[str] = Field(default_factory=list, max_length=64)
 
     @field_validator("username")
     @classmethod
@@ -348,6 +349,7 @@ class UserUpdate(StrictModel):
     display_name: str | None = Field(default=None, max_length=256)
     role: Literal["viewer", "operator", "admin"] | None = None
     active: bool | None = None
+    machine_scope: list[str] | None = Field(default=None, max_length=64)
 
     @field_validator("display_name")
     @classmethod

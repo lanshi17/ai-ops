@@ -6,6 +6,8 @@ or re-applied to an existing schema. `postgres/0002_multi_user_machines.sql`
 adds users, hashed API tokens, the machine registry, inventory reports,
 platform audit events, and the optional `incidents.machine_id` link; it is also
 idempotent (`IF NOT EXISTS` plus a guarded foreign-key constraint).
+`postgres/0003_machine_scope.sql` adds the per-user `machine_scope` JSONB list
+for non-admin fleet isolation and is idempotent.
 
 ```bash
 # Apply all migrations using the platform Python package

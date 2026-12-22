@@ -1,0 +1,91 @@
+schema_version: 1
+id: EVIDENCE-017
+run_id: RUN-20261222-task015
+task_id: TASK-015
+changeset_id: CHANGE-015
+target_entities:
+- MOD-CORE
+- MOD-INCIDENT
+- MOD-ORCHESTRATION
+- CONTRACT-INCIDENT-API
+- TASK-015
+checker: pytest
+checker_version: 9.2.0
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T13:14:33Z'
+finished_at: '2026-12-22T13:14:39Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: c696370de37ef6dd9ed9694f8edec2a0dc359c8c7d1e3ea318d44596c6b44668
+  - path: dashboard/app.js
+    sha256: 3a0fc3926fd7f6b7ef75c4b665a48eb3cddc82263939331314cb2378ef6ac3b2
+  - path: docs/operations.md
+    sha256: 1bd3c83b8d3d3f647b5d3efb68c9404ce7d96efac5aee81c8e02d2be7757295c
+  - path: docs/plans/implementation/03-contracts/incident-api.md
+    sha256: b38df5be0a14b927d4ce47d2342a1b83f493dcd5e0959bac124ecea65da3fa1a
+  - path: migrations/README.md
+    sha256: 28b9b5696a18ece42bf555c4feb28c8886e4c5a139993e6102658a441f191bb4
+  - path: migrations/postgres/0003_machine_scope.sql
+    sha256: d08c93944d06594ebb5872c123d39125ad1f76a4a8ce06b373b9fa44935eb371
+  - path: src/aiops/api.py
+    sha256: e543f880427de86b8164973b1acb272788aa71d1d6e8b0a551d15b556b1f14d6
+  - path: src/aiops/db.py
+    sha256: d50b1a3fbab59138c526ae8810adc5f7a89b282c3a8dff76fc1e69ac8b90c40a
+  - path: src/aiops/identity.py
+    sha256: 43d22b5ed2f2545640ae263d3deb870a09c395853399b51356e5445a48ca2dfb
+  - path: src/aiops/models.py
+    sha256: 3f22dc05138a7e9bc4fe49f0e363d69b57859ce800af3a11fe0a7b89723dcae7
+  - path: src/aiops/schemas.py
+    sha256: bed8b088f6f506885c274165ea1fc90e295ad0bac5d1b39a55bde618b1d4e69c
+  - path: src/aiops/service.py
+    sha256: fe958c51e5ac15b7ca3a7c83a69c4d4e89f296163b25b5ff588d73c343b55947
+  - path: tests/test_machine_scope.py
+    sha256: 24da7cbadf41a87cb0e97de2061312c85a734d52d13021a638e7c780bd3e4bb0
+  - path: tests/test_pack_and_dashboard.py
+    sha256: de4c9c35b1fcde49fd13decbfefdb98c2ed67a625970898f712ae29e22109c27
+  - path: tests/test_persistence.py
+    sha256: cfa907ae1af1535248a4b1fb49271bb8056ebb204c2a415720ede0564d74db36
+  digest: cd58c17b14a6880cc4d7aa4cb0629132fb041685db9913e55ec6b17f539cff73
+artifacts:
+- path: data/full-pytest-task015.log
+  sha256: 4ecb538c07c14c0ebd1f2487d22b05147867ca1a308fe9d0b938252eae33e705
+  ephemeral: false
+- path: data/focused-task015.log
+  sha256: 3422bee38bd11fd8be0116f2d9d849c7cf0d18857bae4d065e2377ff1e011a7d
+  ephemeral: false
+- path: data/machine-real-task015.log
+  sha256: 48db5e6acf9d3f05b80d6b949e961847cee874b223597d6036b983ead4946a4a
+  ephemeral: false
+- path: data/docs-check-task015.log
+  sha256: 5f1aee443f2ab83bfb7dbfe77a2f22c8c94aa7d8ceb7e46ce45fd94f23a010d2
+  ephemeral: false
+- path: data/epe-check-task015.txt
+  sha256: 0f83b9d832b038c73e312456e89b6f7c0fef1cee6215abd6c6fabe8eb4e957cc
+  ephemeral: false
+- path: data/epe-verify-task015.txt
+  sha256: 7788f1078e1c2dfe17cc58cd683db8ccd3faff901d4f16caf96538e3816d7b67
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: machine_scope unit/API tests on temporary SQLite; PostgreSQL migration integration
+    skipped without env; SQLite legacy compatibility test included; no host changes
+    or secret files read
+provenance:
+  commit: 64a72f31bbb42ee05e5357a258edad157fb79a97
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

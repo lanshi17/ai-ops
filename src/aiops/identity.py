@@ -22,6 +22,7 @@ ROLES = ("viewer", "operator", "admin")
 ROLE_LEVEL = {"viewer": 1, "operator": 2, "admin": 3}
 USERNAME_RE = re.compile(r"^[a-z][a-z0-9_.-]{1,31}$")
 ROLE_RE = re.compile(r"^(viewer|operator|admin)$")
+MACHINE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
 TOKEN_PREFIX = "aiops_"
 MAX_TOKEN_LENGTH = 512
 
@@ -34,6 +35,7 @@ class Principal:
     user_id: str | None = None
     token_id: str | None = None
     display_name: str | None = None
+    machine_scope: tuple[str, ...] = ()
 
     def has_role(self, minimum: str) -> bool:
         return ROLE_LEVEL.get(self.role, 0) >= ROLE_LEVEL[minimum]
@@ -46,6 +48,7 @@ class Principal:
             "user_id": self.user_id,
             "token_id": self.token_id,
             "display_name": self.display_name or self.username,
+            "machine_scope": list(self.machine_scope),
         }
 
 
@@ -85,6 +88,26 @@ def _normalize_role(role: str) -> str:
     return text
 
 
+def _normalize_machine_scope(scope: list[str] | None) -> list[str]:
+    if scope is None:
+        return []
+    if not isinstance(scope, list):
+        raise ApiError("VALIDATION_ERROR", "machine_scope must be a list of machine IDs")
+    result: list[str] = []
+    for item in scope:
+        if not isinstance(item, str) or not MACHINE_ID_RE.fullmatch(item.strip().lower()):
+            raise ApiError(
+                "VALIDATION_ERROR",
+                "machine_scope entries must match ^[a-z0-9][a-z0-9_.-]{0,63}$",
+            )
+        value = item.strip().lower()
+        if value not in result:
+            result.append(value)
+    if len(result) > 64:
+        raise ApiError("VALIDATION_ERROR", "machine_scope may contain at most 64 entries")
+    return result
+
+
 class UserService:
     def __init__(self, session: Session) -> None:
         self.session = session
@@ -97,6 +120,7 @@ class UserService:
             "display_name": user.display_name,
             "role": user.role,
             "active": bool(user.active),
+            "machine_scope": list(user.machine_scope or []),
             "created_at": isoformat_z(user.created_at),
             "updated_at": isoformat_z(user.updated_at),
         }
@@ -137,11 +161,13 @@ class UserService:
         display_name: str | None,
         role: str,
         active: bool = True,
+        machine_scope: list[str] | None = None,
         actor: Principal,
         request_id: str | None = None,
     ) -> dict[str, Any]:
         clean_username = _validate_username(username)
         clean_role = _normalize_role(role)
+        clean_scope = _normalize_machine_scope(machine_scope)
         exists = self.session.scalar(select(User).where(User.username == clean_username))
         if exists is not None:
             raise ApiError("CONFLICT", f"Username already exists: {clean_username}")
@@ -152,6 +178,7 @@ class UserService:
             display_name=(display_name or clean_username).strip() or clean_username,
             role=clean_role,
             active=bool(active),
+            machine_scope=clean_scope,
             created_at=now,
             updated_at=now,
         )
@@ -164,7 +191,12 @@ class UserService:
             action="user_created",
             resource_type="user",
             resource_id=user.user_id,
-            details={"username": user.username, "role": user.role, "active": user.active},
+            details={
+                "username": user.username,
+                "role": user.role,
+                "active": user.active,
+                "machine_scope": list(user.machine_scope or []),
+            },
             request_id=request_id,
         )
         self.session.commit()
@@ -179,12 +211,18 @@ class UserService:
         display_name: str | None = None,
         role: str | None = None,
         active: bool | None = None,
+        machine_scope: list[str] | None = None,
         actor: Principal,
         request_id: str | None = None,
     ) -> dict[str, Any]:
         user = self._get_user(user_id)
         new_role = _normalize_role(role) if role is not None else user.role
         new_active = bool(active) if active is not None else bool(user.active)
+        new_scope = (
+            _normalize_machine_scope(machine_scope)
+            if machine_scope is not None
+            else list(user.machine_scope or [])
+        )
         if user.active and user.role == "admin" and (not new_active or new_role != "admin"):
             others = int(
                 self.session.scalar(
@@ -213,6 +251,12 @@ class UserService:
         if new_active != bool(user.active):
             changes["active"] = {"from": bool(user.active), "to": new_active}
             user.active = new_active
+        if new_scope != list(user.machine_scope or []):
+            changes["machine_scope"] = {
+                "from": list(user.machine_scope or []),
+                "to": new_scope,
+            }
+            user.machine_scope = new_scope
         if not changes:
             data = self.user_to_dict(user)
             data.update({"user": self.user_to_dict(user), "idempotent": True})
@@ -365,4 +409,5 @@ class UserService:
             user_id=user.user_id,
             token_id=token_row.token_id,
             display_name=user.display_name,
+            machine_scope=tuple(user.machine_scope or []),
         )
