@@ -33,6 +33,7 @@ dev = [
 [project.scripts]
 aiops-incident-api = "aiops.main:run"
 aiops-action = "aiops.action_wrapper.__main__:main"
+aiops-scripts = "aiops.script_inventory:main"
 aiops-openclaw = "aiops.ai.adapter:main"
 
 [tool.setuptools]
@@ -45,4 +46,3 @@ where = ["src"]
 testpaths = ["tests"]
 addopts = "-q"
 asyncio_mode = "auto"
-

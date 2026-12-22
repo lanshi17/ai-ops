@@ -1,0 +1,76 @@
+# Example machine-local Action Wrapper script manifest.
+# Copy to an untracked location such as data/scripts-manifest.yaml and set
+# AIOPS_SCRIPT_MANIFEST to that path. Expand ${...} placeholders to host paths;
+# populate sha256 after a reviewed update of the target script.
+schema_version: 1
+scripts:
+  - action: notify.send
+    script: ${AIOPS_VPS_LANSHI_DEV}/scripts/notify.sh
+    sha256: REPLACE_WITH_64_HEX_SHA256
+    reference: 06_vps_infra_lanshi-dev/scripts/notify.sh
+    source: vps-infra-lanshi-dev
+    category: vps-infra
+  - action: deploy.run
+    script: ${AIOPS_VPS_LANSHI_DEV}/scripts/deploy.sh
+    sha256: REPLACE_WITH_64_HEX_SHA256
+    reference: 06_vps_infra_lanshi-dev/scripts/deploy.sh
+    source: vps-infra-lanshi-dev
+    category: vps-infra
+  - action: certbot.init
+    script: ${AIOPS_VPS_LANSHI_DEV}/scripts/init-certbot.sh
+    sha256: REPLACE_WITH_64_HEX_SHA256
+    reference: 06_vps_infra_lanshi-dev/scripts/init-certbot.sh
+    source: vps-infra-lanshi-dev
+    category: vps-infra
+  - action: firewall.cloudflare_sync
+    script: ${AIOPS_VPS_LANSHI_DEV}/scripts/ufw-cloudflare.sh
+    sha256: REPLACE_WITH_64_HEX_SHA256
+    reference: 06_vps_infra_lanshi-dev/scripts/ufw-cloudflare.sh
+    source: vps-infra-lanshi-dev
+    category: vps-infra
+  - action: mihomo.upgrade
+    script: ${AIOPS_VPS_LANSHI_DEV}/scripts/upgrade-mihomo.sh
+    sha256: REPLACE_WITH_64_HEX_SHA256
+    reference: 06_vps_infra_lanshi-dev/scripts/upgrade-mihomo.sh
+    source: vps-infra-lanshi-dev
+    category: vps-infra
+  - action: network.status
+    script: ${HOME}/scripts/network-autofix.sh
+    sha256: REPLACE_WITH_64_HEX_SHA256
+    reference: scripts/network-autofix.sh
+    source: home-scripts
+    category: host-network
+    description: Read-only network health check through the home autofix script.
+    risk_level: low
+    requires_human: false
+    auto_execute: true
+    read_only: true
+    deduplicate: false
+    timeout_seconds: 30
+    schema:
+      type: object
+      properties: {}
+      required: []
+      additionalProperties: false
+    argv:
+      - "--check"
+  - action: mihomo.stack.check
+    script: ${HOME}/scripts/update-mihomo-stack.sh
+    sha256: REPLACE_WITH_64_HEX_SHA256
+    reference: scripts/update-mihomo-stack.sh
+    source: home-scripts
+    category: host-mihomo
+    description: Read-only installed-vs-latest check for mihomo and MetaCubeXD.
+    risk_level: low
+    requires_human: false
+    auto_execute: true
+    read_only: true
+    deduplicate: false
+    timeout_seconds: 30
+    schema:
+      type: object
+      properties: {}
+      required: []
+      additionalProperties: false
+    argv:
+      - "--check"

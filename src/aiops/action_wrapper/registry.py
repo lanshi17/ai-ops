@@ -11,6 +11,12 @@ from typing import Any, Callable
 from ..config import Settings
 from ..runners import DockerRunner, KubernetesRunner, LinuxRunner, RunnerError
 from ..runners.base import clean_output
+from .script_manifest import (
+    ManifestScript,
+    ScriptManifestError,
+    file_sha256,
+    load_script_manifest,
+)
 
 
 class ActionError(Exception):
@@ -135,6 +141,7 @@ def _script_handler(
     argv_builder: Callable[[ActionContext], list[str]],
     *,
     enabled: bool,
+    expected_sha256: str | None = None,
 ) -> Callable[[ActionContext], dict[str, Any]]:
     def handler(ctx: ActionContext) -> dict[str, Any]:
         if not enabled:
@@ -149,6 +156,22 @@ def _script_handler(
                 "Registered script is missing",
                 details={"script": script_path.name},
             )
+        if expected_sha256 is not None:
+            try:
+                actual_sha256 = file_sha256(script_path)
+            except OSError as exc:
+                raise ActionError(
+                    "EXECUTION_FAILED",
+                    "Registered script could not be read",
+                    details={"script": script_path.name},
+                ) from exc
+            if actual_sha256 != expected_sha256:
+                raise ActionError(
+                    "SCRIPT_INTEGRITY_ERROR",
+                    "Registered script does not match the manifest sha256",
+                    exit_code=6,
+                    details={"script": script_path.name},
+                )
         args = argv_builder(ctx)
         if not all(isinstance(item, str) for item in args):
             raise ActionError("VALIDATION_ERROR", "Script arguments must be strings", exit_code=2)
@@ -190,6 +213,41 @@ def _script_handler(
     return handler
 
 
+def _manifest_argv_builder(
+    argv_spec: tuple[Any, ...],
+) -> Callable[[ActionContext], list[str]]:
+    def build(ctx: ActionContext) -> list[str]:
+        args: list[str] = []
+        params = ctx.params
+        for item in argv_spec:
+            if isinstance(item, str):
+                args.append(item)
+                continue
+            if "when" in item:
+                if params.get(item["when"]):
+                    args.append(item["flag"])
+                continue
+            param = item["param"]
+            if param not in params:
+                continue
+            value = params[param]
+            if value is None or value is False or value == "":
+                continue
+            flag = item.get("flag")
+            if flag:
+                args.append(flag)
+                if value is True:
+                    continue
+            if isinstance(value, bool):
+                if not flag:
+                    args.append("true" if value else "false")
+                continue
+            args.append(str(value))
+        return args
+
+    return build
+
+
 def _runner_error(exc: RunnerError) -> ActionError:
     if exc.code in {"RUNNER_FORBIDDEN_TARGET", "RUNNER_FORBIDDEN"}:
         return ActionError(
@@ -212,6 +270,9 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
     registry = ActionRegistry()
     repository_root = Path(config.repository_root).resolve()
     scripts_dir = repository_root / "scripts"
+    manifest: dict[str, ManifestScript] = {}
+    if config.script_manifest:
+        manifest = load_script_manifest(config.script_manifest)
 
     linux = LinuxRunner(
         allowed_hosts=config.linux_allowed_hosts,
@@ -530,26 +591,104 @@ def build_default_registry(settings: Settings | None = None) -> ActionRegistry:
     }
     for action_name, description, schema, argv_builder, risk, timeout in script_specs:
         script_name = script_names[action_name]
+        entry = manifest.pop(action_name, None)
+        expected_sha256: str | None = None
+        if entry is not None:
+            if entry.schema is not None or entry.argv is not None:
+                raise ScriptManifestError(
+                    f"manifest entry {action_name}: built-in action only accepts script/sha256/metadata overrides"
+                )
+            script_path = entry.script_path
+            source_script = entry.reference
+            action_description = entry.description or description
+            timeout_seconds = entry.timeout_seconds if entry.timeout_seconds is not None else timeout
+            risk_level = entry.risk_level or risk
+            requires_human = (
+                entry.requires_human
+                if entry.requires_human is not None
+                else risk_level in {"medium", "high", "critical"}
+            )
+            auto_execute = (
+                entry.auto_execute if entry.auto_execute is not None else risk_level == "low"
+            )
+            read_only = entry.read_only if entry.read_only is not None else False
+            deduplicate = entry.deduplicate if entry.deduplicate is not None else True
+            category = entry.category or "script"
+            action_free_text = (
+                frozenset(entry.free_text_fields)
+                if entry.free_text_fields is not None
+                else free_text.get(action_name, frozenset())
+            )
+            expected_sha256 = entry.sha256
+        else:
+            script_path = scripts_dir / script_name
+            source_script = f"scripts/{script_name}"
+            action_description = description
+            timeout_seconds = timeout
+            risk_level = risk
+            requires_human = risk in {"medium", "high", "critical"}
+            auto_execute = risk == "low"
+            read_only = False
+            deduplicate = True
+            category = "script"
+            action_free_text = free_text.get(action_name, frozenset())
         registry.register(
             ActionDefinition(
                 name=action_name,
-                description=description,
+                description=action_description,
                 schema=schema,
                 handler=_script_handler(
-                    scripts_dir / script_name,
+                    script_path,
                     argv_builder,
                     enabled=config.prod_scripts_enabled,
+                    expected_sha256=expected_sha256,
                 ),
-                timeout_seconds=timeout,
-                risk_level=risk,
-                requires_human=risk in {"medium", "high", "critical"},
-                auto_execute=risk == "low",
-                read_only=False,
-                deduplicate=True,
+                timeout_seconds=timeout_seconds,
+                risk_level=risk_level,
+                requires_human=requires_human,
+                auto_execute=auto_execute,
+                read_only=read_only,
+                deduplicate=deduplicate,
                 targets=None,
-                free_text_fields=free_text.get(action_name, frozenset()),
-                category="script",
-                source_script=f"scripts/{script_name}",
+                free_text_fields=action_free_text,
+                category=category,
+                source_script=source_script,
+            )
+        )
+
+    for action_name, entry in manifest.items():
+        if entry.schema is None or entry.argv is None:
+            raise ScriptManifestError(
+                f"manifest entry {action_name}: custom action requires schema and argv"
+            )
+        risk_level = entry.risk_level or "medium"
+        registry.register(
+            ActionDefinition(
+                name=entry.action,
+                description=entry.description or f"Manifest-managed script {entry.reference}",
+                schema=entry.schema,
+                handler=_script_handler(
+                    entry.script_path,
+                    _manifest_argv_builder(entry.argv),
+                    enabled=config.prod_scripts_enabled,
+                    expected_sha256=entry.sha256,
+                ),
+                timeout_seconds=entry.timeout_seconds if entry.timeout_seconds is not None else 30.0,
+                risk_level=risk_level,
+                requires_human=(
+                    entry.requires_human
+                    if entry.requires_human is not None
+                    else risk_level in {"medium", "high", "critical"}
+                ),
+                auto_execute=(
+                    entry.auto_execute if entry.auto_execute is not None else risk_level == "low"
+                ),
+                read_only=entry.read_only if entry.read_only is not None else False,
+                deduplicate=entry.deduplicate if entry.deduplicate is not None else True,
+                targets=None,
+                free_text_fields=frozenset(entry.free_text_fields or ()),
+                category=entry.category or "script",
+                source_script=entry.reference,
             )
         )
 

@@ -73,6 +73,7 @@ class Settings:
     action_state_db_path: str = "data/action_state.db"
     prod_scripts_enabled: bool = True
     repository_root: str = str(REPO_ROOT)
+    script_manifest: str | None = None
     notification_hub_url: str = "http://127.0.0.1:8788"
     notification_hub_token: str | None = None
     notification_channel: str | None = None
@@ -122,6 +123,7 @@ class Settings:
             ),
             prod_scripts_enabled=_env_bool("AIOPS_PROD_SCRIPTS_ENABLED", True),
             repository_root=os.environ.get("AIOPS_REPOSITORY_ROOT", str(REPO_ROOT)),
+            script_manifest=os.environ.get("AIOPS_SCRIPT_MANIFEST") or None,
             notification_hub_url=os.environ.get(
                 "AIOPS_NOTIFICATION_HUB_URL", "http://127.0.0.1:8788"
             ),
@@ -142,4 +144,3 @@ class Settings:
             ),
             max_request_bytes=_env_int("AIOPS_MAX_REQUEST_BYTES", 1_048_576),
         )
-

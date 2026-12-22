@@ -1,0 +1,18 @@
+schema_version: 1
+id: TASK-004
+type: feature
+objective: 在本机真实环境中盘点散落运维脚本，通过外部清单接入 Action Wrapper 统一管理，并提供只读盘点/完整性核验与真实脚本测试。
+acceptance:
+  - Action Wrapper 支持机器本地脚本清单（内置 Action 路径/SHA-256 覆盖与自定义只读 Action），拒绝缺失、哈希漂移与非法参数且不执行脚本。
+  - 只读盘点 CLI 扫描本机散落脚本，输出 managed/unmanaged/duplicate/drift/missing 并有一致性退出码与负向控制测试。
+  - 本机真实测试通过 Wrapper 调用 notify.sh、upgrade-mihomo.sh --check-only、network-autofix.sh --check、update-mihomo-stack.sh --check，高危脚本仅验证注册/禁用路径。
+  - 文档、任务记录、证据与测试同步，文档链接检查与完整 pytest 套件通过。
+risk: medium
+target_entities:
+  - MOD-ORCHESTRATION
+  - CONTRACT-ACTION-WRAPPER
+  - MOD-CORE
+  - TASK-004
+changeset: CHANGE-004
+status: planned
+revision: 1

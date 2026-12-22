@@ -1,0 +1,270 @@
+"""Inventory and integrity verification for scattered operational scripts.
+
+The scanner is read-only: it records script paths, sizes and SHA-256 digests,
+compares them with the configured Action Wrapper manifest, and reports
+duplicates and unmanaged candidates. It never executes discovered scripts.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any, Iterable, Sequence
+
+from .action_wrapper.script_manifest import (
+    ScriptManifestError,
+    expand_script_path,
+    file_sha256,
+    load_script_manifest,
+)
+
+SCRIPT_SUFFIXES = {".sh", ".bash", ".zsh", ".py", ".mjs"}
+EXCLUDED_DIR_NAMES = {
+    ".git",
+    ".hg",
+    ".svn",
+    "__pycache__",
+    "node_modules",
+    ".venv",
+    "venv",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".gauntlet",
+    ".ai-ops-log",
+    ".logs",
+    ".cache",
+    "tests",
+    "test",
+    "vendor",
+}
+
+
+def _is_candidate(path: Path) -> bool:
+    suffix = path.suffix.lower()
+    if suffix in SCRIPT_SUFFIXES:
+        return True
+    if suffix == "" and os.access(path, os.X_OK):
+        try:
+            with open(path, "rb") as handle:
+                return handle.read(2) == b"#!"
+        except OSError:
+            return False
+    return False
+
+
+def _iter_candidates(root: Path, max_depth: int) -> Iterable[Path]:
+    if root.is_file():
+        if _is_candidate(root):
+            yield root
+        return
+    if not root.is_dir():
+        raise FileNotFoundError(f"script root does not exist: {root}")
+    for dirpath, dirnames, filenames in os.walk(root):
+        current = Path(dirpath)
+        depth = len(current.relative_to(root).parts)
+        if depth >= max_depth:
+            dirnames[:] = []
+        else:
+            dirnames[:] = sorted(
+                name
+                for name in dirnames
+                if name not in EXCLUDED_DIR_NAMES and not name.startswith(".")
+            )
+        for filename in sorted(filenames):
+            candidate = current / filename
+            if candidate.is_symlink() or not candidate.is_file():
+                continue
+            if _is_candidate(candidate):
+                yield candidate
+
+
+def build_inventory(
+    *,
+    roots: Sequence[str | Path],
+    manifest_path: str | Path | None = None,
+    max_depth: int = 3,
+) -> dict[str, Any]:
+    manifest_entries: dict[str, Any] = {}
+    resolved_manifest_path: str | None = None
+    if manifest_path:
+        manifest_path_obj = Path(manifest_path).expanduser().resolve()
+        resolved_manifest_path = str(manifest_path_obj)
+        manifest_entries = load_script_manifest(manifest_path_obj)
+
+    manifest_results: list[dict[str, Any]] = []
+    manifest_by_path: dict[str, dict[str, Any]] = {}
+    manifest_failures = 0
+    for action, entry in manifest_entries.items():
+        path = entry.script_path
+        result: dict[str, Any] = {
+            "action": action,
+            "reference": entry.reference,
+            "source": entry.source,
+            "category": entry.category,
+            "path": str(path),
+            "expected_sha256": entry.sha256,
+            "actual_sha256": None,
+            "status": "missing",
+        }
+        if path.is_file():
+            try:
+                actual = file_sha256(path)
+            except OSError:
+                result["status"] = "unreadable"
+            else:
+                result["actual_sha256"] = actual
+                if entry.sha256 is None:
+                    result["status"] = "unverified"
+                elif actual == entry.sha256:
+                    result["status"] = "ok"
+                else:
+                    result["status"] = "drift"
+        if result["status"] not in {"ok", "unverified"}:
+            manifest_failures += 1
+        manifest_results.append(result)
+        manifest_by_path[str(path)] = result
+
+    scanned: list[dict[str, Any]] = []
+    unreadable: list[dict[str, str]] = []
+    seen_paths: set[str] = set()
+    for raw_root in roots:
+        root = expand_script_path(str(raw_root))
+        for candidate in _iter_candidates(root, max_depth):
+            resolved = str(candidate.resolve())
+            if resolved in seen_paths:
+                continue
+            seen_paths.add(resolved)
+            try:
+                digest = file_sha256(candidate)
+                size = candidate.stat().st_size
+            except OSError as exc:
+                unreadable.append({"path": resolved, "error": type(exc).__name__})
+                continue
+            scanned.append(
+                {
+                    "path": resolved,
+                    "size": size,
+                    "sha256": digest,
+                    "executable": os.access(candidate, os.X_OK),
+                }
+            )
+
+    by_digest: dict[str, list[dict[str, Any]]] = {}
+    for item in scanned:
+        by_digest.setdefault(item["sha256"], []).append(item)
+    duplicate_groups = [
+        {
+            "sha256": digest,
+            "paths": sorted(entry["path"] for entry in entries),
+        }
+        for digest, entries in sorted(by_digest.items())
+        if len(entries) > 1
+    ]
+
+    for item in scanned:
+        manifest_item = manifest_by_path.get(item["path"])
+        if manifest_item is not None:
+            item["managed_action"] = manifest_item["action"]
+            item["manifest_status"] = manifest_item["status"]
+            if manifest_item["status"] == "ok":
+                item["status"] = "managed"
+            elif manifest_item["status"] == "drift":
+                item["status"] = "managed_drift"
+            elif manifest_item["status"] == "unverified":
+                item["status"] = "managed_unverified"
+            else:
+                item["status"] = "managed_invalid"
+        elif len(by_digest[item["sha256"]]) > 1:
+            item["status"] = "duplicate"
+        else:
+            item["status"] = "unmanaged"
+        item["duplicate_count"] = len(by_digest[item["sha256"]])
+
+    counts: dict[str, int] = {
+        "scanned": len(scanned),
+        "managed": sum(1 for item in scanned if item["status"] == "managed"),
+        "managed_drift": sum(1 for item in scanned if item["status"] == "managed_drift"),
+        "managed_unverified": sum(
+            1 for item in scanned if item["status"] == "managed_unverified"
+        ),
+        "duplicate": sum(1 for item in scanned if item["status"] == "duplicate"),
+        "unmanaged": sum(1 for item in scanned if item["status"] == "unmanaged"),
+        "unreadable": len(unreadable),
+        "duplicate_groups": len(duplicate_groups),
+        "manifest_ok": sum(1 for item in manifest_results if item["status"] == "ok"),
+        "manifest_unverified": sum(
+            1 for item in manifest_results if item["status"] == "unverified"
+        ),
+        "manifest_drift": sum(1 for item in manifest_results if item["status"] == "drift"),
+        "manifest_missing": sum(1 for item in manifest_results if item["status"] == "missing"),
+        "manifest_unreadable": sum(
+            1 for item in manifest_results if item["status"] == "unreadable"
+        ),
+    }
+    return {
+        "schema_version": 1,
+        "manifest": resolved_manifest_path,
+        "roots": [str(expand_script_path(str(root))) for root in roots],
+        "counts": counts,
+        "manifest_scripts": manifest_results,
+        "duplicate_groups": duplicate_groups,
+        "scripts": sorted(scanned, key=lambda item: item["path"]),
+        "unreadable": sorted(unreadable, key=lambda item: item["path"]),
+        "ok": manifest_failures == 0,
+    }
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Inventory scattered operational scripts and verify manifest integrity"
+    )
+    parser.add_argument(
+        "--manifest",
+        default=os.environ.get("AIOPS_SCRIPT_MANIFEST") or None,
+        help="Action Wrapper script manifest path (default: AIOPS_SCRIPT_MANIFEST)",
+    )
+    parser.add_argument(
+        "--root",
+        action="append",
+        default=[],
+        help="Directory or script path to scan; repeatable",
+    )
+    parser.add_argument("--max-depth", type=int, default=3, help="Maximum directory depth")
+    parser.add_argument("--output", help="Write the JSON inventory to this path as well")
+    args = parser.parse_args(argv)
+
+    roots = list(args.root)
+    if not roots:
+        roots = [
+            item.strip()
+            for item in os.environ.get("AIOPS_SCRIPT_ROOTS", "").split(",")
+            if item.strip()
+        ]
+    if not roots:
+        sys.stderr.write("error: at least one --root or AIOPS_SCRIPT_ROOTS is required\n")
+        return 2
+    if args.max_depth < 0:
+        sys.stderr.write("error: --max-depth must be >= 0\n")
+        return 2
+    try:
+        inventory = build_inventory(
+            roots=roots, manifest_path=args.manifest, max_depth=args.max_depth
+        )
+    except (ScriptManifestError, FileNotFoundError, OSError) as exc:
+        sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False) + "\n")
+        return 2
+    rendered = json.dumps(inventory, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    if args.output:
+        output_path = Path(args.output).expanduser()
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(rendered, encoding="utf-8")
+    sys.stdout.write(rendered)
+    return 0 if inventory["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

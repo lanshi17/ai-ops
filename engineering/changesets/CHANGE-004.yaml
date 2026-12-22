@@ -1,0 +1,52 @@
+schema_version: 1
+id: CHANGE-004
+task: TASK-004
+owner: dsh-pi
+affected_entities:
+  - MOD-ORCHESTRATION
+  - CONTRACT-ACTION-WRAPPER
+  - MOD-CORE
+  - TASK-004
+write_scope:
+  - pyproject.toml
+  - README.md
+  - docs/operations.md
+  - docs/plans/TASK-004-machine-script-management.md
+  - deploy/scripts.manifest.example.yaml
+  - src/aiops/config.py
+  - src/aiops/action_wrapper/__init__.py
+  - src/aiops/action_wrapper/registry.py
+  - src/aiops/action_wrapper/script_manifest.py
+  - src/aiops/script_inventory.py
+  - tests/test_script_management.py
+  - tests/test_machine_scripts_real.py
+  - engineering/tasks/TASK-004.yaml
+  - engineering/tasks/TASK-004.json
+  - engineering/changesets/CHANGE-004.yaml
+  - engineering/changesets/CHANGE-004.json
+  - engineering/changesets/CHANGE-004.baseline.json
+  - engineering/evidence/EVIDENCE-006.yaml
+  - engineering/epe.yaml
+  - data/**
+protected:
+  - linxi-chat-secrets.env
+  - notification-callback-secret.txt
+  - '**/.env'
+  - '**/.env.local'
+  - '**/.env.*.local'
+  - '**/config/channels.yaml'
+  - '**/certs/**'
+  - '**/nginx/ssl/**'
+dependencies:
+  - entity: SPEC-001
+    version: approved
+  - entity: CONTRACT-ACTION-WRAPPER
+    version: v1
+  - entity: AGENTS.md
+    version: current
+  - entity: docs/plans/task-record.md
+    version: v2
+  - entity: engineering/epe.yaml
+    version: schema-1
+status: planned
+revision: 1

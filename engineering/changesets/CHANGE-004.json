@@ -1,0 +1,69 @@
+{
+  "affected_entities": [
+    "MOD-ORCHESTRATION",
+    "CONTRACT-ACTION-WRAPPER",
+    "MOD-CORE",
+    "TASK-004"
+  ],
+  "baseline_manifest": "c6abb096ee497c52a6e57f8f60723ae8b2ed4ee8dd226ccc12af7b5504d48355",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "CONTRACT-ACTION-WRAPPER",
+      "version": "v1"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-004",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-004",
+  "write_scope": [
+    "README.md",
+    "data/**",
+    "deploy/scripts.manifest.example.yaml",
+    "docs/operations.md",
+    "docs/plans/TASK-004-machine-script-management.md",
+    "engineering/changesets/CHANGE-004.baseline.json",
+    "engineering/changesets/CHANGE-004.json",
+    "engineering/changesets/CHANGE-004.yaml",
+    "engineering/epe.yaml",
+    "engineering/evidence/EVIDENCE-006.yaml",
+    "engineering/tasks/TASK-004.json",
+    "engineering/tasks/TASK-004.yaml",
+    "pyproject.toml",
+    "src/aiops/action_wrapper/__init__.py",
+    "src/aiops/action_wrapper/registry.py",
+    "src/aiops/action_wrapper/script_manifest.py",
+    "src/aiops/config.py",
+    "src/aiops/script_inventory.py",
+    "tests/test_machine_scripts_real.py",
+    "tests/test_script_management.py"
+  ]
+}

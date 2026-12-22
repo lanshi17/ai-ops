@@ -1,6 +1,7 @@
 """Unified Action Wrapper and action registry."""
 
 from .registry import ActionContext, ActionDefinition, ActionError, ActionRegistry, build_default_registry
+from .script_manifest import ManifestScript, ScriptManifestError, load_script_manifest
 from .wrapper import (
     EXIT_CANCELLED,
     EXIT_EXECUTION_FAILED,
@@ -20,6 +21,9 @@ __all__ = [
     "ActionRegistry",
     "ActionWrapper",
     "build_default_registry",
+    "ManifestScript",
+    "ScriptManifestError",
+    "load_script_manifest",
     "EXIT_OK",
     "EXIT_VALIDATION",
     "EXIT_UNKNOWN_ACTION",

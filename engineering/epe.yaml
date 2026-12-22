@@ -30,6 +30,7 @@ managed:
     - src/aiops/service.py
     MOD-ORCHESTRATION:
     - src/aiops/action_wrapper
+    - src/aiops/script_inventory.py
     MOD-AI:
     - src/aiops/ai
     MOD-APPROVAL:

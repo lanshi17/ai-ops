@@ -44,6 +44,8 @@ evidence.
 | `AIOPS_ACTION_STATE_DB` | Action Wrapper idempotency | Durable SQLite path; keep on persistent volume |
 | `AIOPS_PROD_SCRIPTS_ENABLED` | Script wrapper actions | Set `false` to disable script action execution |
 | `AIOPS_REPOSITORY_ROOT` | Action Wrapper | 部署根目录，默认本仓库根目录；脚本目录由部署环境提供，不入库 |
+| `AIOPS_SCRIPT_MANIFEST` | Action Wrapper / script inventory | Optional machine-local YAML manifest mapping existing scripts to Actions; keep host paths in an untracked file such as `data/scripts-manifest.yaml`; template: [scripts.manifest.example.yaml](../deploy/scripts.manifest.example.yaml) |
+| `AIOPS_SCRIPT_ROOTS` | Script inventory CLI | Comma-separated default scan roots when `--root` is not supplied |
 | `AIOPS_STACKSTORM_RECOVERY_WEBHOOK_URL` | Approval recovery trigger | StackStorm `aiops/approval-recovery` webhook |
 | `AIOPS_NOTIFICATION_HUB_URL` / `AIOPS_NOTIFICATION_HUB_TOKEN` | Notification actions | Existing notification-hub `/notify` API |
 | `AIOPS_NOTIFICATION_CHANNEL` / `AIOPS_DASHBOARD_URL` | Notification template | Channel and handling link |
@@ -99,6 +101,53 @@ state volume, then verify `GET /api/v1/incidents/{id}` and its timeline retain
 call returns `duplicate: true` without re-running the script. Automated
 restart/persistence coverage lives in `tests/test_persistence.py` and
 `tests/test_action_wrapper.py`; production restart requires separate approval.
+
+## Machine-local script management
+
+Existing operational scripts stay at their deployment paths and are never
+copied or rewritten into this repository. Create a machine-local manifest
+(untracked, for example `data/scripts-manifest.yaml`) from
+[`deploy/scripts.manifest.example.yaml`](../deploy/scripts.manifest.example.yaml).
+The manifest maps Action names to script paths (environment placeholders and
+`~` are expanded), records an optional SHA-256 digest for integrity checking,
+and carries logical `reference`, `source` and `category` metadata. Built-in
+script Actions accept path, digest and metadata overrides; additional Actions
+declare a closed JSON Schema and an argv mapping (`param`, optional `flag`, or
+`when` for boolean literal flags). Wrapper execution still uses fixed argv
+lists without a shell, and verifies the manifest SHA-256 before running.
+`AIOPS_PROD_SCRIPTS_ENABLED=false` disables all script execution.
+
+```bash
+# Inspect registered Actions, including manifest-managed scripts.
+AIOPS_SCRIPT_MANIFEST=data/scripts-manifest.yaml \
+AIOPS_ALLOWED_TARGETS=local \
+.venv/bin/python -m aiops.action_wrapper --list-actions
+
+# Run a registered read-only Action with the unified JSON contract.
+printf '%s\n' '{"incident_id":"INC-2026-REAL0001","action":"network.status","target":"local","params":{}}' |
+AIOPS_SCRIPT_MANIFEST=data/scripts-manifest.yaml \
+AIOPS_ALLOWED_TARGETS=local \
+.venv/bin/python -m aiops.action_wrapper
+
+# Read-only inventory of scattered scripts and manifest integrity check.
+.venv/bin/python -m aiops.script_inventory \
+  --manifest data/scripts-manifest.yaml \
+  --root ~/scripts --root /usr/local/bin \
+  --output data/machine-scripts-inventory.json
+
+# Real-machine checks against the actual scripts (skipped in normal CI runs).
+AIOPS_SCRIPT_MANIFEST=data/scripts-manifest.yaml \
+.venv/bin/pytest -q tests/test_machine_scripts_real.py
+```
+
+The inventory command never executes discovered files. It reports manifest
+entries as `ok`, `drift`, `missing`, `unreadable` or `unverified`, classifies
+scanned scripts as `managed`, `duplicate`, `unmanaged` etc., and exits `0` when
+all manifest entries are consistent, `1` when any entry is `drift`, `missing`
+or `unreadable`, and `2` for invalid arguments or manifest errors. Files too
+large or host-specific to manage stay listed as unmanaged candidates for
+follow-up. High-risk scripts may be registered for contract and approval
+testing, but side-effect execution still requires explicit authorization.
 
 ## Notification and callback flow
 
