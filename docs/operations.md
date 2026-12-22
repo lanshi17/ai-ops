@@ -761,7 +761,7 @@ addresses/secrets were supplied, so nothing was deployed):
      routing registry/scripts on the local runner host.
 3. Open the Railway public domain: `/health` should return 200, `/dashboard/`
    should show the Dashboard, and `/docs`/`/openapi.json` are available. Confirm
-   the idempotent migrations ran in the deploy logs (0001/0002/0003).
+   the idempotent migrations ran in the deploy logs (0001–0004).
 4. Create the owner admin user and API Token through `POST /api/v1/users` and
    `POST /api/v1/users/{id}/tokens` using the Railway `AIOPS_API_TOKEN` (the
    plaintext user token is shown once; store it in the secret manager). Then
@@ -837,3 +837,17 @@ SQLite URLs skip migrate; `DATABASE_URL` is accepted when
 config` validates the existing local Compose path. A real
 `railway up`/GitHub deployment and real `lanshi-dev`/`lab` addresses remain
 owner deployment actions.
+
+Deployment note for CLI-created services: `railway add --service aiops-api`
+followed by `railway up` did not automatically apply the repository
+`railway.json` build/deploy settings (Railway selected Railpack and failed
+with no start command). Set the service instance build/deploy settings
+explicitly before deploying — `dockerfilePath=deploy/Dockerfile`,
+`healthcheckPath=/health`, `healthcheckTimeout=30`,
+`restartPolicyType=ON_FAILURE`, `restartPolicyMaxRetries=5` — using Railway
+API/IaC; the current deployment was verified with `railway up --service
+aiops-api`, `Applied 4 migration file(s)`, public `/health` (`database: ok`),
+`/dashboard/`, `/openapi.json`, and service-token admin auth. Keep
+`railway.json` for repository/Config-as-Code deployments; Railway CLI warns
+that Config as Code is deprecated in favor of the .railway/railway.ts IaC
+authoring file.

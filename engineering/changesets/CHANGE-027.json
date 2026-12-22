@@ -1,0 +1,62 @@
+{
+  "affected_entities": [
+    "MOD-ORCHESTRATION",
+    "TASK-025",
+    "TASK-027"
+  ],
+  "baseline_manifest": "fcdeb3a27b924cbf4f5fcee0ec05475d033d74e9fa696bc35b5ad16d03678d03",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-027",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**",
+    "data/railway-parent.env"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-027",
+  "write_scope": [
+    "docs/operations.md",
+    "docs/plans/TASK-025-parent-child-container-plan.md",
+    "docs/plans/TASK-027-railway-parent-deployment.md",
+    "engineering/tasks/TASK-027.yaml",
+    "engineering/tasks/TASK-027.json",
+    "engineering/changesets/CHANGE-027.yaml",
+    "engineering/changesets/CHANGE-027.json",
+    "engineering/changesets/CHANGE-027.baseline.json",
+    "engineering/evidence/EVIDENCE-028.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}

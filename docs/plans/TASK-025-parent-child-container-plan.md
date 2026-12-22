@@ -35,9 +35,10 @@ Superseded by: none
   容器，只读挂载本机清单、策略和脚本根目录，向 Railway 母容器上传盘点/
   快照/心跳；脚本原文、SSH 私钥、manifest/policy 和本地凭据文件留在本机。
 
-Railway 项目 `unified-aiops` 已创建并链接，当前没有 service；本文件确定
-拓扑、目录结构、敏感数据边界和分阶段实施/验收项。阶段 1（本地子容器 agent
-配置与循环）已按进度落地，阶段 2–4 继续按清单推进并补充测试/证据。
+Railway 项目 `unified-aiops` 已创建并链接；本文件确定拓扑、目录结构、敏感
+数据边界和分阶段实施/验收项。阶段 1（本地子容器 agent 配置与循环）和阶段 2
+（Railway PostgreSQL + 母容器 `aiops-api` 部署）已完成，阶段 3–4（本机/
+`lab` 子容器实机运行与最终回归）继续按清单推进并补充测试/证据。
 
 ## 拓扑与职责
 
@@ -169,6 +170,14 @@ Railway 项目 `unified-aiops` 已创建并链接，当前没有 service；本�
   `deploy/agent/`、`deploy/Dockerfile` 复制 entrypoint），单元/静态测试与
   本地真实 `--once` 上报+心跳已验证；剩余阶段（Railway PostgreSQL/母容器部署
   与本机/`lab` 实际容器运行）待后续迭代。
+- 阶段 2：Railway `unified-aiops` 项目已创建 PostgreSQL 服务（running/
+  SUCCESS）和 `aiops-api` 服务；`railway up` 部署成功，日志显示
+  `Applied 4 migration file(s)`，公开域名 `/health`（database ok）、
+  `/dashboard/`、`/openapi.json` 均 200，服务 Token 认证为 admin，
+  初始 machines/incidents 为空；本地未入库 `data/railway-parent.env` 保存
+  服务 Token/回调密钥，未写入仓库或证据。CLI 创建的服务未自动读取
+  `railway.json`，已通过 Railway API 设置 `dockerfilePath=deploy/Dockerfile`、
+  `/health` 健康检查与 `ON_FAILURE/5` 重启策略。
 
 ## 验收条件（实施阶段）
 
@@ -201,5 +210,5 @@ Railway 项目 `unified-aiops` 已创建并链接，当前没有 service；本�
   本机，需要先实现路径脱敏/仅汇总上报模式。
 - 容器内运行用户对宿主 root-owned 文件的读取权限与宿主机用户不同，需在
   子容器挂载/用户映射验证中确认 PermissionError/不可读分类与本地一致。
-- Railway 项目目前只是空项目，实际创建 PostgreSQL、部署和 lab 远程连接尚
-  未执行；本文件仅确定计划与目录结构。
+- Railway 母容器和 PostgreSQL 已部署；`lanshi-dev`/`lab` 的实际本地子容器
+  运行、用户/机器注册、本地 Token 注入与远程 SSH/执行侧验证仍待后续阶段。

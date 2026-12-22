@@ -1,0 +1,67 @@
+schema_version: 1
+id: EVIDENCE-028
+run_id: RUN-20261222-task027
+task_id: TASK-027
+changeset_id: CHANGE-027
+target_entities:
+- MOD-ORCHESTRATION
+- TASK-025
+- TASK-027
+checker: railway-deploy+https
+checker_version: railway-cli-5.77.2
+command:
+- railway
+- up
+- --service
+- aiops-api
+- --detach
+- --json
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-22T15:39:00Z'
+finished_at: '2026-12-22T15:47:30Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: docs/operations.md
+    sha256: b3cc1255aa5b0f51c489dfafd7a476ef2f3f6bcfa4b7aaf6448ed0720058de4e
+  - path: docs/plans/TASK-025-parent-child-container-plan.md
+    sha256: 6a9dccdfa47b5c1c83bfc2a3c887cccafd9dca912eff59375279e7a03a78d83b
+  digest: 568836c69d13d65850114e9cbe92d1fd9edd802ea278739f05654cacc550f93b
+artifacts:
+- path: data/railway-parent-deploy-summary.json
+  sha256: c98d8944ac2c1f311208835fdb41aa7842c9b99a20012dc27dd807d19a970290
+  ephemeral: false
+- path: data/railway-parent-deploy.log
+  sha256: bc65ea914247e1ef764993dc36035bae41ec38d4502a29035d144d997b1f0568
+  ephemeral: false
+- path: data/railway-parent-check.json
+  sha256: 8b67d93584c854a50e696a60e37decdca8b8abe54a31ddf00d54e529355aaa3c
+  ephemeral: false
+- path: data/railway-domain-api.json
+  sha256: 7ef24a1c8d0f00b949330825aace2855a6cedacdc716b804a65f714163a11a0f
+  ephemeral: false
+- path: data/docs-check-task027.log
+  sha256: cdae798d3a05514f232dbd56adbdf1090b396ed912668ca56d3718eadf990366
+  ephemeral: false
+- path: data/epe-check-task027.txt
+  sha256: 7276c2986bd09f8a9c3e5d9dce2ed356bfb82d045ad40b0e831e84393bea5ae1
+  ephemeral: false
+- path: data/epe-verify-task027.txt
+  sha256: cc99273fcc6c5a4286a04d9912a97b71668bed8825c2c6db8618f82bc6c52577
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  note: 'Railway unified-aiops project: Postgres service + aiops-api deployment verified
+    via railway logs and public HTTPS endpoints; local untracked data/railway-parent.env
+    holds generated service secrets and is not included; no local script/SSH secrets
+    uploaded'
+provenance:
+  commit: 3ad62897c1323502f0a66a632a6d65a4348ba705
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

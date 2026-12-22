@@ -1,0 +1,17 @@
+schema_version: 1
+id: TASK-027
+type: feature
+objective: 完成 TASK-025 阶段 2：创建 Railway PostgreSQL 并部署母容器 aiops-api，验证迁移/健康/Dashboard/API 认证并记录部署注意点。
+acceptance:
+- Railway unified-aiops 包含 SUCCESS 的 Postgres 服务与 aiops-api 部署；aiops-api 使用 deploy/Dockerfile、/health 30s 健康检查、ON_FAILURE/5 重启。
+- aiops-api 配置 DATABASE_URL Postgres 引用及本地生成的服务密钥变量；密钥值仅在本地未入库文件与 Railway 变量，仓库/证据/输出不含值。
+- 部署日志显示 Applied 4 migration file(s)、Uvicorn 启动；公开 /health database ok、/dashboard/、/openapi.json 200；服务 Token whoami admin/service_token；machines/incidents 空且 200。
+- 记录 CLI 创建服务未自动应用 railway.json 的问题并通过 serviceInstanceUpdate 设置 dockerfile/health/restart 后部署成功；更新 TASK-025/operations 文档、脱敏证据、文档检查、EPE verify 并提交；阶段 3/4 留待后续。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- TASK-025
+- TASK-027
+changeset: CHANGE-027
+status: planned
+revision: 1
