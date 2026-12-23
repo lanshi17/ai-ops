@@ -1,0 +1,59 @@
+schema_version: 1
+id: CHANGE-035
+task: TASK-035
+owner: dsh-pi
+affected_entities:
+- MOD-AI
+- MOD-ORCHESTRATION
+- MOD-APPROVAL
+- TASK-035
+write_scope:
+- src/aiops/ai/dsh_pi.py
+- src/aiops/config.py
+- src/aiops/service.py
+- src/aiops/approvals/notification.py
+- stackstorm/packs/aiops/actions/notify_approval.py
+- tests/test_dsh_pi.py
+- tests/test_approval_callback.py
+- deploy/.env.example
+- docs/operations.md
+- README.md
+- docs/plans/TASK-035-connect-notification-hub-dsh-pi.md
+- engineering/tasks/TASK-035.yaml
+- engineering/tasks/TASK-035.json
+- engineering/changesets/CHANGE-035.yaml
+- engineering/changesets/CHANGE-035.json
+- engineering/changesets/CHANGE-035.baseline.json
+- engineering/evidence/EVIDENCE-036.yaml
+- engineering/evidence/RUN-*/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

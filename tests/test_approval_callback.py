@@ -739,3 +739,59 @@ def test_notification_template_and_hub_client_compatibility():
         no_token.send(payload)
     assert exc_info.value.code == "NOTIFICATION_NOT_CONFIGURED"
     no_token.close()
+
+
+def test_generic_notification_hub_payload_omits_action_callback_fields():
+    incident = {
+        "incident_id": "INC-2026-GENERIC",
+        "service": "payments",
+        "target": "node-1",
+        "severity": "critical",
+        "alert": {"alert_name": "HighErrorRate"},
+    }
+    approval = {
+        "approval_id": "apr-generic",
+        "approved_action": "service.restart",
+        "approved_params_hash": params_hash({"service": "payments"}),
+        "expires_at": "2026-12-21T08:00:00Z",
+    }
+    payload = build_approval_notification(
+        incident,
+        approval,
+        dashboard_url="https://aiops.example.invalid/dashboard/",
+        callback_url="https://aiops.example.invalid/api/v1/callbacks/notification-hub",
+        channel="default",
+        include_actions=False,
+    )
+    allowed = {"title", "content", "level", "channel", "tags", "metadata", "type"}
+    assert set(payload) <= allowed
+    assert "actions" not in payload
+    assert "action_ttl_seconds" not in payload
+    assert "callback_url" not in payload
+    assert "https://aiops.example.invalid/dashboard/#incident/INC-2026-GENERIC" in payload["content"]
+
+    seen = []
+
+    def hub_handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200,
+            json={"accepted": True, "delivered": True, "request_id": "req-generic"},
+        )
+
+    hub = NotificationHubClient(
+        "http://notify.test",
+        "notify-token-for-test",
+        transport=httpx.MockTransport(hub_handler),
+    )
+    adapter = NotificationAdapter(
+        hub,
+        dashboard_url="https://aiops.example.invalid/dashboard/",
+        default_channel="default",
+        actions_enabled=False,
+    )
+    response = adapter.send_approval(incident, approval)
+    assert response["delivered"] is True
+    assert seen[0]["channel"] == "default"
+    assert "actions" not in seen[0]
+    hub.close()

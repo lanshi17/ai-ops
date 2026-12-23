@@ -46,6 +46,7 @@ def build_approval_notification(
     channel: str | None = None,
     remediation_result: Any = None,
     action_ttl_seconds: int = 3600,
+    include_actions: bool = True,
 ) -> dict[str, Any]:
     incident_id = _short(incident.get("incident_id"), 64)
     alert = incident.get("alert") if isinstance(incident.get("alert"), dict) else {}
@@ -133,13 +134,14 @@ def build_approval_notification(
         "type": "markdown",
         "tags": ["aiops", "approval", _short(severity, 40)],
         "metadata": metadata,
-        "actions": True,
-        "action_ttl_seconds": ttl,
     }
     if channel:
         payload["channel"] = str(channel)[:100]
-    if callback_url:
-        payload["callback_url"] = str(callback_url)
+    if include_actions:
+        payload["actions"] = True
+        payload["action_ttl_seconds"] = ttl
+        if callback_url:
+            payload["callback_url"] = str(callback_url)
     return payload
 
 
@@ -219,11 +221,13 @@ class NotificationAdapter:
         dashboard_url: str = "http://127.0.0.1:8080/dashboard/",
         default_channel: str | None = None,
         callback_url: str | None = None,
+        actions_enabled: bool = True,
     ) -> None:
         self.client = client
         self.dashboard_url = dashboard_url
         self.default_channel = default_channel
         self.callback_url = callback_url
+        self.actions_enabled = bool(actions_enabled)
 
     def send_approval(
         self,
@@ -234,7 +238,11 @@ class NotificationAdapter:
         callback_url: str | None = None,
         channel: str | None = None,
         action_ttl_seconds: int = 3600,
+        actions_enabled: bool | None = None,
     ) -> dict[str, Any]:
+        include_actions = (
+            self.actions_enabled if actions_enabled is None else bool(actions_enabled)
+        )
         payload = build_approval_notification(
             incident,
             approval,
@@ -243,5 +251,6 @@ class NotificationAdapter:
             channel=channel or self.default_channel,
             remediation_result=remediation_result,
             action_ttl_seconds=action_ttl_seconds,
+            include_actions=include_actions,
         )
         return self.client.send(payload)

@@ -1,0 +1,24 @@
+{
+  "acceptance": [
+    "NotificationAdapter 支持 actions_enabled/include_actions 通用模式，只发送 title/content/level/channel/tags/metadata/type；rich 模式兼容；测试与文档更新。",
+    "Railway aiops-api 设置 AIOPS_NOTIFICATION_HUB_URL=https://notify.lanshi.dev、TOKEN、CHANNEL=default、ACTIONS_ENABLED=false、同步 CALLBACK_SECRET、AI_PROVIDER=dsh-pi；本地 env 600 未泄露。",
+    "新增 src/aiops/ai/dsh_pi.py：无 shell subprocess、剥离 AIOPS_* secrets、复用 build_ai_input/review_ai_output/写接口，支持 --input/--incident/--no-write/--advance/--notify；Settings.ai_provider 写入 diagnosis 事件。",
+    "测试：全量 126 passed/3 skipped，聚焦 20 passed；文档检查/EPE verify 通过并提交。",
+    "真实 Railway Incident INC-2026-5718D60403 上 dsh-pi 诊断成功（notify.send/medium/require_human true/auto false），真实 notification-hub delivered=true（request_id 0894542d-6cae-4803-bf36-1dc87235e4d7）；未修改 Incident。",
+    "Railway 恢复成功：部署 966b78ef-1de3-45c6-b91e-1105457fbc39 SUCCESS；owner/admin/machines/13 incidents 验证；记录旧 GitHub 自动部署覆盖风险。"
+  ],
+  "changeset": "CHANGE-035",
+  "id": "TASK-035",
+  "objective": "接入同 Railway 的 notification-hub（通用 /notify 契约）并将 AI 诊断后端接入本地 dsh-pi，完成真实诊断与通知送达验证。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-AI",
+    "MOD-ORCHESTRATION",
+    "MOD-APPROVAL",
+    "TASK-035"
+  ],
+  "type": "feature"
+}

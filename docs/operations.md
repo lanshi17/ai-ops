@@ -16,7 +16,7 @@ certificates or secret stores still require explicit authorization under
 | Identity and machines | `src/aiops/identity.py`, `src/aiops/machines.py`, `src/aiops/machine_config.py` | Users/tokens/RBAC, machine registry, heartbeats, inventory reports, platform audit |
 | Action Wrapper | `src/aiops/action_wrapper/` | Contract JSON, registry, idempotency, existing script wrappers |
 | Execution runners | `src/aiops/runners/` | Allowlisted Linux/Local/SSH, Docker, Kubernetes operations |
-| OpenClaw adapter | `src/aiops/ai/` | Redacted context, OpenResponses call, schema and local risk policy |
+| AI diagnosis adapters | `src/aiops/ai/` | Redacted context, OpenResponses or local dsh-pi subprocess, schema and local risk policy |
 | Approval integration | `src/aiops/approvals/` | notification-hub payload, callback normalization |
 | StackStorm packs | `stackstorm/packs/aiops`, `stackstorm/packs/ops_ai` | Rules, actions and Orquesta workflows |
 | Dashboard | `dashboard/`, served at `/dashboard/` | Incident center, machine center/registration, approval cards, audit view |
@@ -25,6 +25,13 @@ certificates or secret stores still require explicit authorization under
 
 The notification-hub service is an external deployment unit; integrate through its
 `/notify` and signed callback HTTP API. Its code is not part of this repository.
+The Railway `notification-hub` deployment in this workspace (MagicPush generic
+gateway) accepts only `title/content/level/channel/tags/metadata/type`; set
+`AIOPS_NOTIFICATION_ACTIONS_ENABLED=false` so the adapter omits
+`actions`/`action_ttl_seconds`/`callback_url`, and users open the Dashboard
+link in the message to act. The callback endpoint and action binding remain
+available for notification-hub deployments that implement one-time action
+links.
 
 ## Configuration (names only)
 
@@ -58,6 +65,10 @@ evidence.
 | `AIOPS_STACKSTORM_RECOVERY_WEBHOOK_URL` | Approval recovery trigger | StackStorm `aiops/approval-recovery` webhook |
 | `AIOPS_NOTIFICATION_HUB_URL` / `AIOPS_NOTIFICATION_HUB_TOKEN` | Notification actions | Existing notification-hub `/notify` API |
 | `AIOPS_NOTIFICATION_CHANNEL` / `AIOPS_DASHBOARD_URL` | Notification template | Channel and handling link |
+| `AIOPS_NOTIFICATION_ACTIONS_ENABLED` | Notification adapter | Default `true` for rich action/callback hubs; set `false` for the Railway notification-hub generic `/notify` contract (Dashboard link handles approval) |
+| `AIOPS_AI_PROVIDER` | Incident API diagnosis event metadata | `openclaw` (default) or `dsh-pi` |
+| `AIOPS_DSH_PI_BIN` / `AIOPS_DSH_PI_HOME` | Local dsh-pi AI agent | Binary path (default `dsh-pi`) and optional `HOME` for the dsh-pi profile/credentials service; never stores API keys |
+| `AIOPS_DSH_PI_TIMEOUT_SECONDS` / `AIOPS_DSH_PI_MAX_OUTPUT_BYTES` | Local dsh-pi AI agent | Bounded subprocess timeout (default 120s) and output size (65536) |
 | `AIOPS_OPENCLAW_BASE_URL` / `AIOPS_OPENCLAW_API_KEY` | OpenClaw adapter | Separate `ops-agent` credentials; never model-controlled |
 | `AIOPS_OPENCLAW_AGENT_ID` / `AIOPS_OPENCLAW_RESPONSES_PATH` | OpenClaw adapter | Default `ops-agent` and `/v1/responses`; verify against deployed version |
 | `AIOPS_OPENCLAW_TIMEOUT_SECONDS` / `AIOPS_OPENCLAW_MAX_RESPONSE_BYTES` | OpenClaw adapter | Bounded call and response |
@@ -676,8 +687,11 @@ modified.
 1. Create a pending approval in Incident API (`/approval-requests` or workflow
    `/transition` to `AWAITING_HUMAN`) bound to action and params hash.
 2. Send the notification through `aiops.notify_approval`, which calls the
-   existing notification-hub `/notify` with `actions: true`, `callback_url` and
-   a bounded TTL, then binds the returned action id through `/approval-actions`.
+   existing notification-hub `/notify`. Rich hubs can enable `actions: true`,
+   `callback_url` and bounded TTL and then bind the returned action id through
+   `/approval-actions`; the Railway MagicPush gateway uses
+   `AIOPS_NOTIFICATION_ACTIONS_ENABLED=false` (generic payload + Dashboard
+   link) instead.
 3. notification-hub signs its callback with
    `HMAC-SHA256(secret, timestamp + "." + rawBody)` in `X-Notify-Signature`.
 4. Incident API verifies timestamp window, signature, action id, expiry,
@@ -687,6 +701,31 @@ modified.
 
 The notification-hub `confirm` link is a one-time capability, not proof of
 platform approval by itself; Incident API always re-checks its local binding.
+
+### Local dsh-pi diagnosis agent
+
+Our own `dsh-pi` CLI can act as the AI diagnosis backend without OpenClaw:
+
+```bash
+# Requires a working dsh-pi profile/credential store in HOME or AIOPS_DSH_PI_HOME.
+set -a; . data/aiops-agent-worker.env; set +a
+.venv/bin/python -m aiops.ai.dsh_pi \
+  --incident INC-2026-5718D60403 --no-write --notify
+
+# Optional full write path (only when incident is in AI_ANALYZING):
+.venv/bin/python -m aiops.ai.dsh_pi \
+  --incident INC-2026-XXXX --advance --notify
+```
+
+`dsh_pi.py` reuses the same `build_ai_input` redaction, strict JSON schema,
+`review_ai_output` Action whitelist/risk policy, and `/ai-diagnosis` write path
+as the OpenClaw adapter. It invokes `dsh-pi -p` with no shell, strips
+`AIOPS_*` token/secret env values from the subprocess environment, redacts
+errors, parses one strict JSON object, and only writes when the token has
+permission and the incident is in `AI_ANALYZING` (`--advance` performs
+`RECEIVED -> REMEDIATING -> AI_ANALYZING`). `--notify` sends a generic
+diagnosis/approval message through the configured notification-hub and never
+executes host scripts.
 
 ## Observability
 

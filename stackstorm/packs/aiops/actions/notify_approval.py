@@ -44,6 +44,7 @@ def main() -> int:
             default_channel=settings.notification_channel,
             callback_url=params.get("callback_url")
             or os.environ.get("AIOPS_NOTIFICATION_CALLBACK_URL"),
+            actions_enabled=settings.notification_actions_enabled,
         )
         try:
             notification = adapter.send_approval(
@@ -79,4 +80,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

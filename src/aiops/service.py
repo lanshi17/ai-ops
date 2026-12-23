@@ -1539,7 +1539,10 @@ class IncidentService:
             incident,
             "ai_diagnosis_received",
             stage="ai",
-            input_data={"provider": "openclaw", "agent_id": self.settings.openclaw_agent_id},
+            input_data={
+                "provider": self.settings.ai_provider,
+                "agent_id": self.settings.openclaw_agent_id,
+            },
             output_data={
                 "proposed_action": policy.output["proposed_action"],
                 "risk_level": policy.risk_level,

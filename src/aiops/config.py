@@ -102,6 +102,12 @@ class Settings:
     notification_hub_url: str = "http://127.0.0.1:8788"
     notification_hub_token: str | None = None
     notification_channel: str | None = None
+    notification_actions_enabled: bool = True
+    ai_provider: str = "openclaw"
+    dsh_pi_bin: str = "dsh-pi"
+    dsh_pi_home: str | None = None
+    dsh_pi_timeout_seconds: float = 120.0
+    dsh_pi_max_output_bytes: int = 65536
     openclaw_base_url: str = "http://127.0.0.1:3000"
     openclaw_api_key: str | None = None
     openclaw_agent_id: str = "ops-agent"
@@ -161,6 +167,18 @@ class Settings:
             notification_hub_token=os.environ.get("AIOPS_NOTIFICATION_HUB_TOKEN")
             or None,
             notification_channel=os.environ.get("AIOPS_NOTIFICATION_CHANNEL") or None,
+            notification_actions_enabled=_env_bool(
+                "AIOPS_NOTIFICATION_ACTIONS_ENABLED", True
+            ),
+            ai_provider=os.environ.get("AIOPS_AI_PROVIDER", "openclaw") or "openclaw",
+            dsh_pi_bin=os.environ.get("AIOPS_DSH_PI_BIN", "dsh-pi") or "dsh-pi",
+            dsh_pi_home=os.environ.get("AIOPS_DSH_PI_HOME") or None,
+            dsh_pi_timeout_seconds=_env_float(
+                "AIOPS_DSH_PI_TIMEOUT_SECONDS", 120.0
+            ),
+            dsh_pi_max_output_bytes=_env_int(
+                "AIOPS_DSH_PI_MAX_OUTPUT_BYTES", 65536
+            ),
             openclaw_base_url=os.environ.get(
                 "AIOPS_OPENCLAW_BASE_URL", "http://127.0.0.1:3000"
             ),

@@ -1,0 +1,96 @@
+schema_version: 1
+id: EVIDENCE-036
+run_id: RUN-20261223-task035
+task_id: TASK-035
+changeset_id: CHANGE-035
+target_entities:
+- MOD-AI
+- MOD-ORCHESTRATION
+- MOD-APPROVAL
+- TASK-035
+checker: pytest+dsh-pi+railway-notification-hub
+checker_version: dsh-pi-0.17.3/docker-compose
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-23T03:30:43Z'
+finished_at: '2026-12-23T03:30:53Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 26ca490293b991a1129c8f40ce27d9a2d8095321ff8c60838579f78867a78133
+  - path: deploy/.env.example
+    sha256: 46b96e981ca808ce4f702ede78465db92e4e7d9fd621ceb1f53a5319ffb4c274
+  - path: docs/operations.md
+    sha256: d878bc5d4ed2f1f95b1354f10bce3064824f9b99a326d2fa5dac795753cfdbc2
+  - path: src/aiops/ai/dsh_pi.py
+    sha256: 111a8620a97ecdf3271151a83388da9d99e6c49dfa0e164bdb707a190b9ba013
+  - path: src/aiops/approvals/notification.py
+    sha256: e1b9f5acd4b461c4a7ccf9acf5886818d42a42408500a9c83d3f3fe9219d97b8
+  - path: src/aiops/config.py
+    sha256: f0da1d214ec66ab523bb1772c534d06ed52bd5e4ee804a1a3cbfb6e77b06d8ea
+  - path: src/aiops/service.py
+    sha256: 369f233a41cb3f124d285dc207295897ac43aca777174a195182b258ff6fc7f8
+  - path: stackstorm/packs/aiops/actions/notify_approval.py
+    sha256: bcbc80c1dc2929d68cf8e74e302c5c3befcf522ceb054d34d4c6c20115f03410
+  - path: tests/test_approval_callback.py
+    sha256: 53cb4b0d15c5fda73236beb3f0b2cd558b9dd6b8eb354ef45cbc1ce90e9ebbe9
+  - path: tests/test_dsh_pi.py
+    sha256: 260924eb6384f6cdeeff3c1f7f8d917e69e9cd4c6ff25e519552b44369828ac9
+  digest: 1d20291630448ad39fb379850186c14d0eecb26f4d8379e71c2103cdf8d75395
+artifacts:
+- path: data/railway-notification-hub-discovery.json
+  sha256: 9344c0f77e208e826510ebd8fba1f4dbbc0fe3f6218643e03bf67a74952d9288
+  ephemeral: false
+- path: data/railway-deploy-task035-summary.json
+  sha256: c4613a5085cf35af473e324294af79d2d50e2237800cd9fa16fb3f1a4fb04ea5
+  ephemeral: false
+- path: data/railway-service-post-task035.json
+  sha256: 41bfb2015d4500b39e5aa5ec80dd7bd85d710337fa3c5dca6438e4902f3ff710
+  ephemeral: false
+- path: data/full-pytest-task035.log
+  sha256: f64aebaefb8107179cf05dba8ae4719d7aae501560bd234d10ea245da838a41e
+  ephemeral: false
+- path: data/focused-task035.log
+  sha256: 9b02c9de3a844877a003a4c8da16612f5f0e74f16c497f0f314837eb830f6443
+  ephemeral: false
+- path: data/dsh-pi-live-diagnosis-no-write.json
+  sha256: 77424659a7a0a4afdfa8f5a47edf3e42a226059fdb043c4740ad1f488443f887
+  ephemeral: false
+- path: data/railway-notification-live-check.json
+  sha256: 0c902121b2d415594ac9beb96d4ec6bfe08f397e533a3137ff891428fbd3c541
+  ephemeral: false
+- path: data/dsh-pi-smoke.out
+  sha256: cffa2811f663b6093e90b8499c922c149666e536db26a2316436842728e5d5e9
+  ephemeral: false
+- path: data/docs-check-task035.log
+  sha256: 2907fda3b2b80288806fc2a482fe57fc12c984a83f8b0e23b085aa5c7ee6176c
+  ephemeral: false
+- path: data/epe-verify-task035.txt
+  sha256: 98619e7a9ee4b2488fbaaaa30f8c894b92d147a41923430ec1f2b213bc6a5cd7
+  ephemeral: false
+- path: data/epe-check-task035.txt
+  sha256: 66eab56ff36cbd80aacbaf44313b198752097f8162da1db8351a67fb8ae7b8be
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: Railway notification-hub discovered in same workspace and wired via env; generic
+    payload adapter compatibility added; local dsh-pi diagnosis agent added; live
+    dsh-pi diagnosis on INC-2026-5718D60403 and notification delivered true; Railway
+    aiops-api restored after accidental old GitHub deployment; no secrets printed/committed
+provenance:
+  commit: 4ee6b2bab034e4d58d3acf1af11b2d00ba212679
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi
