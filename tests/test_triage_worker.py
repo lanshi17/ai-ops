@@ -390,14 +390,28 @@ def test_worker_escalates_on_dsh_pi_error_without_execution(tmp_path):
     worker = _worker(tmp_path, registry=registry, settings=settings, api=api, dsh=dsh, wrapper=wrapper, hub=hub)
     try:
         summary = worker.poll_once(now=now)
+        api.incident["status"] = "AI_ANALYZING"
+        api.incident["triage_guidance"] = {
+            "guidance": "retry with a different direction",
+            "requested_at": isoformat_z(now),
+        }
+        summary2 = worker.poll_once(now=now)
     finally:
         worker.close()
     assert api.incident["status"] == "ESCALATED"
     assert wrapper.calls == []
-    assert len(hub.sent) == 1
+    assert len(hub.sent) == 2
     assert "dsh-pi 诊断失败" in hub.sent[0]["content"]
     assert "bad JSON output" in hub.sent[0]["content"]
     assert summary["escalated"] == 1 and summary["notified"] == 1
+    assert summary2["escalated"] == 1 and summary2["notified"] == 1
+    escalation_ids = [
+        request_id
+        for target, request_id, _ in api.transitions
+        if target == "ESCALATED"
+    ]
+    assert len(escalation_ids) == 2
+    assert escalation_ids[0] != escalation_ids[1]
 
 
 def test_worker_skips_non_remediation_actions_and_escalates(tmp_path):

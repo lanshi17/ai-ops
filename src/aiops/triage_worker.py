@@ -9,6 +9,7 @@ import signal
 import sqlite3
 import sys
 import threading
+import uuid
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -438,6 +439,10 @@ class TriageWorker:
             reason=reason[:1000],
         )
 
+    @staticmethod
+    def _request_id(prefix: str, incident_id: str) -> str:
+        return f"{prefix}-{incident_id}-{uuid.uuid4().hex[:12]}"
+
     def _ensure_ai_analyzing(self, incident: dict[str, Any]) -> str:
         incident_id = incident["incident_id"]
         status = str(incident.get("status") or "")
@@ -445,7 +450,7 @@ class TriageWorker:
             self._transition(
                 incident_id,
                 "REMEDIATING",
-                f"triage-start-{incident_id}",
+                self._request_id("triage-start", incident_id),
                 "auto-triage claimed incident",
             )
             status = "REMEDIATING"
@@ -453,7 +458,7 @@ class TriageWorker:
             self._transition(
                 incident_id,
                 "AI_ANALYZING",
-                f"triage-analyze-{incident_id}",
+                self._request_id("triage-analyze", incident_id),
                 "dsh-pi auto-triage",
             )
             status = "AI_ANALYZING"
@@ -485,7 +490,7 @@ class TriageWorker:
                 self._transition(
                     incident_id,
                     "REMEDIATING",
-                    f"triage-start-{incident_id}",
+                    self._request_id("triage-start", incident_id),
                     "auto-triage escalation",
                 )
                 status = "REMEDIATING"
@@ -497,7 +502,7 @@ class TriageWorker:
                 self._transition(
                     incident_id,
                     "ESCALATED",
-                    f"triage-escalate-{incident_id}",
+                    self._request_id("triage-escalate", incident_id),
                     reason,
                 )
             except TriageApiError as exc:
