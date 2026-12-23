@@ -24,8 +24,36 @@
     return document.getElementById(id);
   }
 
+  function normalizeClass(value) {
+    return String(value || "unknown")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+
+  function inferMessageTone(text) {
+    if (/失败|错误|无效|invalid|unauthenticated/i.test(text)) return "error";
+    if (/加载中|正在刷新|提交中/.test(text)) return "loading";
+    if (/已保存|已清除|已创建|已更新|已吊销|已确认|已提交|已人工关闭|已注册|成功/.test(text)) {
+      return "success";
+    }
+    return "";
+  }
+
+  function setNodeMessage(node, message) {
+    var text = message || "";
+    node.textContent = text;
+    if (text) {
+      var tone = inferMessageTone(text);
+      if (tone) node.dataset.tone = tone;
+      else delete node.dataset.tone;
+    } else {
+      delete node.dataset.tone;
+    }
+  }
+
   function setMessage(message) {
-    byId("status-message").textContent = message || "";
+    setNodeMessage(byId("status-message"), message);
   }
 
   function clearChildren(node) {
@@ -37,6 +65,22 @@
     if (text !== undefined && text !== null) node.textContent = String(text);
     if (className) node.className = className;
     return node;
+  }
+
+  function badge(text, className) {
+    return element("span", text || "-", "badge" + (className ? " " + className : ""));
+  }
+
+  function rowLink(text) {
+    var button = element("button", text, "row-link");
+    button.type = "button";
+    return button;
+  }
+
+  function setIdentity(text, authenticated) {
+    var identity = byId("current-user");
+    identity.textContent = text;
+    identity.classList.toggle("is-authenticated", Boolean(authenticated));
   }
 
   function formatTime(value) {
@@ -118,7 +162,7 @@
     clearChildren(tbody);
     if (state.incidents.length === 0) {
       var emptyRow = element("tr");
-      var emptyCell = element("td", "没有匹配的 Incident", "");
+      var emptyCell = element("td", "没有匹配的 Incident", "empty-cell");
       emptyCell.colSpan = 8;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
@@ -126,15 +170,22 @@
     }
     state.incidents.forEach(function (incident) {
       var row = element("tr");
-      row.className = "clickable";
-      row.appendChild(element("td", incident.incident_id));
-      row.appendChild(element("td", incident.status));
-      row.appendChild(element("td", incident.severity, "badge " + incident.severity));
-      row.appendChild(element("td", incident.service));
-      row.appendChild(element("td", incident.target));
-      row.appendChild(element("td", incident.machine_id || "-"));
-      row.appendChild(element("td", String(incident.duplicate_count || 0)));
-      row.appendChild(element("td", formatTime(incident.created_at)));
+      row.className = "clickable incident-row";
+      row.dataset.incidentId = incident.incident_id;
+      var idCell = element("td", undefined, "cell-id");
+      idCell.appendChild(rowLink(incident.incident_id));
+      row.appendChild(idCell);
+      var statusCell = element("td", undefined, "cell-status");
+      statusCell.appendChild(badge(incident.status, normalizeClass(incident.status)));
+      row.appendChild(statusCell);
+      var severityCell = element("td", undefined, "cell-severity");
+      severityCell.appendChild(badge(incident.severity, normalizeClass(incident.severity)));
+      row.appendChild(severityCell);
+      row.appendChild(element("td", incident.service, "cell-service"));
+      row.appendChild(element("td", incident.target || "-", "cell-target"));
+      row.appendChild(element("td", incident.machine_id || "-", "cell-code"));
+      row.appendChild(element("td", String(incident.duplicate_count || 0), "cell-num"));
+      row.appendChild(element("td", formatTime(incident.created_at), "cell-time cell-nowrap"));
       row.addEventListener("click", function () {
         openIncident(incident.incident_id);
       });
@@ -158,7 +209,7 @@
       loadIncidents();
     });
     container.appendChild(previous);
-    container.appendChild(element("span", "第 " + (state.offset + 1) + " - " + Math.min(state.offset + state.limit, state.total) + " 条，共 " + state.total + " 条"));
+    container.appendChild(element("span", "第 " + (state.offset + 1) + " - " + Math.min(state.offset + state.limit, state.total) + " 条，共 " + state.total + " 条", "pagination-summary"));
     container.appendChild(next);
   }
 
@@ -195,7 +246,7 @@
       ["Closed", formatTime(incident.closed_at)]
     ];
     fields.forEach(function (pair) {
-      var box = element("div");
+      var box = element("div", undefined, "detail-field");
       box.appendChild(element("strong", pair[0]));
       box.appendChild(element("span", pair[1] === null || pair[1] === undefined ? "-" : String(pair[1])));
       summary.appendChild(box);
@@ -208,8 +259,8 @@
     var timeline = byId("timeline");
     clearChildren(timeline);
     events.forEach(function (event) {
-      var item = element("li");
-      item.appendChild(element("div", event.event_type + " · " + event.stage));
+      var item = element("li", undefined, "timeline-event");
+      item.appendChild(element("div", event.event_type + " · " + event.stage, "timeline-title"));
       item.appendChild(element("div", formatTime(event.created_at) + " · " + event.operator, "meta"));
       if (event.request_id) item.appendChild(element("div", "request: " + event.request_id, "meta"));
       timeline.appendChild(item);
@@ -218,7 +269,7 @@
     var approvalsContainer = byId("approvals");
     clearChildren(approvalsContainer);
     if (approvals.length === 0) {
-      approvalsContainer.appendChild(element("p", "暂无审批记录。"));
+      approvalsContainer.appendChild(element("p", "暂无审批记录。", "empty-state"));
     }
     approvals.forEach(function (approval) {
       approvalsContainer.appendChild(renderApprovalCard(incident, approval));
@@ -425,14 +476,23 @@
       var data = await apiRequest("/api/v1/audit/events?" + params.toString());
       var tbody = byId("audit-rows");
       clearChildren(tbody);
-      (data.items || []).forEach(function (event) {
+      var auditItems = data.items || [];
+      if (auditItems.length === 0) {
+        var emptyRow = element("tr");
+        var emptyCell = element("td", "没有匹配的审计事件", "empty-cell");
+        emptyCell.colSpan = 6;
+        emptyRow.appendChild(emptyCell);
+        tbody.appendChild(emptyRow);
+        return;
+      }
+      auditItems.forEach(function (event) {
         var row = element("tr");
-        row.appendChild(element("td", formatTime(event.created_at)));
-        row.appendChild(element("td", event.incident_id));
-        row.appendChild(element("td", event.stage));
-        row.appendChild(element("td", event.event_type));
-        row.appendChild(element("td", event.operator));
-        row.appendChild(element("td", event.request_id || "-"));
+        row.appendChild(element("td", formatTime(event.created_at), "cell-nowrap"));
+        row.appendChild(element("td", event.incident_id, "cell-id"));
+        row.appendChild(element("td", event.stage, "cell-muted"));
+        row.appendChild(element("td", event.event_type, "cell-code"));
+        row.appendChild(element("td", event.operator, "cell-operator"));
+        row.appendChild(element("td", event.request_id || "-", "cell-code"));
         tbody.appendChild(row);
       });
     } catch (error) {
@@ -454,7 +514,7 @@
   async function loadWhoami() {
     if (!state.token) {
       state.principal = null;
-      byId("current-user").textContent = "未认证";
+      setIdentity("未认证", false);
       hideUserAdmin();
       return;
     }
@@ -464,27 +524,28 @@
       var scopeText = Array.isArray(data.machine_scope) && data.machine_scope.length
         ? " · 机器 " + data.machine_scope.join(", ")
         : "";
-      byId("current-user").textContent =
-        (data.display_name || data.username) + " · " + data.role + scopeText;
+      setIdentity((data.display_name || data.username) + " · " + data.role + scopeText, true);
       if (data.role === "admin") {
         byId("user-admin-panel").classList.remove("hidden");
+        byId("nav-user-admin").classList.remove("hidden");
         await loadUsers();
       } else {
         hideUserAdmin();
       }
     } catch (error) {
       state.principal = null;
-      byId("current-user").textContent = "未认证";
+      setIdentity("未认证", false);
       hideUserAdmin();
     }
   }
 
   function setUserMessage(message) {
-    byId("user-admin-message").textContent = message || "";
+    setNodeMessage(byId("user-admin-message"), message);
   }
 
   function hideUserAdmin() {
     byId("user-admin-panel").classList.add("hidden");
+    byId("nav-user-admin").classList.add("hidden");
     byId("user-token-panel").classList.add("hidden");
     byId("user-token-list-panel").classList.add("hidden");
     byId("user-token-create-panel").classList.add("hidden");
@@ -532,7 +593,7 @@
       " · admin " + adminCount;
     if (state.users.length === 0) {
       var emptyRow = element("tr");
-      var emptyCell = element("td", "暂无用户", "");
+      var emptyCell = element("td", "暂无用户", "empty-cell");
       emptyCell.colSpan = 6;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
@@ -541,11 +602,11 @@
       var row = element("tr");
       row.dataset.username = user.username;
       row.dataset.userId = user.user_id;
-      var userCell = element("td");
+      var userCell = element("td", undefined, "cell-user");
       userCell.appendChild(element("div", user.username));
       userCell.appendChild(element("div", user.user_id, "subtitle"));
       row.appendChild(userCell);
-      var displayCell = element("td");
+      var displayCell = element("td", undefined, "cell-display");
       var displayInput = document.createElement("input");
       displayInput.type = "text";
       displayInput.className = "user-display-name";
@@ -553,7 +614,7 @@
       displayInput.maxLength = 256;
       displayCell.appendChild(displayInput);
       row.appendChild(displayCell);
-      var roleCell = element("td");
+      var roleCell = element("td", undefined, "cell-role");
       var roleSelect = document.createElement("select");
       roleSelect.className = "user-role";
       ["viewer", "operator", "admin"].forEach(function (role) {
@@ -564,21 +625,21 @@
       roleSelect.value = user.role;
       roleCell.appendChild(roleSelect);
       row.appendChild(roleCell);
-      var scopeCell = element("td");
+      var scopeCell = element("td", undefined, "cell-scope");
       var scopeInput = document.createElement("input");
       scopeInput.type = "text";
       scopeInput.className = "user-scope";
       scopeInput.value = (user.machine_scope || []).join(", ");
       scopeCell.appendChild(scopeInput);
       row.appendChild(scopeCell);
-      var activeCell = element("td");
+      var activeCell = element("td", undefined, "cell-active");
       var activeInput = document.createElement("input");
       activeInput.type = "checkbox";
       activeInput.className = "user-active";
       activeInput.checked = Boolean(user.active);
       activeCell.appendChild(activeInput);
       row.appendChild(activeCell);
-      var actionCell = element("td");
+      var actionCell = element("td", undefined, "cell-actions");
       var saveButton = element("button", "保存", "secondary user-save");
       saveButton.type = "button";
       saveButton.addEventListener("click", function () {
@@ -715,7 +776,7 @@
     clearChildren(tbody);
     if (tokens.length === 0) {
       var emptyRow = element("tr");
-      var emptyCell = element("td", "暂无 Token", "");
+      var emptyCell = element("td", "暂无 Token", "empty-cell");
       emptyCell.colSpan = 8;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
@@ -724,15 +785,18 @@
     tokens.forEach(function (token) {
       var row = element("tr");
       row.dataset.tokenId = token.token_id;
-      row.appendChild(element("td", token.token_id));
+      row.appendChild(element("td", token.token_id, "cell-id"));
       row.appendChild(element("td", token.label));
-      row.appendChild(element("td", token.token_prefix));
-      row.appendChild(element("td", formatTime(token.created_at)));
-      row.appendChild(element("td", formatTime(token.expires_at)));
-      row.appendChild(element("td", formatTime(token.last_used_at)));
-      var status = token.revoked ? "已吊销" : (token.expired ? "已过期" : "有效");
-      row.appendChild(element("td", status));
-      var actionCell = element("td");
+      row.appendChild(element("td", token.token_prefix, "cell-code"));
+      row.appendChild(element("td", formatTime(token.created_at), "cell-nowrap"));
+      row.appendChild(element("td", formatTime(token.expires_at), "cell-nowrap"));
+      row.appendChild(element("td", formatTime(token.last_used_at), "cell-nowrap"));
+      var statusText = token.revoked ? "已吊销" : (token.expired ? "已过期" : "有效");
+      var statusClass = token.revoked ? "revoked" : (token.expired ? "expired" : "valid");
+      var statusCell = element("td", undefined, "cell-status");
+      statusCell.appendChild(badge(statusText, statusClass));
+      row.appendChild(statusCell);
+      var actionCell = element("td", undefined, "cell-actions");
       var revokeButton = element("button", "吊销", "secondary token-revoke");
       revokeButton.type = "button";
       revokeButton.disabled = Boolean(token.revoked);
@@ -786,7 +850,7 @@
       "显示最近 " + state.platformAudit.length + " 条";
     if (state.platformAudit.length === 0) {
       var emptyRow = element("tr");
-      var emptyCell = element("td", "暂无平台管理审计", "");
+      var emptyCell = element("td", "暂无平台管理审计", "empty-cell");
       emptyCell.colSpan = 6;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
@@ -794,14 +858,14 @@
     }
     state.platformAudit.forEach(function (event) {
       var row = element("tr");
-      row.appendChild(element("td", formatTime(event.created_at)));
-      row.appendChild(element("td", event.actor || "-"));
-      row.appendChild(element("td", event.actor_role || "-"));
-      row.appendChild(element("td", event.action || "-"));
+      row.appendChild(element("td", formatTime(event.created_at), "cell-nowrap"));
+      row.appendChild(element("td", event.actor || "-", "cell-operator"));
+      row.appendChild(element("td", event.actor_role || "-", "cell-muted"));
+      row.appendChild(element("td", event.action || "-", "cell-code"));
       row.appendChild(
-        element("td", (event.resource_type || "-") + " " + (event.resource_id || ""))
+        element("td", (event.resource_type || "-") + " " + (event.resource_id || ""), "cell-resource")
       );
-      row.appendChild(element("td", event.request_id || "-"));
+      row.appendChild(element("td", event.request_id || "-", "cell-code"));
       tbody.appendChild(row);
     });
   }
@@ -822,7 +886,7 @@
     clearChildren(tbody);
     if (state.machines.length === 0) {
       var emptyRow = element("tr");
-      var emptyCell = element("td", "暂无机器", "");
+      var emptyCell = element("td", "暂无机器", "empty-cell");
       emptyCell.colSpan = 7;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
@@ -833,14 +897,16 @@
       row.addEventListener("click", function () {
         openMachine(machine.machine_id);
       });
-      row.appendChild(element("td", machine.machine_id));
-      row.appendChild(element("td", machine.name));
-      row.appendChild(element("td", machine.transport));
-      row.appendChild(element("td", machine.environment));
+      var machineIdCell = element("td", undefined, "cell-id");
+      machineIdCell.appendChild(rowLink(machine.machine_id));
+      row.appendChild(machineIdCell);
+      row.appendChild(element("td", machine.name, "cell-name"));
+      row.appendChild(element("td", machine.transport, "cell-muted"));
+      row.appendChild(element("td", machine.environment, "cell-muted"));
       var statusCell = element("td");
-      statusCell.appendChild(element("span", machine.status, "badge " + machine.status));
+      statusCell.appendChild(badge(machine.status, normalizeClass(machine.status)));
       row.appendChild(statusCell);
-      row.appendChild(element("td", formatTime(machine.last_seen_at)));
+      row.appendChild(element("td", formatTime(machine.last_seen_at), "cell-nowrap"));
       var inventory = machine.latest_inventory;
       var runtimeSuffix = "";
       if (inventory && inventory.runtime_ok === true) runtimeSuffix = " · runtime 一致";
@@ -856,7 +922,7 @@
       var inventoryText = inventory
         ? ((inventory.ok ? "一致" : "异常") + " · managed " + ((inventory.counts || {}).managed || 0) + runtimeSuffix)
         : "-";
-      row.appendChild(element("td", inventoryText));
+      row.appendChild(element("td", inventoryText, "cell-inventory"));
       tbody.appendChild(row);
     });
   }
@@ -955,7 +1021,7 @@
         : (inventory.secret_ok ? "无发现" : "发现 " + String(inventory.secret_findings_count || 0) + " 条")]
     ];
     fields.forEach(function (pair) {
-      var box = element("div");
+      var box = element("div", undefined, "detail-field");
       box.appendChild(element("strong", pair[0]));
       box.appendChild(element("span", pair[1] === null || pair[1] === undefined ? "-" : String(pair[1])));
       summary.appendChild(box);
@@ -1011,7 +1077,7 @@
       "共 " + total + " 条盘点上报历史";
     if (items.length === 0) {
       var emptyRow = element("tr");
-      var emptyCell = element("td", "暂无盘点上报历史", "");
+      var emptyCell = element("td", "暂无盘点上报历史", "empty-cell");
       emptyCell.colSpan = 9;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
@@ -1021,27 +1087,27 @@
       var details = event.details || {};
       var counts = details.counts || {};
       var row = element("tr");
-      row.appendChild(element("td", formatTime(event.created_at)));
-      row.appendChild(element("td", event.actor || "-"));
-      row.appendChild(element("td", formatTime(details.generated_at)));
+      row.appendChild(element("td", formatTime(event.created_at), "cell-nowrap"));
+      row.appendChild(element("td", event.actor || "-", "cell-operator"));
+      row.appendChild(element("td", formatTime(details.generated_at), "cell-nowrap"));
       row.appendChild(element("td",
-        details.ok === true ? "一致" : (details.ok === false ? "异常" : "-")));
+        details.ok === true ? "一致" : (details.ok === false ? "异常" : "-"), "cell-muted"));
       row.appendChild(element("td",
         details.runtime_ok === true
           ? "一致"
           : (details.runtime_ok === false
             ? "异常(" + String(details.runtime_uncovered_count || 0) + ")"
-            : "-")));
+            : "-"), "cell-muted"));
       row.appendChild(element("td",
         details.masked_scan_ok === true
           ? "无发现"
           : (details.masked_scan_ok === false
             ? "发现(" + String(details.masked_findings_count || 0) + ")"
-            : "-")));
+            : "-"), "cell-muted"));
       row.appendChild(element("td",
         details.action_catalog_count === undefined || details.action_catalog_count === null
           ? "-"
-          : String(details.action_catalog_count)));
+          : String(details.action_catalog_count), "cell-num"));
       var snapshotCell = element("td");
       var snapshotId = details.snapshot_id;
       if (Number.isInteger(snapshotId) && snapshotId > 0) {
@@ -1084,7 +1150,7 @@
       row.appendChild(element("td",
         "scanned " + String(counts.scanned || 0) +
         " / managed " + String(counts.managed || 0) +
-        " / unmanaged " + String(counts.unmanaged || 0) + changeSuffix));
+        " / unmanaged " + String(counts.unmanaged || 0) + changeSuffix, "cell-summary"));
       tbody.appendChild(row);
     });
   }
@@ -1134,7 +1200,7 @@
       "共 " + total + " 条脚本，显示第 " + (items.length ? (offset + 1) : 0) + " - " + shownEnd + " 条";
     if (items.length === 0) {
       var emptyRow = element("tr");
-      var emptyCell = element("td", "没有匹配的脚本", "");
+      var emptyCell = element("td", "没有匹配的脚本", "empty-cell");
       emptyCell.colSpan = 6;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
@@ -1142,15 +1208,15 @@
     }
     items.forEach(function (item) {
       var row = element("tr");
-      row.appendChild(element("td", item.path || "-"));
+      row.appendChild(element("td", item.path || "-", "cell-path"));
       var statusCell = element("td");
-      statusCell.appendChild(element("span", item.status || "-", "badge " + (item.status || "low")));
+      statusCell.appendChild(badge(item.status || "-", normalizeClass(item.status)));
       row.appendChild(statusCell);
-      row.appendChild(element("td", item.policy_category || "-"));
+      row.appendChild(element("td", item.policy_category || "-", "cell-muted"));
       row.appendChild(element("td", item.policy_reason || "-"));
       var digest = item.sha256 ? String(item.sha256).slice(0, 16) : "-";
-      row.appendChild(element("td", digest));
-      row.appendChild(element("td", String(item.duplicate_count || 0)));
+      row.appendChild(element("td", digest, "cell-code"));
+      row.appendChild(element("td", String(item.duplicate_count || 0), "cell-num"));
       tbody.appendChild(row);
     });
   }
@@ -1163,7 +1229,7 @@
     byId("machine-actions-total").textContent = "共 " + actions.length + " 个已登记 Actions";
     if (actions.length === 0) {
       var emptyRow = element("tr");
-      var emptyCell = element("td", data.error || "暂无已登记 Actions", "");
+      var emptyCell = element("td", data.error || "暂无已登记 Actions", "empty-cell");
       emptyCell.colSpan = 6;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
@@ -1171,14 +1237,14 @@
     }
     actions.forEach(function (action) {
       var row = element("tr");
-      row.appendChild(element("td", action.name || "-"));
+      row.appendChild(element("td", action.name || "-", "cell-code"));
       var riskCell = element("td");
-      riskCell.appendChild(element("span", action.risk_level || "unknown", "badge " + (action.risk_level || "low")));
+      riskCell.appendChild(badge(action.risk_level || "unknown", normalizeClass(action.risk_level)));
       row.appendChild(riskCell);
-      row.appendChild(element("td", action.requires_human ? "是" : "否"));
-      row.appendChild(element("td", action.read_only ? "是" : "否"));
-      row.appendChild(element("td", action.timeout_seconds));
-      row.appendChild(element("td", action.source_script || "-"));
+      row.appendChild(element("td", action.requires_human ? "是" : "否", "cell-muted"));
+      row.appendChild(element("td", action.read_only ? "是" : "否", "cell-muted"));
+      row.appendChild(element("td", action.timeout_seconds, "cell-num"));
+      row.appendChild(element("td", action.source_script || "-", "cell-path"));
       tbody.appendChild(row);
     });
   }
@@ -1242,6 +1308,64 @@
     }
   }
 
+  function setMobileNav(open) {
+    var sidebar = byId("sidebar");
+    var scrim = byId("sidebar-scrim");
+    var toggle = byId("menu-toggle");
+    sidebar.classList.toggle("is-open", open);
+    document.body.classList.toggle("nav-open", open);
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      scrim.hidden = false;
+      window.requestAnimationFrame(function () {
+        scrim.classList.add("is-visible");
+      });
+    } else {
+      scrim.classList.remove("is-visible");
+      scrim.hidden = true;
+    }
+  }
+
+  function activateNav(link) {
+    var links = document.querySelectorAll(".nav-row[data-nav]");
+    Array.prototype.forEach.call(links, function (item) {
+      item.classList.toggle("is-active", item === link);
+    });
+    var label = link.querySelector(".nav-text");
+    if (label) byId("topbar-current").textContent = label.textContent;
+  }
+
+  function setupSectionSpy() {
+    var links = document.querySelectorAll(".nav-row[data-nav]");
+    var sectionById = {};
+    var ordered = [];
+    Array.prototype.forEach.call(links, function (link) {
+      var section = byId(link.dataset.nav);
+      if (section) {
+        sectionById[link.dataset.nav] = section;
+        ordered.push(section);
+      }
+    });
+    if (!ordered.length || typeof window.IntersectionObserver !== "function") return;
+    var visible = {};
+    var observer = new window.IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        visible[entry.target.id] = entry.isIntersecting;
+      });
+      var activeSection = ordered.find(function (section) {
+        return visible[section.id];
+      });
+      if (!activeSection) return;
+      var activeLink = document.querySelector(
+        '.nav-row[data-nav="' + activeSection.id + '"]'
+      );
+      if (activeLink && !activeLink.classList.contains("hidden")) activateNav(activeLink);
+    }, { rootMargin: "-96px 0px -62% 0px", threshold: [0, 0.01] });
+    ordered.forEach(function (section) {
+      observer.observe(section);
+    });
+  }
+
   function bindEvents() {
     byId("save-token").addEventListener("click", function () {
       saveToken();
@@ -1288,6 +1412,27 @@
       byId("detail-panel").classList.add("hidden");
       state.selectedIncidentId = null;
     });
+    byId("menu-toggle").addEventListener("click", function () {
+      setMobileNav(!byId("sidebar").classList.contains("is-open"));
+    });
+    byId("sidebar-scrim").addEventListener("click", function () {
+      setMobileNav(false);
+    });
+    document.querySelectorAll(".nav-row[data-nav]").forEach(function (link) {
+      link.addEventListener("click", function () {
+        activateNav(link);
+        setMobileNav(false);
+      });
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && byId("sidebar").classList.contains("is-open")) {
+        setMobileNav(false);
+        byId("menu-toggle").focus();
+      }
+    });
+    window.addEventListener("resize", function () {
+      if (window.innerWidth > 1023) setMobileNav(false);
+    });
   }
 
   window.AIOPS_DASHBOARD = {
@@ -1300,6 +1445,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     restoreToken();
     bindEvents();
+    setupSectionSpy();
     if (state.token) {
       loadWhoami();
       loadMachines().then(loadIncidents);
