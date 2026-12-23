@@ -70,6 +70,13 @@ evidence.
 | `AIOPS_NOTIFICATION_HUB_URL` / `AIOPS_NOTIFICATION_HUB_TOKEN` | Notification actions | Existing notification-hub `/notify` API |
 | `AIOPS_NOTIFICATION_CHANNEL` / `AIOPS_DASHBOARD_URL` | Notification template | Channel and handling link |
 | `AIOPS_NOTIFICATION_ACTIONS_ENABLED` | Notification adapter | Default `true` for rich action/callback hubs; set `false` for the Railway notification-hub generic `/notify` contract (Dashboard link handles approval) |
+| `AIOPS_FEISHU_EVENT_VERIFICATION_TOKEN` | Feishu bot event webhook | Required Verification Token from Feishu event subscription; verified for challenge and every event |
+| `AIOPS_FEISHU_EVENT_ENCRYPT_KEY` | Feishu bot event webhook | Optional Encrypt Key; enables signature verification and AES-256-CBC decryption of `{"encrypt": ...}` pushes |
+| `AIOPS_FEISHU_APP_ID` / `AIOPS_FEISHU_APP_SECRET` | Feishu bot event webhook | Self-built app credentials used to reply in the message thread; never commit values |
+| `AIOPS_FEISHU_API_BASE_URL` | Feishu bot event webhook | Default `https://open.feishu.cn`; override only for tests/proxies |
+| `AIOPS_FEISHU_ALLOWED_CHAT_IDS` / `AIOPS_FEISHU_ALLOWED_OPEN_IDS` | Feishu bot event webhook | Comma-separated allowlists; at least one must be set, otherwise events are ignored; both are enforced when both are present |
+| `AIOPS_FEISHU_BOT_OPEN_ID` | Feishu bot event webhook | Optional bot open_id; when set, mentions must target this bot |
+| `AIOPS_FEISHU_DEFAULT_TARGET` / `AIOPS_FEISHU_DEFAULT_SERVICE` / `AIOPS_FEISHU_DEFAULT_SEVERITY` | Feishu bot event webhook | Incident defaults for @bot requests (default `lanshi-dev` / `feishu-ops` / `medium`) |
 | `AIOPS_AI_PROVIDER` | Incident API diagnosis event metadata | `openclaw` (default) or `dsh-pi` |
 | `AIOPS_DSH_PI_BIN` / `AIOPS_DSH_PI_HOME` | Local dsh-pi AI agent | Binary path (default `dsh-pi`) and optional `HOME` for the dsh-pi profile/credentials service; never stores API keys |
 | `AIOPS_DSH_PI_TIMEOUT_SECONDS` / `AIOPS_DSH_PI_MAX_OUTPUT_BYTES` | Local dsh-pi AI agent | Bounded subprocess timeout (default 120s) and output size (65536) |
@@ -860,6 +867,58 @@ The worker's Action Wrapper
 allowlists (`AIOPS_ALLOWED_TARGETS`, `AIOPS_LINUX_ALLOWED_HOSTS`, optional
 manifest) determine which low-risk actions may actually run; medium/high
 risk actions remain human-approved.
+
+### Feishu group @mention bot trigger
+
+The Feishu channel on the existing notification-hub is an outbound group
+custom-webhook bot: it can send messages but cannot receive `@` mentions.
+To let users `@运维机器人` in a Feishu group to trigger dsh-pi, use a Feishu
+self-built app bot and point its event subscription to:
+
+```text
+POST https://aiops.lanshi.dev/api/v1/feishu/events
+```
+
+Feishu console prerequisites:
+
+1. Enable the app's bot capability and add the app bot to the target group.
+2. Under Events and Callbacks, choose HTTP callback and set the request URL
+   above; configure the Verification Token and optionally an Encrypt Key.
+3. Subscribe to `im.message.receive_v1` and grant the group @mention read
+   permission (`im:message.group_at_msg:readonly`, or the legacy
+   `im:message.group_at_msg`) plus `im:message:send_as_bot` (or `im:message`)
+   so the bot can reply in the message thread.
+4. Set `AIOPS_FEISHU_EVENT_VERIFICATION_TOKEN`; if Encrypt Key is configured,
+   also set `AIOPS_FEISHU_EVENT_ENCRYPT_KEY`. Set `AIOPS_FEISHU_APP_ID` and
+   `AIOPS_FEISHU_APP_SECRET` for replies, and configure
+   `AIOPS_FEISHU_ALLOWED_CHAT_IDS` and/or `AIOPS_FEISHU_ALLOWED_OPEN_IDS`.
+   When both allowlists are set, both must match. Set
+   `AIOPS_FEISHU_BOT_OPEN_ID` when multiple bots share the group.
+
+Behavior and safety:
+
+- The endpoint answers Feishu URL verification challenges, verifies the
+  Verification Token and optional `X-Lark-Signature` (when Encrypt Key is
+  configured), decrypts `{"encrypt": ...}` events, and ignores non-group,
+  non-text, non-user, unmentioned, non-allowlisted, or empty messages.
+- A valid message creates one `source=feishu` Incident
+  (`alert.kind=feishu_operator_request`, with the stripped message text and
+  Feishu metadata) using `AIOPS_FEISHU_DEFAULT_TARGET` / `SERVICE` /
+  `SEVERITY`; the existing host auto-triage Worker then picks up the new
+  `RECEIVED` Incident for dsh-pi diagnosis under the same schema, policy and
+  approval rules.
+- `message_id` is persisted in `feishu_message_receipts` (PostgreSQL migration
+  `0007_feishu_message_receipts.sql`) so Feishu retries do not create
+  duplicate Incidents or replies. The bot replies in the source thread with
+  the Incident ID and Dashboard link.
+- `@` mention is **not** user authentication. Do not leave both allowlists
+  empty; events are ignored if neither is configured. If group members are
+  not trusted to trigger automated remediation, set
+  `AIOPS_TRIAGE_EXECUTE_ACTIONS=false` on the host Worker (diagnosis and
+  escalation still run) or use a dedicated allowlisted operations group.
+- Keep the Feishu App Secret, Verification Token and Encrypt Key in Railway
+  service variables/secret manager; never commit them. Rotate the App Secret
+  if it was shared in chat or logs.
 
 ## Observability
 

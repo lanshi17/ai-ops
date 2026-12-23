@@ -258,6 +258,16 @@ def test_postgres_triage_guidance_migration_is_idempotent_and_complete():
     assert sql.count("BEGIN;") == 1 and sql.count("COMMIT;") == 1
 
 
+def test_postgres_feishu_message_receipt_migration_is_idempotent_and_complete():
+    sql = (
+        REPO / "migrations" / "postgres" / "0007_feishu_message_receipts.sql"
+    ).read_text(encoding="utf-8")
+    assert "CREATE TABLE IF NOT EXISTS feishu_message_receipts" in sql
+    assert "message_id VARCHAR(128) PRIMARY KEY" in sql
+    assert "incident_id VARCHAR(64)" in sql
+    assert sql.count("BEGIN;") == 1 and sql.count("COMMIT;") == 1
+
+
 def test_sqlite_compatibility_upgrades_legacy_columns(tmp_path):
     db_path = tmp_path / "legacy.db"
     with sqlite3.connect(db_path) as connection:
@@ -297,8 +307,8 @@ def test_migrate_fails_closed_when_no_sql_migrations_exist(tmp_path):
 )
 def test_postgres_migration_and_api_integration(tmp_path):
     postgres_url = os.environ["AIOPS_TEST_POSTGRES_URL"]
-    assert apply_migrations(postgres_url) == 6
-    assert apply_migrations(postgres_url) == 6  # idempotent re-run
+    assert apply_migrations(postgres_url) == 7
+    assert apply_migrations(postgres_url) == 7  # idempotent re-run
     settings = make_settings(
         tmp_path,
         database_url=postgres_url.replace("postgresql://", "postgresql+psycopg://", 1),

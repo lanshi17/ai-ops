@@ -30,6 +30,14 @@ from .approvals.callback import normalize_callback_payload
 from .config import REPO_ROOT, Settings
 from .db import Base, create_db_engine, create_session_factory, ensure_sqlite_compatibility
 from .errors import ApiError, error_payload
+from .feishu import (
+    FeishuClient,
+    FeishuError,
+    FeishuNotConfigured,
+    FeishuVerificationError,
+    handle_feishu_message,
+    parse_feishu_event,
+)
 from .identity import (
     SESSION_COOKIE_NAME,
     Principal,
@@ -238,6 +246,7 @@ def create_app(
     app.state.metrics = metrics
     app.state.registry = registry
     app.state.stackstorm_transport = stackstorm_transport
+    app.state.feishu_client = None
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):  # type: ignore[no-untyped-def]
@@ -1205,6 +1214,71 @@ def create_app(
         request: Request, service: IncidentService = Depends(get_service)
     ) -> JSONResponse:
         return await _ingest_webhook("zabbix", request, service)
+
+    # ---------------------------------------------------------------- Feishu bot events
+
+    @app.post("/api/v1/feishu/events")
+    async def feishu_events(
+        request: Request,
+        service: IncidentService = Depends(get_service),
+    ) -> Response:
+        settings_obj: Settings = request.app.state.settings
+        raw = await request.body()
+        if len(raw) > settings_obj.max_request_bytes:
+            raise ApiError("REQUEST_TOO_LARGE", "Feishu event body exceeds configured limit")
+        try:
+            envelope = parse_feishu_event(raw, request.headers, settings_obj)
+        except FeishuNotConfigured as exc:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "ok": False,
+                    "error": "FEISHU_NOT_CONFIGURED",
+                    "message": str(exc),
+                },
+            )
+        except FeishuVerificationError:
+            logger.warning(
+                "feishu_event_rejected request_id=%s",
+                _request_id(request),
+            )
+            return JSONResponse(
+                status_code=403,
+                content={"ok": False, "error": "FEISHU_EVENT_REJECTED"},
+            )
+        if envelope["kind"] == "challenge":
+            return JSONResponse(status_code=200, content={"challenge": envelope["challenge"]})
+        client = getattr(request.app.state, "feishu_client", None)
+        temporary_client: FeishuClient | None = None
+        if client is None and settings_obj.feishu_app_id and settings_obj.feishu_app_secret:
+            temporary_client = FeishuClient(
+                settings_obj.feishu_app_id,
+                settings_obj.feishu_app_secret,
+                api_base_url=settings_obj.feishu_api_base_url,
+            )
+            client = temporary_client
+        try:
+            result = handle_feishu_message(
+                envelope,
+                settings_obj,
+                service.session,
+                service,
+                reply_client=client,
+            )
+        except FeishuError as exc:
+            logger.error(
+                "feishu_event_failed request_id=%s error_type=%s",
+                _request_id(request),
+                type(exc).__name__,
+            )
+            return JSONResponse(
+                status_code=500,
+                content={"ok": False, "error": "FEISHU_EVENT_PROCESSING_FAILED"},
+            )
+        finally:
+            if temporary_client is not None:
+                temporary_client.close()
+        return JSONResponse(status_code=200, content=result)
 
     # ---------------------------------------------------------------- callbacks
 

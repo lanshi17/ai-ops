@@ -107,6 +107,17 @@ class Settings:
     notification_hub_token: str | None = None
     notification_channel: str | None = None
     notification_actions_enabled: bool = True
+    feishu_event_verification_token: str | None = None
+    feishu_event_encrypt_key: str | None = None
+    feishu_app_id: str | None = None
+    feishu_app_secret: str | None = None
+    feishu_api_base_url: str = "https://open.feishu.cn"
+    feishu_allowed_chat_ids: tuple[str, ...] = ()
+    feishu_allowed_open_ids: tuple[str, ...] = ()
+    feishu_bot_open_id: str | None = None
+    feishu_default_target: str = "lanshi-dev"
+    feishu_default_service: str = "feishu-ops"
+    feishu_default_severity: str = "medium"
     ai_provider: str = "openclaw"
     dsh_pi_bin: str = "dsh-pi"
     dsh_pi_home: str | None = None
@@ -195,6 +206,33 @@ class Settings:
             notification_channel=os.environ.get("AIOPS_NOTIFICATION_CHANNEL") or None,
             notification_actions_enabled=_env_bool(
                 "AIOPS_NOTIFICATION_ACTIONS_ENABLED", True
+            ),
+            feishu_event_verification_token=(
+                os.environ.get("AIOPS_FEISHU_EVENT_VERIFICATION_TOKEN") or None
+            ),
+            feishu_event_encrypt_key=(
+                os.environ.get("AIOPS_FEISHU_EVENT_ENCRYPT_KEY") or None
+            ),
+            feishu_app_id=os.environ.get("AIOPS_FEISHU_APP_ID") or None,
+            feishu_app_secret=os.environ.get("AIOPS_FEISHU_APP_SECRET") or None,
+            feishu_api_base_url=(
+                os.environ.get("AIOPS_FEISHU_API_BASE_URL", "https://open.feishu.cn")
+                or "https://open.feishu.cn"
+            ),
+            feishu_allowed_chat_ids=_env_tuple("AIOPS_FEISHU_ALLOWED_CHAT_IDS", ()),
+            feishu_allowed_open_ids=_env_tuple("AIOPS_FEISHU_ALLOWED_OPEN_IDS", ()),
+            feishu_bot_open_id=os.environ.get("AIOPS_FEISHU_BOT_OPEN_ID") or None,
+            feishu_default_target=(
+                os.environ.get("AIOPS_FEISHU_DEFAULT_TARGET", "lanshi-dev")
+                or "lanshi-dev"
+            ),
+            feishu_default_service=(
+                os.environ.get("AIOPS_FEISHU_DEFAULT_SERVICE", "feishu-ops")
+                or "feishu-ops"
+            ),
+            feishu_default_severity=(
+                os.environ.get("AIOPS_FEISHU_DEFAULT_SEVERITY", "medium")
+                or "medium"
             ),
             ai_provider=os.environ.get("AIOPS_AI_PROVIDER", "openclaw") or "openclaw",
             dsh_pi_bin=os.environ.get("AIOPS_DSH_PI_BIN", "dsh-pi") or "dsh-pi",

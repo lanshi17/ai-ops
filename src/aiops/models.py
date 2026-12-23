@@ -284,3 +284,16 @@ class PlatformAuditEvent(Base):
     details: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     request_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class FeishuMessageReceipt(Base):
+    __tablename__ = "feishu_message_receipts"
+
+    message_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    event_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    chat_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    sender_open_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    incident_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
