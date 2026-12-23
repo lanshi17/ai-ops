@@ -1,0 +1,58 @@
+schema_version: 1
+id: EVIDENCE-035
+run_id: RUN-20261223-task034
+task_id: TASK-034
+changeset_id: CHANGE-034
+target_entities:
+- MOD-ORCHESTRATION
+- TASK-025
+- TASK-034
+checker: railway-api+playwright-dashboard
+checker_version: playwright-chromium
+command:
+- .venv/bin/python
+- -c
+- playwright smoke
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-23T02:42:46Z'
+finished_at: '2026-12-23T02:43:04Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: docs/operations.md
+    sha256: 0cba7b89f76d6b3e554fddb50a961c12b064b1bf3a157ba46152bebab2bba677
+  digest: e37f3a275966cf658117bee2bcd19c17a15caefbcc569c26ca8aa4ac4a47e165
+artifacts:
+- path: data/railway-owner-setup.json
+  sha256: 4bbf634f8d89f974903032c04c7f966bf9f8b6af290a713716bf1179385b6d3b
+  ephemeral: false
+- path: data/railway-owner-check.json
+  sha256: cdc071c05cee3f9352cbd9de173c696fa583d2fa0c0fa48a1357887e99d2792f
+  ephemeral: false
+- path: data/railway-dashboard-owner-smoke.json
+  sha256: fddb5f7693d058758b1227ee06867749fc27bc407d713efd08df9ddf9ef7cb9d
+  ephemeral: false
+- path: data/docs-check-task034.log
+  sha256: 69774c133b3a4960efb4cb51302665a4271d3ad2cb83ea5a1631e1be93ab9cfa
+  ephemeral: false
+- path: data/epe-verify-task034.txt
+  sha256: 3c761d6c845609205a10ca8dd01f7ed7255100b8059e8309e9233064c3f03540
+  ephemeral: false
+- path: data/epe-check-task034.txt
+  sha256: 8dabc64228377c4df681015558b4e95bade0b58d8db0d34b4afa9403ff2cd497
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  note: Railway owner admin lanshi created; owner token stored only in local untracked
+    600 data/railway-owner.env; whoami/user/machine/incident API checks passed; production
+    Dashboard Playwright smoke passed; existing 13 incidents untouched
+provenance:
+  commit: ce9fb59a6df6695223dbcc1a44962f79a3f58a2d
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

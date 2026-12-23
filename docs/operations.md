@@ -165,6 +165,17 @@ and its rows/token text are cleared for operator/viewer sessions; backend RBAC
 and machine-scope checks remain authoritative for direct API calls. Store any
 new Token in the secret manager immediately after the one-time display.
 
+For a deployed Railway parent, bootstrap the owner account with the local
+untracked service token: create an active `admin` user via `POST /api/v1/users`
+(empty `machine_scope` = global), then create a user Token via
+`POST /api/v1/users/{user_id}/tokens`. Store only the returned user Token and
+parent URL in an untracked local env file with mode 600 (never print, commit,
+or put it in evidence), and paste that Token into the Dashboard API Token
+field. Verify owner access with `/api/v1/auth/whoami` (`role=admin`,
+`auth_method=user_token`), `/api/v1/users`, `/api/v1/machines` and the
+Dashboard admin panel; keep the service token only for parent administration
+and agent provisioning.
+
 Machine routing is described by an untracked schema-version-1 YAML file copied
 from [`deploy/machines.example.yaml`](../deploy/machines.example.yaml). Each
 machine has a stable `machine_id`, address, `local` or `ssh` transport,

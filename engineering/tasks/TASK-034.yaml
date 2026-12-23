@@ -1,0 +1,17 @@
+schema_version: 1
+id: TASK-034
+type: feature
+objective: 创建 Railway 所有者管理员账号与 Dashboard Token，验证管理员 API 与生产 Dashboard 浏览器访问，并记录 bootstrap 文档。
+acceptance:
+- Railway 创建 lanshi admin（active、全局 scope）和 dashboard-owner Token；Token 只存本地未入库 data/railway-owner.env 600，未打印/提交/入证据。
+- owner Token 验证 whoami=admin/user_token、/users 3 用户、/machines lab/lanshi-dev online、/incidents 13 全部 RECEIVED 未修改。
+- Playwright 打开 Railway Dashboard：当前用户 lanshi（owner）· admin、管理员面板可见、显示 lanshi-dev/lab/lanshi、无 page/console error、DOM 无 Token。
+- 更新 docs/operations.md owner bootstrap 步骤；文档检查、EPE verify/check 并提交；不改变主机脚本、容器或已有 Incidents。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- TASK-025
+- TASK-034
+changeset: CHANGE-034
+status: planned
+revision: 1
