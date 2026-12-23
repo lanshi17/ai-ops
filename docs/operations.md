@@ -805,22 +805,33 @@ The image contains no local scripts/manifests/SSH keys; `deploy/agent/`
 provides `docker-compose.example.yml`, `agent.env.example` and `README.md`.
 
 ```bash
-# On lanshi-dev/lab: create the untracked local env file (never commit it).
+# On lanshi-dev/lab: create the untracked local env file (never commit it) and
+# an isolated config directory containing only manifest/policy (never mount
+# data/ with railway-parent.env or other parent secrets).
+mkdir -p data/agent-config
+cp data/scripts-manifest.yaml data/scripts-inventory-policy.yaml data/agent-config/
 cp deploy/agent/agent.env.example data/agent.env
-chmod 600 data/agent.env
+chmod 600 data/agent.env data/agent-config/*
 # Edit data/agent.env with local machine id, Railway URL, token, and
 # /config paths; add every manifest root as a read-only bind mount in a local
-# copy of the compose file (example shows the pattern).
+# copy of the compose file (example shows the pattern). The example uses
+# restart: unless-stopped, disables the parent image's HTTP healthcheck, and
+# configures json-file log rotation (max-size 10m, max-file 3).
 docker compose -f deploy/agent/docker-compose.example.yml config
-docker compose -f deploy/agent/docker-compose.example.yml run --rm aiops-agent --once
+# one-shot smoke test (optional): override command with --once
+docker compose -f deploy/agent/docker-compose.example.yml run --rm aiops-agent /app/deploy/agent/entrypoint.sh --once
+# persistent daemon: starts report+heartbeat immediately, then periodic cycles
 docker compose -f deploy/agent/docker-compose.example.yml up -d
+docker logs --tail 50 <agent-container>
 ```
 
-The child agent mounts `/config` (local data dir containing manifest, policy,
-machine registry) read-only, plus systemd/cron directories and all manifest
+The child agent mounts `/config` (isolated directory containing only manifest,
+policy, machine registry) read-only, plus systemd/cron directories and all manifest
 `roots` read-only at the same absolute paths, so inventory paths and SHA-256
 checks match host paths. It runs with `read_only: true`, `tmpfs /tmp`,
 `cap_drop: ALL`, `no-new-privileges`, no Docker socket, and no privileged mode.
+The parent image's HTTP `/health` check is disabled for the agent container
+(the loop has no HTTP listener); JSON log rotation caps `docker logs` growth.
 Token comes only from the local `env_file` (`AIOPS_API_TOKEN`); events on
 stdout are sanitized JSON (`report`, `heartbeat`, `report_error`,
 `heartbeat_error`) with aggregate counts, snapshot id, change summary and

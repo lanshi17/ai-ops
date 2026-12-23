@@ -1,0 +1,51 @@
+schema_version: 1
+id: CHANGE-033
+task: TASK-033
+owner: dsh-pi
+affected_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-025
+- TASK-033
+write_scope:
+- deploy/agent/docker-compose.example.yml
+- deploy/agent/README.md
+- README.md
+- docs/operations.md
+- tests/test_machine_agent.py
+- docs/plans/TASK-033-persistent-child-agents.md
+- engineering/tasks/TASK-033.yaml
+- engineering/tasks/TASK-033.json
+- engineering/changesets/CHANGE-033.yaml
+- engineering/changesets/CHANGE-033.json
+- engineering/changesets/CHANGE-033.baseline.json
+- engineering/evidence/EVIDENCE-034.yaml
+- engineering/evidence/RUN-*/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+- data/railway-parent.env
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

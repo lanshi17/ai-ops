@@ -1,0 +1,89 @@
+schema_version: 1
+id: EVIDENCE-034
+run_id: RUN-20261223-task033
+task_id: TASK-033
+changeset_id: CHANGE-033
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-025
+- TASK-033
+checker: pytest+persistent-daemon+compose
+checker_version: docker-compose-v5.6.0
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-23T02:26:58Z'
+finished_at: '2026-12-23T02:27:07Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: 3ea90466d533e997794efc04a05e3cb14bb38a8241acfeebf69f9d544c07e2ad
+  - path: deploy/agent/README.md
+    sha256: d22ea8d808183d35083ea0c136bc78e75bce8e01589b839459ce8fd3083786d2
+  - path: deploy/agent/docker-compose.example.yml
+    sha256: 4e03b84c59c578b1a1f3af8a7c06317ac3ba7c47b7bf3b10de7cb2cb82493f10
+  - path: docs/operations.md
+    sha256: 926f86410c7455b0238f4c1ed3f69cf08f26fa77edbb2397ce65a5b1d2716fad
+  - path: tests/test_machine_agent.py
+    sha256: 7aeadb4ca1e8ef26e52bffe22298939108afc38c36d192fc1b7b68312b4cc7a1
+  digest: 0adef937937a3ad17bd3fc497accf3311dffa66adc419e5c9a9cb6dce7d83ec2
+artifacts:
+- path: data/full-pytest-task033.log
+  sha256: d19f6e983bb3fe5761841fa4db2bcb8b443638aaf8e43b8275ef29f509305574
+  ephemeral: false
+- path: data/focused-task033.log
+  sha256: 5b7bb5fb7a6e8251c9f19cf3186f1c8e79102b811e63f8621259381db6ac56a6
+  ephemeral: false
+- path: data/railway-lanshi-dev-daemon.log
+  sha256: 559c77030930fced1fe7b6dbb2d37a0dcbf3362e9eacebe3e24c4331ca05e5b6
+  ephemeral: false
+- path: data/railway-lab-daemon.log
+  sha256: cb143ab1839ddee4b0d905b76ac5021c93bfeef59d5a2e12545a6b42ecdc24bc
+  ephemeral: false
+- path: data/agent-daemon-check.json
+  sha256: 7c9e1782999a3aa7254e43b33216b3c13f29354763a7d377965685030969fcd5
+  ephemeral: false
+- path: data/agent-daemon-isolation-check.json
+  sha256: 3f2c7eec9c89932ee9c5777349976ee63d94c35194826d8304441d7e17c936af
+  ephemeral: false
+- path: data/agent-daemon-up-local.log
+  sha256: 56c5a74efbdf822977c27447a27f352ad77b9b172be4f88ddb4790c1dc7ee755
+  ephemeral: false
+- path: data/agent-daemon-up-lab.log
+  sha256: 371bdfc4f432b6ce5a06299e9941ee8efd7001798356d29f34507a9c86f6981b
+  ephemeral: false
+- path: data/agent-daemon-second-heartbeat-captured-at.txt
+  sha256: 69fdbaa0b875e3407212225a30790c460672d35b447b591a697b06b690bdab14
+  ephemeral: false
+- path: data/docs-check-task033.log
+  sha256: a08fd924018ac3a5e610a2666f71096e84d30fcc05df09acc8ec4307030f35bf
+  ephemeral: false
+- path: data/epe-verify-task033.txt
+  sha256: f325f695cbd7c2c867891967a617c513a3789d2fc3bfc1afad9b7cc6b5e2138a
+  ephemeral: false
+- path: data/epe-check-task033.txt
+  sha256: f83793888da372fc1ddb247a4e9d541e0499c43f3c44317baddbf71332091933
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: persistent agent containers running on lanshi-dev and lab-frp; isolated /config
+    only manifest/policy; healthcheck disabled; json log rotation; initial report+two
+    heartbeats each; no parent secrets in child /config; existing 13 incidents left
+    untouched
+provenance:
+  commit: bcfdccbda66f655a700696f12e495b9208ede41e
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

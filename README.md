@@ -19,7 +19,7 @@
 - **StackStorm Pack**：`aiops`（Incident/动作/审批/Rules/Orquesta workflows）与 `ops_ai`（`ops_ai.openclaw_diagnose`），含契约 JSON Schema。
 - **Incident Dashboard**：故障中心、机器中心/筛选与注册、机器详情（脚本/runtime/脱敏凭据/Action 目录）、时间线、审批卡片、AI 摘要与审计查询；Incident 详情展示 alert 审计载荷、机器跳转、“确认告警”与“人工关闭（必填说明）”操作，终态不显示可用操作；已拒绝/过期/非待审批动作不显示为可执行。
 - **部署与治理**：`deploy/docker-compose.yml`（Incident API + PostgreSQL）、Dockerfile、`railway.json` + `deploy/entrypoint.sh`（Railway Docker 构建、自动迁移、`$PORT` 监听、`DATABASE_URL`/`AIOPS_DATABASE_URL` 兼容）、`lanshi-dev`/`lab` 机器示例、StackStorm/OpenClaw/notification-hub 集成说明与迁移脚本。
-- **子容器本地 agent**：`deploy/agent/` 提供本地子容器示例（复用应用镜像）：本地 env 文件提供机器 ID/API URL/Token，只读挂载清单/策略/脚本 roots 与 systemd/cron；`python -m aiops.machine_agent` 循环执行盘点/脱敏扫描/快照上报与心跳，输出单行脱敏 JSON 事件、不打印 Token；不执行脚本/高风险 Action、不挂载 Docker socket、不使用 privileged。
+- **子容器本地 agent**：`deploy/agent/` 提供本地子容器示例（复用应用镜像）：本地 env 文件提供机器 ID/API URL/Token，独立 `data/agent-config/` 目录只读挂载清单/策略（不挂载父容器密钥目录）、脚本 roots 与 systemd/cron；`python -m aiops.machine_agent` 循环执行盘点/脱敏扫描/快照上报与心跳，输出单行脱敏 JSON 事件、不打印 Token；常驻 Compose 示例使用 `restart: unless-stopped`、禁用父镜像 HTTP healthcheck、JSON 日志轮转（10m×3）；不执行脚本/高风险 Action、不挂载 Docker socket、不使用 privileged。
 
 ## 目录结构
 

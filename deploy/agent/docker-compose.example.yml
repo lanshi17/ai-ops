@@ -23,9 +23,14 @@ services:
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
       TMPDIR: /tmp
+    # The image's inherited HTTP /health check belongs to the parent API only;
+    # the local agent loop has no HTTP listener. Crash restarts handle liveness.
+    healthcheck:
+      disable: true
     volumes:
-      # Local manifest, policy and machine registry (never baked into image).
-      - ../../data:/config:ro
+      # Only copy manifest/policy/registry into this directory; never mount the
+      # parent data dir here because it may contain parent service secrets.
+      - ../../data/agent-config:/config:ro
       # Runtime audit inputs (read-only).
       - /etc/systemd/system:/etc/systemd/system:ro
       - /usr/lib/systemd/system:/usr/lib/systemd/system:ro
@@ -45,3 +50,8 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

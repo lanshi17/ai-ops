@@ -41,7 +41,23 @@ example:
 The image contains no local scripts, manifests, secrets, or SSH keys. The
 container runs with a read-only root filesystem, `/tmp` tmpfs, all capabilities
 dropped, and `no-new-privileges`; it does not mount the Docker socket and does
-not enable privileged mode.
+not enable privileged mode. The example disables the image's inherited HTTP
+`/health` check (the agent loop has no HTTP listener) and configures JSON log
+rotation (`10m`, 3 files) for long-running daemon mode.
+
+Keep the child config directory separate from parent secrets:
+`data/agent.env` holds only the child machine ID/URL/scoped token, and
+`data/agent-config/` holds only `scripts-manifest.yaml` and
+`scripts-inventory-policy.yaml`; that isolated directory is mounted at
+`/config:ro`. Never mount a directory containing `railway-parent.env` or other
+parent tokens into the child container.
+
+For persistent operation, set `restart: unless-stopped`, omit `--once`, run
+`docker compose ... up -d`, and inspect sanitized JSON events with
+`docker logs --tail 50 <container>`. Heartbeats continue every
+`AIOPS_AGENT_HEARTBEAT_INTERVAL_SECONDS` (default 120) and reports every
+`AIOPS_AGENT_REPORT_INTERVAL_SECONDS` (default 1800); script execution remains
+local and out of scope.
 
 The example runs as numeric user `${AIOPS_AGENT_UID:-1000}:${AIOPS_AGENT_GID:-1000}`
 so host-local `0600`/`0700` script directories can be read while root-owned

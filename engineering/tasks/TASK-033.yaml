@@ -1,0 +1,19 @@
+schema_version: 1
+id: TASK-033
+type: feature
+objective: 将 lanshi-dev 与 lab 子容器常驻运行，隔离子容器配置目录并修复 healthcheck/日志轮转。
+acceptance:
+- Compose 示例使用独立 data/agent-config 挂载 /config:ro、healthcheck.disable true、json-file 日志轮转 10m×3；README/operations/测试同步更新。
+- 两台主机常驻容器 running、restart=unless-stopped、read_only、cap_drop ALL、no-new-privileges；/config 仅manifest/policy，不含 railway-parent.env/agent.env。
+- 首轮上报：lanshi-dev snapshot 8（120/18/0/102/1, catalog21, masked4, runtime gap3, incidents created0/dedup7）；lab snapshot 9（39/5/0/34/0, catalog7, masked3, runtime 0, incidents created0/dedup2）；心跳 online。
+- 约2分钟后产生第二轮周期心跳（02:28:49Z/02:28:48Z），无 error 事件，容器 Up 且无 unhealthy。
+- 全量 pytest 120 passed/3 skipped、聚焦 7 passed、示例 compose config exit 0、文档检查与 EPE verify/check 通过并提交；不处置已有13个 incidents。
+risk: medium
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-INCIDENT
+- TASK-025
+- TASK-033
+changeset: CHANGE-033
+status: planned
+revision: 1

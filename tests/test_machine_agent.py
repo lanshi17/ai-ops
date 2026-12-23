@@ -400,7 +400,15 @@ def test_agent_container_assets_and_dockerfile_are_read_only_safe():
     assert "docker.sock" not in compose_text
     for volume in service["volumes"]:
         assert volume.endswith(":ro"), volume
-    assert any("../../data:/config:ro" == volume for volume in service["volumes"])
+    assert any(
+        "../../data/agent-config:/config:ro" == volume
+        for volume in service["volumes"]
+    )
+    assert service["healthcheck"] == {"disable": True}
+    assert service["logging"] == {
+        "driver": "json-file",
+        "options": {"max-size": "10m", "max-file": "3"},
+    }
 
     env_example = (REPO / "deploy" / "agent" / "agent.env.example").read_text(
         encoding="utf-8"
