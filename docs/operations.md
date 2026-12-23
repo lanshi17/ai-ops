@@ -848,7 +848,10 @@ both the Bun and Node installation directories (as in
 `deploy/triage-worker.env.example`). For a persistent Docker worker, build
 `deploy/triage-worker.Dockerfile` (it copies Node into the Python image and
 installs `.[triage]`), mount the dsh-pi checkout and its data directory, and
-override container-local state paths: `AIOPS_TRIAGE_STATE_DB` /
+run with `--user "$(id -u):$(id -g)"` matching the mounted dsh-pi data owner
+(dsh-pi rejects `credentials.key` owned by another user, which surfaces as
+`MISSING_CREDENTIAL` in SDK turns). Use container-local paths: keep
+`AIOPS_TRIAGE_STATE_DB` /
 `AIOPS_ACTION_STATE_DB` under `/var/lib/aiops`, writable
 `AIOPS_DSH_PI_DSH_HOME` and `AIOPS_REPOSITORY_ROOT` under `/var/lib/aiops`,
 and an empty or mounted `AIOPS_SCRIPT_MANIFEST`. Do not mount the workspace
