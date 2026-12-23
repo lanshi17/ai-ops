@@ -19,6 +19,7 @@ ALLOWED_INPUT_FIELDS = {
     "logs",
     "metrics",
     "remediation_result",
+    "operator_guidance",
 }
 
 
@@ -59,6 +60,9 @@ def build_ai_input(payload: dict[str, Any]) -> dict[str, Any]:
         "remediation_result": redact_data(
             payload.get("remediation_result", {}), max_string=1024, max_items=80
         ),
+        "operator_guidance": _bounded_text(
+            payload.get("operator_guidance", ""), 4000
+        ),
     }
     serialized = json.dumps(safe, ensure_ascii=False).encode("utf-8")
     if len(serialized) > MAX_AI_INPUT_BYTES:
@@ -68,4 +72,3 @@ def build_ai_input(payload: dict[str, Any]) -> dict[str, Any]:
             details={"max_bytes": MAX_AI_INPUT_BYTES},
         )
     return safe
-

@@ -180,6 +180,9 @@ def test_dashboard_assets_and_serving(client):
             "ack-note",
             "close-form",
             "close-note",
+            "guidance-form",
+            "guidance-note",
+            "current-guidance",
             "handling-form",
             "ai-diagnosis",
             "resolution",
@@ -261,6 +264,8 @@ def test_dashboard_assets_and_serving(client):
     assert "/dashboard/machines/" in js_text
     assert "ack-form" in js_text
     assert "close-form" in js_text
+    assert "guidance-form" in js_text
+    assert "/guidance" in js_text
     assert "window.location.assign" in js_text
     assert "machine_id" in js_text
     assert "/scripts?" in js_text

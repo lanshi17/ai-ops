@@ -71,3 +71,8 @@ def ensure_sqlite_compatibility(engine: Engine) -> None:
             connection.execute(
                 text("ALTER TABLE incidents ADD COLUMN machine_id VARCHAR(64)")
             )
+    if "triage_guidance" not in columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE incidents ADD COLUMN triage_guidance JSON")
+            )

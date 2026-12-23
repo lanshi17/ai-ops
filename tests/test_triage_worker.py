@@ -666,3 +666,72 @@ def test_triage_escalation_payload_is_generic_and_redacts_secrets():
     assert "service.restart" in payload["content"]
     assert "/dashboard/incidents/INC-2026-TRIAGE001" in payload["content"]
     assert "supersecretvalue" not in json.dumps(payload)
+
+
+def test_worker_reprocesses_ai_analyzing_after_operator_guidance(tmp_path):
+    now = utcnow()
+    registry = build_default_registry(make_settings(tmp_path))
+    settings = make_settings(
+        tmp_path,
+        notification_actions_enabled=False,
+        triage_notification_channel="feishu",
+    )
+    guidance = "先检查服务状态和最近日志，不要重启数据库。"
+    incident = _incident(
+        now,
+        status="AI_ANALYZING",
+        triage_guidance={
+            "guidance": guidance,
+            "operator": "oncall-a",
+            "request_id": "guide-1",
+            "requested_at": isoformat_z(now),
+            "previous_status": "AWAITING_HUMAN",
+        },
+    )
+    api = FakeIncidentApi(registry, settings, incident)
+    state_path = str(tmp_path / "guidance-state.db")
+    store = TriageStateStore(state_path)
+    store.put(
+        {
+            "incident_id": incident["incident_id"],
+            "stage": "done",
+            "action": None,
+            "target": "lanshi-dev",
+            "params": None,
+            "approval_id": None,
+            "reason": None,
+            "attempts": 0,
+            "last_error": None,
+        }
+    )
+    store.close()
+    dsh = FakeDshClient(
+        _output(
+            incident["incident_id"],
+            proposed_action="service.restart",
+            risk_level="low",
+            require_human=False,
+            proposed_params={"service": "payments"},
+        )
+    )
+    hub = FakeHub()
+    worker = _worker(
+        tmp_path,
+        registry=registry,
+        settings=settings,
+        api=api,
+        dsh=dsh,
+        wrapper=FakeWrapper(),
+        hub=hub,
+        state_path=state_path,
+    )
+    try:
+        summary = worker.poll_once(now=now)
+        stage = worker.state.get(incident["incident_id"])["stage"]
+    finally:
+        worker.close()
+    assert dsh.calls and dsh.calls[0]["operator_guidance"] == guidance
+    assert api.incident["triage_guidance"]["guidance"] == guidance
+    assert api.incident["status"] == "AWAITING_HUMAN"
+    assert summary["diagnosed"] == 1 and summary["notified"] == 1
+    assert stage == "done"

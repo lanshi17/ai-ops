@@ -205,6 +205,10 @@ Status: draft — owner instruction 2026-12-23: 运维告警自动调用 dsh-pi 
   脱敏通知和 Dashboard 链接；通知失败由本地 SQLite 状态保留并在后续轮询重试，
   不静默丢弃。Worker 仅运行在拥有 dsh-pi 配置与执行边界的主机侧，不把凭据
   放入 Railway 控制面。
+- REQ-021 支持人工在处理表单中填写“给 dsh-pi 的处理方向”：`POST /api/v1/incidents/{id}/guidance`
+  持久化脱敏方向、写入 `operator_guidance` 时间线、将旧待审批标记为 `superseded`，
+  并使 Incident 回到 `AI_ANALYZING` 供 Worker 带 `operator_guidance` 重新分析；
+  方向不能绕过 Schema、Action 白名单、风险与人工审批规则。
 
 Contracts added by this draft:
 
@@ -212,6 +216,7 @@ Contracts added by this draft:
 | --- | --- | --- |
 | 自动分诊 Worker | `python -m aiops.triage_worker [--once]` / `aiops-triage-worker` | 主机侧守护进程；SQLite 状态与重试；可选 `[triage]` 依赖 |
 | AI 输出扩展 | `proposed_params`（可选对象） | 需通过本地注册 Action 的 JSON Schema；用于可自动执行或绑定审批 |
+| 处理方向 | `POST /api/v1/incidents/{id}/guidance` + Incident `triage_guidance` | 脱敏保存、幂等 request_id、`operator_guidance` 事件、旧待审批 superseded |
 | 分诊配置 | `AIOPS_TRIAGE_*`, `AIOPS_DSH_PI_BACKEND`, `AIOPS_DSH_PI_DSH_BIN/PROFILE/DSH_HOME/PROVIDER/MODEL` | 见 `deploy/triage-worker.env.example` 与 operations 文档；SDK 服务端由 dsh-pi `sdk` profile 及其内置 SDK patch 提供 |
 
 Acceptance conditions added:
@@ -225,3 +230,6 @@ Acceptance conditions added:
 - AC-20: 人工介入与审批通知包含 Incident/告警/诊断/动作/原因/Dashboard 链接，
   渠道可配置为 `feishu`，无未脱敏凭据；通知失败可重试。— 验证：通知 payload
   与重试单元测试。
+- AC-21: 处理表单可提交给 dsh-pi 的处理方向；API 幂等、越权/终态拒绝、旧审批
+  superseded，Worker 在 Incident 为 `AI_ANALYZING` 时携带脱敏方向重新诊断。—
+  验证：处理方向 API、Worker 与浏览器 E2E 测试。

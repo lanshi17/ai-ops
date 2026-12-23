@@ -43,7 +43,15 @@
             <section id="handling-section" class="detail-subsection" aria-labelledby="handling-title">
               <h2 id="handling-title" class="section-title">人工处置</h2>
               <p id="handling-hint" class="panel-caption"></p>
+              <p id="current-guidance" class="guidance-current hidden"></p>
               <div id="action-forms" class="action-forms">
+                <form id="guidance-form" class="handling-form guidance-form" aria-labelledby="guidance-title">
+                  <h3 id="guidance-title">给 dsh-pi 的处理方向</h3>
+                  <label class="field">处理方向
+                    <textarea id="guidance-note" rows="3" maxlength="2000" required placeholder="例如：先检查 payments 服务状态和最近日志，不要重启数据库，优先给出低风险验证步骤"></textarea>
+                  </label>
+                  <button type="submit">交给 dsh-pi</button>
+                </form>
                 <form id="ack-form" class="handling-form" aria-labelledby="ack-title">
                   <h3 id="ack-title">确认告警</h3>
                   <label class="field">处置说明（可选）

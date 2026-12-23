@@ -57,6 +57,7 @@ from .schemas import (
     RejectRequest,
     ResolveRequest,
     TokenCreate,
+    TriageGuidanceRequest,
     TransitionRequest,
     UserCreate,
     UserUpdate,
@@ -617,6 +618,18 @@ def create_app(
     ) -> dict[str, Any]:
         _get_scoped_incident(principal, api, incident_id)
         return api.get_timeline(incident_id)
+
+    @app.post("/api/v1/incidents/{incident_id}/guidance")
+    def provide_triage_guidance(
+        incident_id: str,
+        payload: TriageGuidanceRequest,
+        principal: Principal = Depends(authenticate),
+        api: IncidentService = Depends(get_service),
+    ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
+        _bind_actor(payload, principal, fields=("operator",), default_actor="service")
+        return api.provide_triage_guidance(incident_id, payload)
 
     @app.get("/api/v1/incidents/{incident_id}/approvals")
     def approvals(

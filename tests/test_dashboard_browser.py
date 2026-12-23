@@ -445,6 +445,19 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             assert page.locator("#incident-actions a.button-link").count() == 1
             page.screenshot(path=str(screenshot_incident), full_page=True)
 
+            page.fill(
+                "#guidance-note",
+                "先检查 payments 服务状态和最近日志，不要重启数据库。",
+            )
+            page.click("#guidance-form button[type=submit]")
+            page.wait_for_function(
+                "document.querySelector('#detail-status-badge').textContent.includes('AI_ANALYZING')"
+                " && document.querySelector('#timeline').textContent.includes('operator_guidance')"
+                " && document.querySelector('#current-guidance').textContent.includes('先检查 payments 服务状态')",
+                timeout=10000,
+            )
+            assert "已交给 dsh-pi" in page.locator("#detail-message").inner_text()
+
             page.fill("#ack-note", "browser e2e ack note")
             page.click("#ack-form button[type=submit]")
             page.wait_for_function(

@@ -40,6 +40,7 @@ class Incident(Base):
     severity: Mapped[str] = mapped_column(String(32), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="RECEIVED")
     alert: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    triage_guidance: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     ai_diagnosis: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     resolution: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)

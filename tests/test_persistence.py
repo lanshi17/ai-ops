@@ -249,6 +249,15 @@ def test_postgres_admin_session_migration_is_idempotent_and_complete():
     assert sql.count("BEGIN;") == 1 and sql.count("COMMIT;") == 1
 
 
+def test_postgres_triage_guidance_migration_is_idempotent_and_complete():
+    sql = (
+        REPO / "migrations" / "postgres" / "0006_triage_guidance.sql"
+    ).read_text(encoding="utf-8")
+    assert "ALTER TABLE incidents" in sql
+    assert "ADD COLUMN IF NOT EXISTS triage_guidance JSONB" in sql
+    assert sql.count("BEGIN;") == 1 and sql.count("COMMIT;") == 1
+
+
 def test_sqlite_compatibility_upgrades_legacy_columns(tmp_path):
     db_path = tmp_path / "legacy.db"
     with sqlite3.connect(db_path) as connection:
@@ -269,6 +278,7 @@ def test_sqlite_compatibility_upgrades_legacy_columns(tmp_path):
         assert "machine_scope" in user_columns
         assert "password_hash" in user_columns
         assert "machine_id" in incident_columns
+        assert "triage_guidance" in incident_columns
     finally:
         engine.dispose()
 
@@ -287,8 +297,8 @@ def test_migrate_fails_closed_when_no_sql_migrations_exist(tmp_path):
 )
 def test_postgres_migration_and_api_integration(tmp_path):
     postgres_url = os.environ["AIOPS_TEST_POSTGRES_URL"]
-    assert apply_migrations(postgres_url) == 5
-    assert apply_migrations(postgres_url) == 5  # idempotent re-run
+    assert apply_migrations(postgres_url) == 6
+    assert apply_migrations(postgres_url) == 6  # idempotent re-run
     settings = make_settings(
         tmp_path,
         database_url=postgres_url.replace("postgresql://", "postgresql+psycopg://", 1),

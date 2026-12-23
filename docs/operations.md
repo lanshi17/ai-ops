@@ -20,7 +20,7 @@ certificates or secret stores still require explicit authorization under
 | Approval integration | `src/aiops/approvals/` | notification-hub payload, callback normalization |
 | StackStorm packs | `stackstorm/packs/aiops`, `stackstorm/packs/ops_ai` | Rules, actions and Orquesta workflows |
 | Dashboard | `dashboard/`, served at `/dashboard/` | Multi-page static app: login, incidents list/detail, machines list/detail, users, audit; clean detail routes |
-| PostgreSQL migration | `migrations/postgres/0001_initial.sql`, `0002_multi_user_machines.sql`, `0003_machine_scope.sql` | Incident/event/approval/idempotency/callback plus users/tokens/machine-scope/machines/inventory/platform-audit tables |
+| PostgreSQL migration | `migrations/postgres/0001_initial.sql` … `0006_triage_guidance.sql` | Incident/event/approval/idempotency/callback, users/tokens/sessions, machines/inventory/platform-audit, admin sessions and triage guidance |
 | Compose / Railway | `deploy/docker-compose.yml`, `railway.json`, `deploy/entrypoint.sh` | Incident API + PostgreSQL control plane; `lanshi-dev`/`lab` push reports/heartbeats; runners remain separate |
 
 The notification-hub service is an external deployment unit; integrate through its
@@ -546,7 +546,13 @@ Incident detail in the Dashboard shows the raw `alert` audit payload (including
 script-audit path/unit/reason/recommended action metadata), a “查看机器详情”
 link when `machine_id` is present, and for non-terminal Incidents
 (`CLOSED`/`SUPPRESSED` hide/disable the action forms) explicit
-“确认告警”/“人工关闭” handling forms. Acknowledge calls
+“给 dsh-pi 的处理方向”、“确认告警”/“人工关闭” handling forms. The guidance
+form calls `POST /api/v1/incidents/{id}/guidance`: it stores the redacted
+operator direction on the Incident, appends an `operator_guidance` timeline
+event, supersedes pending approvals, and returns the Incident to
+`AI_ANALYZING`; the host worker includes `operator_guidance` in the redacted
+dsh-pi context and re-diagnoses under the same schema/policy limits.
+Acknowledge calls
 `POST /api/v1/incidents/{id}/ack` with a unique request ID and optional
 disposition note; manual close calls `/resolve` with `manual_close=true`, a
 required operator-entered disposition note, and the note recorded in both
@@ -799,6 +805,11 @@ dsh-pi runtime or credentials into the Railway control-plane container:
    are hidden while the SDK subprocess starts. Output is validated by the
    existing strict schema, Action whitelist, and local risk policy, including
    optional `proposed_params`.
+   An operator can submit a handling direction from the Incident detail page
+   (`POST /api/v1/incidents/{id}/guidance`); it is redacted and passed to
+   dsh-pi as `operator_guidance`, while pending approvals from the previous
+   diagnosis are marked `superseded` and the Incident returns to
+   `AI_ANALYZING`.
 3. If the local policy says `auto_executable` and the proposed action is a
    non-read-only remediation (not `notify.send`) with schema-valid parameters,
    execute it through the controlled Action Wrapper, report the result and

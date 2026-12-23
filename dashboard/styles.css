@@ -877,6 +877,21 @@ main {
   margin-top: 12px;
 }
 
+.guidance-form {
+  grid-column: 1 / -1;
+}
+
+.guidance-current {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--n-150);
+  color: var(--n-700);
+  font-size: 13px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+
 .handling-form {
   display: grid;
   gap: 12px;

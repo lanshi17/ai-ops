@@ -225,6 +225,37 @@ class TransitionRequest(StrictModel):
         return as_utc(value) if value is not None else None
 
 
+class TriageGuidanceRequest(StrictModel):
+    request_id: str = Field(min_length=1, max_length=128)
+    operator: str | None = Field(default=None, max_length=128)
+    guidance: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("request_id")
+    @classmethod
+    def clean_request_id(cls, value: str) -> str:
+        return _strip_nonempty(value, "request_id")
+
+    @field_validator("operator")
+    @classmethod
+    def clean_operator(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _strip_nonempty(value, "operator")
+
+    @field_validator("guidance")
+    @classmethod
+    def clean_guidance(cls, value: str) -> str:
+        text = value.strip()
+        if not text:
+            raise ValueError("guidance must not be empty")
+        if any(
+            (ord(char) < 32 and char not in "\n\r\t") or ord(char) == 127
+            for char in text
+        ):
+            raise ValueError("guidance must not contain control characters")
+        return text
+
+
 class ExecutionReport(StrictModel):
     request_id: str = Field(min_length=1, max_length=128)
     action: str = Field(min_length=1, max_length=128)

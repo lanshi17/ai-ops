@@ -897,7 +897,7 @@ class TriageWorker:
                     "auto_execute",
                     "notify_approval",
                     "notify_escalation",
-                }:
+                } and incident.get("status") != "AI_ANALYZING":
                     continue
                 self._diagnose_incident(incident, summary)
         return summary

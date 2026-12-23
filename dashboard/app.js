@@ -684,11 +684,24 @@
     var mutable = incidentMutable(incident);
     var forms = byId("action-forms");
     var hint = byId("handling-hint");
+    var guidanceBox = byId("current-guidance");
+    var latestGuidance = incident.triage_guidance;
+    if (guidanceBox) {
+      if (latestGuidance && latestGuidance.guidance) {
+        guidanceBox.textContent = "当前给 dsh-pi 的方向：" + latestGuidance.guidance +
+          "（" + (latestGuidance.operator || "system") + " · " +
+          formatTime(latestGuidance.requested_at) + "）";
+        guidanceBox.classList.remove("hidden");
+      } else {
+        guidanceBox.textContent = "";
+        guidanceBox.classList.add("hidden");
+      }
+    }
     if (forms) forms.classList.toggle("hidden", !mutable);
     if (hint) {
       hint.textContent = mutable
-        ? "确认告警会记录处置说明并写入时间线；人工关闭必须填写关闭说明，并会记录到 resolution。"
-        : "Incident 已处于终态，不能再次确认或人工关闭。";
+        ? "可将处理方向交给 dsh-pi 重新分析；确认告警会记录说明并写入时间线；人工关闭必须填写关闭说明并记录到 resolution。"
+        : "Incident 已处于终态，不能再次确认、关闭或交给 dsh-pi。";
     }
   }
 
@@ -834,6 +847,36 @@
     });
   }
 
+  function submitGuidanceForm(event) {
+    event.preventDefault();
+    var operator = currentOperator();
+    if (!operator) return;
+    var guidance = byId("guidance-note").value.trim();
+    if (!guidance) {
+      setMessage("请填写交给 dsh-pi 的处理方向。", "detail-message");
+      byId("guidance-note").focus();
+      return;
+    }
+    apiRequest(
+      "/api/v1/incidents/" + encodeURIComponent(state.incidentId) + "/guidance",
+      {
+        method: "POST",
+        body: {
+          request_id: newRequestId("dash-guidance"),
+          operator: operator,
+          guidance: guidance
+        }
+      }
+    ).then(function () {
+      byId("guidance-note").value = "";
+      return loadIncidentPage().then(function () {
+        setMessage("处理方向已交给 dsh-pi，等待重新分析结果；可点击刷新查看最新诊断。", "detail-message");
+      });
+    }).catch(function (error) {
+      setMessage("提交处理方向失败: " + error.message, "detail-message");
+    });
+  }
+
   function submitManualCloseForm(event) {
     event.preventDefault();
     var operator = currentOperator();
@@ -888,6 +931,7 @@
 
   function initIncidentPage() {
     state.incidentId = incidentIdFromLocation();
+    byId("guidance-form").addEventListener("submit", submitGuidanceForm);
     byId("ack-form").addEventListener("submit", submitAckForm);
     byId("close-form").addEventListener("submit", submitManualCloseForm);
     window.AIOPS_PAGE_REFRESH = loadIncidentPage;

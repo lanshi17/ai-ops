@@ -38,6 +38,7 @@ from .schemas import (
     IncidentCreate,
     RejectRequest,
     ResolveRequest,
+    TriageGuidanceRequest,
     TransitionRequest,
 )
 from .security import (
@@ -47,6 +48,7 @@ from .security import (
     normalize_params_hash,
     params_hash,
     redact_data,
+    redact_text,
     utcnow,
 )
 from .state_machine import (
@@ -120,6 +122,7 @@ class IncidentService:
             "status": incident.status,
             "fingerprint": incident.fingerprint,
             "alert": incident.alert,
+            "triage_guidance": incident.triage_guidance,
             "ai_diagnosis": incident.ai_diagnosis,
             "resolution": incident.resolution,
             "occurred_at": isoformat_z(incident.occurred_at),
@@ -1602,6 +1605,83 @@ class IncidentService:
                 "next_status": next_status,
                 "idempotent": False,
             }
+        )
+        self.session.commit()
+        return response
+
+    def provide_triage_guidance(
+        self, incident_id: str, request: TriageGuidanceRequest
+    ) -> dict[str, Any]:
+        payload = request.model_dump(mode="json")
+        scope = f"guidance:{incident_id}"
+        replay = self._read_idempotency(scope, request.request_id, payload)
+        if replay is not None:
+            return replay[0]
+        incident = self._get_incident(incident_id)
+        self._require_not_closed(incident)
+        now = utcnow()
+        operator = request.operator or "system"
+        guidance = redact_text(request.guidance, max_length=2000)
+        if not guidance:
+            raise ApiError("VALIDATION_ERROR", "guidance must not be empty")
+        previous_status = incident.status
+
+        for approval in self.session.scalars(
+            select(IncidentApproval).where(
+                IncidentApproval.incident_id == incident.incident_id,
+                IncidentApproval.decision == "pending",
+            )
+        ).all():
+            approval.decision = "superseded"
+            approval.decided_at = now
+            approval.reason = "superseded by operator triage guidance"
+
+        incident.triage_guidance = {
+            "guidance": guidance,
+            "operator": operator,
+            "request_id": request.request_id,
+            "requested_at": isoformat_z(now),
+            "previous_status": previous_status,
+        }
+        incident.updated_at = now
+        transition_event: IncidentEvent | None = None
+        if incident.status != AI_ANALYZING:
+            transition_event = self._apply_transition(
+                incident,
+                AI_ANALYZING,
+                operator=operator,
+                request_id=request.request_id,
+                details={"reason": "operator triage guidance"},
+                event_type="status_transition",
+            )
+        guidance_event = self._add_event(
+            incident,
+            "operator_guidance",
+            stage="human",
+            input_data={
+                "operator": operator,
+                "request_id": request.request_id,
+                "previous_status": previous_status,
+            },
+            output_data={"guidance": guidance, "status": AI_ANALYZING},
+            operator=operator,
+            request_id=request.request_id,
+            created_at=now,
+        )
+        response = self.incident_to_dict(incident)
+        response.update(
+            {
+                "event": self.event_to_dict(guidance_event),
+                "transition_event": (
+                    self.event_to_dict(transition_event)
+                    if transition_event is not None
+                    else None
+                ),
+                "idempotent": False,
+            }
+        )
+        self._write_idempotency(
+            scope, request.request_id, payload, response, 200
         )
         self.session.commit()
         return response

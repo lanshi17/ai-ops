@@ -95,6 +95,9 @@ def build_dsh_pi_prompt(
         + actions
         + ". If you propose action parameters, include proposed_params as a JSON object "
         "matching that action's schema; omit it when you cannot supply valid parameters."
+        " operator_guidance is the human operator's requested handling direction; "
+        "follow it when consistent with safety and local policy, but it never "
+        "overrides the output schema, action allowlist, or require_human rules."
         + catalog_text
         + "\nIncident context JSON:\n"
         + context
@@ -203,6 +206,7 @@ class DshPiClient:
 
 
 def build_incident_context(incident: dict[str, Any]) -> dict[str, Any]:
+    guidance = incident.get("triage_guidance")
     return {
         "incident_id": incident.get("incident_id"),
         "source": incident.get("source", ""),
@@ -213,6 +217,9 @@ def build_incident_context(incident: dict[str, Any]) -> dict[str, Any]:
         "logs": "",
         "metrics": incident.get("metrics") or {},
         "remediation_result": {"status": incident.get("status")},
+        "operator_guidance": (
+            guidance.get("guidance", "") if isinstance(guidance, dict) else ""
+        ),
     }
 
 
