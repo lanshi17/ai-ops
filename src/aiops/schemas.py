@@ -345,6 +345,21 @@ class UserCreate(StrictModel):
         return _strip_nonempty(value, "display_name")
 
 
+class AdminLoginRequest(StrictModel):
+    username: str = Field(min_length=1, max_length=32)
+    password: str = Field(min_length=1, max_length=1024)
+
+    @field_validator("username")
+    @classmethod
+    def clean_username(cls, value: str) -> str:
+        return _strip_nonempty(value, "username").lower()
+
+    @field_validator("password")
+    @classmethod
+    def clean_password(cls, value: str) -> str:
+        return _reject_control_chars(value, "password")
+
+
 class UserUpdate(StrictModel):
     display_name: str | None = Field(default=None, max_length=256)
     role: Literal["viewer", "operator", "admin"] | None = None

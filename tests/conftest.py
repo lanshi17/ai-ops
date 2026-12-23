@@ -9,11 +9,17 @@ from fastapi.testclient import TestClient
 
 from aiops.api import create_app
 from aiops.config import Settings
+from aiops.passwords import hash_password
 
 
 TEST_API_TOKEN = "test-api-token"
 TEST_WEBHOOK_TOKEN = "test-webhook-token"
 TEST_CALLBACK_SECRET = "test-callback-secret"
+TEST_ADMIN_USERNAME = "test-admin"
+TEST_ADMIN_PASSWORD = "correct horse battery staple"
+TEST_ADMIN_PASSWORD_HASH = hash_password(
+    TEST_ADMIN_PASSWORD, salt=b"0123456789abcdef"
+)
 
 
 def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
@@ -111,4 +117,3 @@ AI_VALID_OUTPUT = {
     "evidence": [{"kind": "log", "ref": "redacted-ref-1"}],
     "reasoning_summary": "Restart failed and logs show a stale worker.",
 }
-

@@ -83,6 +83,10 @@ class Settings:
 
     database_url: str = "sqlite:///./data/aiops.db"
     api_token: str | None = None
+    admin_username: str | None = None
+    admin_password_hash: str | None = None
+    admin_display_name: str = "Administrator"
+    session_ttl_seconds: int = 28800
     webhook_token: str | None = None
     callback_secret: str | None = None
     callback_tolerance_seconds: int = 300
@@ -130,6 +134,13 @@ class Settings:
                 or "sqlite:///./data/aiops.db"
             ),
             api_token=os.environ.get("AIOPS_API_TOKEN") or None,
+            admin_username=os.environ.get("AIOPS_ADMIN_USERNAME") or None,
+            admin_password_hash=os.environ.get("AIOPS_ADMIN_PASSWORD_HASH") or None,
+            admin_display_name=os.environ.get("AIOPS_ADMIN_DISPLAY_NAME")
+            or "Administrator",
+            session_ttl_seconds=max(
+                60, _env_int("AIOPS_SESSION_TTL_SECONDS", 28800)
+            ),
             webhook_token=os.environ.get("AIOPS_WEBHOOK_TOKEN") or None,
             callback_secret=os.environ.get("AIOPS_CALLBACK_SECRET") or None,
             callback_tolerance_seconds=_env_int("AIOPS_CALLBACK_TOLERANCE_SECONDS", 300),

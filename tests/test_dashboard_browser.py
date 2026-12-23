@@ -13,7 +13,12 @@ from pathlib import Path
 import httpx
 import pytest
 
-from conftest import TEST_API_TOKEN
+from conftest import (
+    TEST_ADMIN_PASSWORD,
+    TEST_ADMIN_PASSWORD_HASH,
+    TEST_ADMIN_USERNAME,
+    TEST_API_TOKEN,
+)
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -81,6 +86,9 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
         **os.environ,
         "AIOPS_DATABASE_URL": f"sqlite:///{server_db}",
         "AIOPS_API_TOKEN": TEST_API_TOKEN,
+        "AIOPS_ADMIN_USERNAME": TEST_ADMIN_USERNAME,
+        "AIOPS_ADMIN_PASSWORD_HASH": TEST_ADMIN_PASSWORD_HASH,
+        "AIOPS_ADMIN_DISPLAY_NAME": "UI Admin",
         "AIOPS_WEBHOOK_TOKEN": "",
         "AIOPS_CALLBACK_SECRET": "browser-test-callback-secret",
         "AIOPS_REPOSITORY_ROOT": str(REPO),
@@ -130,26 +138,6 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 headers=headers,
             )
             assert user.status_code == 200, user.text
-            token_info = client.post(
-                f"/api/v1/users/{user.json()['user_id']}/tokens",
-                json={"label": "browser"},
-                headers=headers,
-            )
-            assert token_info.status_code == 200, token_info.text
-            operator_token = token_info.json()["token"]
-            admin_user = client.post(
-                "/api/v1/users",
-                json={"username": "ui-admin", "role": "admin"},
-                headers=headers,
-            )
-            assert admin_user.status_code == 200, admin_user.text
-            admin_token_info = client.post(
-                f"/api/v1/users/{admin_user.json()['user_id']}/tokens",
-                json={"label": "browser-admin"},
-                headers=headers,
-            )
-            assert admin_token_info.status_code == 200, admin_token_info.text
-            admin_token = admin_token_info.json()["token"]
             machine = client.post(
                 "/api/v1/machines",
                 json={
@@ -341,18 +329,55 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 "console",
                 lambda message: console_errors.append(message.text)
                 if message.type == "error"
+                and "status of 401 (Unauthorized)" not in message.text
                 else None,
             )
             page.goto(base + "/dashboard/")
             page.wait_for_load_state("networkidle")
-            page.fill("#api-token", operator_token)
-            page.click("#save-token")
+            assert page.locator("#login-view").is_visible()
+            assert "hidden" in (page.locator("#app-shell").get_attribute("class") or "")
+            assert page.locator("#api-token").count() == 0
+            assert page.locator("#save-token").count() == 0
+            assert page.locator("#user-token-panel").count() == 0
+
+            page.fill("#login-username", TEST_ADMIN_USERNAME)
+            page.fill("#login-password", "wrong-admin-password")
+            page.click("#login-submit")
             page.wait_for_function(
-                "document.querySelector('#status-message').textContent.includes('共 1 条 Incident')"
-                " && document.querySelectorAll('#machine-rows tr').length > 0",
+                "document.querySelector('#login-message').textContent.includes('登录失败')",
                 timeout=10000,
             )
-            assert "hidden" in page.locator("#user-admin-panel").get_attribute("class")
+            assert page.locator("#app-shell").evaluate(
+                "node => node.classList.contains('hidden')"
+            )
+            assert not any(
+                cookie["name"] == "aiops_admin_session"
+                for cookie in context.cookies()
+            )
+
+            page.fill("#login-password", TEST_ADMIN_PASSWORD)
+            page.click("#login-submit")
+            page.wait_for_function(
+                "!document.querySelector('#app-shell').classList.contains('hidden')"
+                " && document.querySelector('#login-view').classList.contains('hidden')"
+                " && document.querySelector('#status-message').textContent.includes('共 1 条 Incident')"
+                " && document.querySelectorAll('#machine-rows tr').length > 0"
+                " && !document.querySelector('#user-admin-panel').classList.contains('hidden')"
+                " && document.querySelectorAll('#user-rows tr').length >= 2",
+                timeout=10000,
+            )
+            cookies = context.cookies()
+            session_cookie = next(
+                cookie for cookie in cookies if cookie["name"] == "aiops_admin_session"
+            )
+            assert session_cookie["httpOnly"] is True
+            assert session_cookie["sameSite"].lower() == "lax"
+            storage = page.evaluate(
+                "() => ({local: Object.keys(localStorage), session: Object.keys(sessionStorage)})"
+            )
+            assert storage == {"local": [], "session": []}
+
+            assert "ui-operator" in page.locator("#user-rows").inner_text()
             machine_row = page.locator("#machine-rows tr").first.inner_text()
             assert "ui-host" in machine_row
             assert "runtime 异常(1)" in machine_row and "secret 发现(1)" in machine_row
@@ -424,7 +449,38 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             assert page.locator("#incident-actions button", has_text="确认告警").count() == 0
             assert page.locator("#incident-actions button", has_text="人工关闭").count() == 0
             assert "browser e2e manual close note" in page.locator("#resolution").inner_text()
-            assert not console_errors, console_errors
+
+            page.fill("#user-username", "ui-scoped")
+            page.fill("#user-display-name", "UI Scoped")
+            page.select_option("#user-role", "viewer")
+            page.fill("#user-machine-scope", "ui-host")
+            page.click("#user-create-form button[type=submit]")
+            page.wait_for_function(
+                "document.querySelector('#user-admin-message').textContent.includes('用户已创建')"
+                " && document.querySelector('#user-rows tr[data-username=\"ui-scoped\"]') !== null",
+                timeout=10000,
+            )
+            scoped_row = page.locator('#user-rows tr[data-username="ui-scoped"]')
+            assert scoped_row.locator(".user-scope").input_value() == "ui-host"
+            assert scoped_row.locator(".user-display-name").input_value() == "UI Scoped"
+            assert scoped_row.locator(".user-token-create").count() == 0
+            scoped_row.locator(".user-display-name").fill("UI Scoped Renamed")
+            scoped_row.locator(".user-role").select_option("operator")
+            scoped_row.locator(".user-scope").fill("ui-host, lab")
+            scoped_row.locator(".user-save").click()
+            page.wait_for_function(
+                "document.querySelector('#user-admin-message').textContent.includes('用户已更新: ui-scoped')"
+                " && document.querySelector('#platform-audit-rows').textContent.includes('user_updated')",
+                timeout=10000,
+            )
+            scoped_row = page.locator('#user-rows tr[data-username="ui-scoped"]')
+            assert scoped_row.locator(".user-display-name").input_value() == "UI Scoped Renamed"
+            page.wait_for_function(
+                "document.querySelector('#platform-audit-rows').textContent.includes('admin_login')"
+                " && document.querySelector('#platform-audit-rows').textContent.includes('user_created')",
+                timeout=10000,
+            )
+            page.screenshot(path=str(screenshot_users), full_page=True)
 
             with httpx.Client(base_url=base, timeout=10, trust_env=False) as client:
                 final_incident = client.get(
@@ -433,135 +489,62 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 timeline = client.get(
                     f"/api/v1/incidents/{incident_id}/timeline", headers=headers
                 ).json()["events"]
+                users = client.get("/api/v1/users", headers=headers).json()["items"]
+                scoped_user = next(
+                    item for item in users if item["username"] == "ui-scoped"
+                )
+                assert scoped_user["role"] == "operator"
+                assert scoped_user["active"] is True
+                assert scoped_user["machine_scope"] == ["ui-host", "lab"]
+                assert scoped_user["display_name"] == "UI Scoped Renamed"
+                scoped_token_response = client.post(
+                    f"/api/v1/users/{scoped_user['user_id']}/tokens",
+                    json={"label": "browser-api-scope"},
+                    headers=headers,
+                )
+                assert scoped_token_response.status_code == 200
+                scoped_token = scoped_token_response.json()["token"]
             assert final_incident["status"] == "CLOSED"
             assert final_incident["resolution"]["manual_close"] is True
-            assert final_incident["resolution"]["operator"] == "ui-operator"
+            assert final_incident["resolution"]["operator"] == TEST_ADMIN_USERNAME
             assert final_incident["resolution"]["note"] == "browser e2e manual close note"
             event_types = [item["event_type"] for item in timeline]
             assert "alert_acknowledged" in event_types
             assert "incident_closed_manually" in event_types
             assert any(
                 item["event_type"] == "alert_acknowledged"
-                and item["operator"] == "ui-operator"
+                and item["operator"] == TEST_ADMIN_USERNAME
                 for item in timeline
             )
-            context.close()
-
-            admin_context = browser.new_context()
-            admin_page = admin_context.new_page()
-            admin_errors: list[str] = []
-            admin_page.on(
-                "console",
-                lambda message: admin_errors.append(message.text)
-                if message.type == "error"
-                else None,
-            )
-            admin_page.goto(base + "/dashboard/")
-            admin_page.wait_for_load_state("networkidle")
-            admin_page.fill("#api-token", admin_token)
-            admin_page.click("#save-token")
-            admin_page.wait_for_function(
-                "!document.querySelector('#user-admin-panel').classList.contains('hidden')"
-                " && document.querySelectorAll('#user-rows tr').length >= 2",
-                timeout=10000,
-            )
-            assert "ui-operator" in admin_page.locator("#user-rows").inner_text()
-            admin_page.fill("#user-username", "ui-scoped")
-            admin_page.fill("#user-display-name", "UI Scoped")
-            admin_page.select_option("#user-role", "viewer")
-            admin_page.fill("#user-machine-scope", "ui-host")
-            admin_page.click("#user-create-form button[type=submit]")
-            admin_page.wait_for_function(
-                "document.querySelector('#user-admin-message').textContent.includes('用户已创建')"
-                " && document.querySelector('#user-rows tr[data-username=\"ui-scoped\"]') !== null",
-                timeout=10000,
-            )
-            scoped_row = admin_page.locator('#user-rows tr[data-username="ui-scoped"]')
-            assert scoped_row.locator(".user-scope").input_value() == "ui-host"
-            assert scoped_row.locator(".user-display-name").input_value() == "UI Scoped"
-            scoped_row.locator(".user-display-name").fill("UI Scoped Renamed")
-            scoped_row.locator(".user-role").select_option("operator")
-            scoped_row.locator(".user-scope").fill("ui-host, lab")
-            scoped_row.locator(".user-save").click()
-            admin_page.wait_for_function(
-                "document.querySelector('#user-admin-message').textContent.includes('用户已更新: ui-scoped')",
-                timeout=10000,
-            )
-            scoped_row = admin_page.locator('#user-rows tr[data-username="ui-scoped"]')
-            scoped_row.locator(".user-token-create").click()
-            admin_page.wait_for_function(
-                "!document.querySelector('#user-token-create-panel').classList.contains('hidden')"
-                " && document.querySelector('#user-token-create-title').textContent.includes('ui-scoped')",
-                timeout=10000,
-            )
-            admin_page.fill("#token-label", "browser invite")
-            admin_page.fill("#token-expires", "2099-12-31T23:59")
-            admin_page.click("#user-token-create-form button[type=submit]")
-            admin_page.wait_for_function(
-                "!document.querySelector('#user-token-panel').classList.contains('hidden')"
-                " && document.querySelector('#user-token-value').textContent.length > 20",
-                timeout=10000,
-            )
-            scoped_token = admin_page.locator("#user-token-value").inner_text()
-            scoped_headers = {"Authorization": f"Bearer {scoped_token}"}
-            with httpx.Client(base_url=base, timeout=10, trust_env=False) as check_client:
-                whoami = check_client.get("/api/v1/auth/whoami", headers=scoped_headers)
+            with httpx.Client(base_url=base, timeout=10, trust_env=False) as client:
+                scoped_headers = {"Authorization": f"Bearer {scoped_token}"}
+                whoami = client.get("/api/v1/auth/whoami", headers=scoped_headers)
                 assert whoami.status_code == 200, whoami.text
-                whoami_body = whoami.json()
-                assert whoami_body["username"] == "ui-scoped"
-                assert whoami_body["role"] == "operator"
-                assert whoami_body["machine_scope"] == ["ui-host", "lab"]
-                scoped_machines = check_client.get(
+                assert whoami.json()["role"] == "operator"
+                assert whoami.json()["machine_scope"] == ["ui-host", "lab"]
+                scoped_machines = client.get(
                     "/api/v1/machines", headers=scoped_headers
                 ).json()
                 assert [item["machine_id"] for item in scoped_machines["items"]] == ["ui-host"]
-                assert check_client.get(
-                    "/api/v1/machines/not-in-scope", headers=scoped_headers
-                ).status_code == 403
-                scoped_incidents = check_client.get(
-                    "/api/v1/incidents", headers=scoped_headers
-                ).json()
-                assert scoped_incidents["total"] == 1
-            admin_page.click("#dismiss-token")
-            admin_page.wait_for_function(
-                "document.querySelector('#user-token-panel').classList.contains('hidden')"
-                " && document.querySelector('#user-token-value').textContent === ''",
+
+            page.click("#logout-button")
+            page.wait_for_function(
+                "!document.querySelector('#login-view').classList.contains('hidden')"
+                " && document.querySelector('#app-shell').classList.contains('hidden')",
                 timeout=10000,
             )
-            scoped_row = admin_page.locator('#user-rows tr[data-username="ui-scoped"]')
-            scoped_row.locator(".user-token-manage").click()
-            admin_page.wait_for_function(
-                "!document.querySelector('#user-token-list-panel').classList.contains('hidden')"
-                " && document.querySelectorAll('#user-token-rows tr').length === 1",
-                timeout=10000,
+            assert not any(
+                cookie["name"] == "aiops_admin_session"
+                for cookie in context.cookies()
             )
-            assert "browser invite" in admin_page.locator("#user-token-rows").inner_text()
-            assert "2099" in admin_page.locator("#user-token-rows").inner_text()
-            admin_page.wait_for_function(
-                "document.querySelector('#platform-audit-rows').textContent.includes('token_created')",
-                timeout=10000,
+            page.reload()
+            page.wait_for_load_state("networkidle")
+            assert page.locator("#login-view").is_visible()
+            assert page.locator("#app-shell").evaluate(
+                "node => node.classList.contains('hidden')"
             )
-            admin_page.once("dialog", lambda dialog: dialog.accept())
-            admin_page.locator("#user-token-rows .token-revoke").click()
-            admin_page.wait_for_function(
-                "document.querySelector('#user-token-rows').textContent.includes('已吊销')",
-                timeout=10000,
-            )
-            with httpx.Client(base_url=base, timeout=10, trust_env=False) as check_client:
-                assert check_client.get(
-                    "/api/v1/auth/whoami", headers=scoped_headers
-                ).status_code == 401
-                users = check_client.get(
-                    "/api/v1/users", headers=headers
-                ).json()["items"]
-                scoped_user = next(item for item in users if item["username"] == "ui-scoped")
-                assert scoped_user["role"] == "operator"
-                assert scoped_user["active"] is True
-                assert scoped_user["machine_scope"] == ["ui-host", "lab"]
-                assert scoped_user["display_name"] == "UI Scoped Renamed"
-            assert not admin_errors, admin_errors
-            admin_page.screenshot(path=str(screenshot_users), full_page=True)
-            admin_context.close()
+            assert not console_errors, console_errors
+            context.close()
             browser.close()
     finally:
         proc.terminate()

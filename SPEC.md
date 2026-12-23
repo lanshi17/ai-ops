@@ -146,3 +146,43 @@ Acceptance conditions added:
 - AC-12: 管理 Token 可创建/更新/停用用户与 Token；用户 Token 按角色访问且撤销/过期/停用后立即失效；明文 Token 不落库、不出现在列表或审计中。— 验证：身份与 RBAC 测试。
 - AC-13: 可注册多台机器并关联 Incident；按 `machine_id` 过滤 Incident 与审计；机器盘点可上报并返回摘要；旧版单 Token 与无机器 Incident 测试保持通过。— 验证：机器 API、迁移与回归测试。
 - AC-14: 同一脚本 Action 可在不同机器拥有不同清单；目标路由只在对应机器执行，SSH 执行使用固定 argv 与 SHA-256 校验，禁用机器/未知机器/未登记脚本被拒绝。— 验证：Action Wrapper 路由与 SSH 替身测试。
+
+## Admin session login for Dashboard (draft, TASK-037)
+
+Status: draft — owner instruction 2026-12-23: Dashboard 改用管理员账号密码登录，
+删除页面 API Token 输入/会话存储与页面 Token 管理；外部 API/机器/StackStorm
+的 Bearer Token 认证保留。
+
+- REQ-015 支持 Dashboard 管理员密码登录：管理员凭证由
+  `AIOPS_ADMIN_USERNAME` + `AIOPS_ADMIN_PASSWORD_HASH`（scrypt 哈希，启动时幂等
+  同步）配置；仅当前配置且启用的 `admin` 账号可登录；登录失败返回通用
+  `UNAUTHENTICATED`，未配置返回 `AUTH_NOT_CONFIGURED`。
+- REQ-016 支持服务端可撤销会话：登录签发随机不透明会话令牌，数据库只保存
+  SHA-256 摘要；Cookie 为 `HttpOnly`、`SameSite=Lax`、HTTPS 自动 `Secure`，
+  受 `AIOPS_SESSION_TTL_SECONDS` 约束；退出登录吊销会话，管理员停用/降权/改密
+  后旧会话立即失效。Cookie 认证请求的操作者/审批者绑定认证主体，不能由请求体
+  冒充。
+- REQ-017 Dashboard 不再提供 API Token 输入、`sessionStorage` 存储或页面 Token
+  创建/列表/吊销；用户管理与平台审计保留并仅对管理员会话可见。外部机器上报、
+  StackStorm、CLI 与 API 客户端继续使用现有 Bearer Token 端点，不改变其契约。
+
+Contracts added by this draft:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 管理员会话 API | `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/whoami` | JSON 用户名/密码登录；HttpOnly 会话 Cookie；`admin_session` 认证主体 |
+| 管理员凭证配置 | `AIOPS_ADMIN_USERNAME`, `AIOPS_ADMIN_PASSWORD_HASH`, `AIOPS_ADMIN_DISPLAY_NAME`, `AIOPS_SESSION_TTL_SECONDS` | 仅环境变量提供；哈希由 `python -m aiops.passwords hash` 生成 |
+| Dashboard 登录界面 | `#login-form`, `#login-username`, `#login-password`, `#logout-button` | 不包含 API Token 输入或 Token 管理 DOM/JS |
+
+Acceptance conditions added:
+
+- AC-15: 配置管理员凭证后可用用户名/密码登录 Dashboard 并访问用户/机器/Incident/
+  审计 API；错误密码、停用/降权/非当前配置管理员、过期或吊销会话均被拒绝。—
+  验证：管理员会话与浏览器 E2E 测试。
+- AC-16: 会话 Cookie 具备 `HttpOnly`/`SameSite=Lax`/路径与过期属性，HTTPS 设置
+  `Secure`；数据库只保存会话摘要与密码哈希，不保存明文；退出/改密吊销旧会话。—
+  验证：登录/退出/改密测试与数据库断言。
+- AC-17: Dashboard 静态页面与脚本不含 API Token 输入、`sessionStorage` 或页面
+  Token 管理；Bearer 服务/用户 Token 与机器上报/StackStorm 现有测试保持通过；
+  PostgreSQL 迁移 `0005_admin_sessions.sql` 幂等。— 验证：静态断言、全量 pytest
+  与迁移测试。

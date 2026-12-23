@@ -2,15 +2,12 @@
   "use strict";
 
   var state = {
-    token: "",
     principal: null,
     machines: [],
     incidents: [],
     selectedIncidentId: null,
     selectedMachineId: null,
     users: [],
-    selectedTokenUser: null,
-    tokenCreateUser: null,
     platformAudit: [],
     offset: 0,
     limit: 50,
@@ -90,17 +87,13 @@
     return date.toLocaleString();
   }
 
-  function apiHeaders() {
-    var headers = { "Content-Type": "application/json" };
-    if (state.token) headers.Authorization = "Bearer " + state.token;
-    return headers;
-  }
-
   async function apiRequest(path, options) {
     var opts = options || {};
     var response = await fetch(path, {
       method: opts.method || "GET",
-      headers: apiHeaders(),
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
       body: opts.body ? JSON.stringify(opts.body) : undefined
     });
     var body = null;
@@ -112,6 +105,9 @@
     if (!response.ok) {
       var message = body && body.message ? body.message : ("HTTP " + response.status);
       if (body && body.code) message = body.code + ": " + message;
+      if (response.status === 401 && !opts.suppressAuthRedirect && state.principal) {
+        expireSession();
+      }
       throw new Error(message);
     }
     return body;
@@ -140,10 +136,7 @@
   }
 
   async function loadIncidents() {
-    if (!state.token) {
-      setMessage("请输入 Incident API Token。");
-      return;
-    }
+    if (!state.principal) return;
     setMessage("加载中...");
     try {
       var data = await apiRequest("/api/v1/incidents?" + buildIncidentQuery());
@@ -307,11 +300,10 @@
   }
 
   function currentOperator() {
-    if (state.principal && state.principal.auth_method === "user_token") {
+    if (state.principal && state.principal.username) {
       return state.principal.username;
     }
-    var operator = window.prompt("请输入操作者身份（operator）");
-    return operator && operator.trim() ? operator.trim() : null;
+    return null;
   }
 
   function newRequestId(prefix) {
@@ -456,10 +448,7 @@
   }
 
   async function loadAudit() {
-    if (!state.token) {
-      setMessage("请输入 Incident API Token。");
-      return;
-    }
+    if (!state.principal) return;
     var params = new URLSearchParams();
     var fields = [
       ["incident_id", "audit-incident"],
@@ -500,42 +489,141 @@
     }
   }
 
-  function saveToken() {
-    state.token = byId("api-token").value.trim();
-    try {
-      if (state.token) window.sessionStorage.setItem("aiops_api_token", state.token);
-      else window.sessionStorage.removeItem("aiops_api_token");
-    } catch (error) {
-      // Session storage may be unavailable; keep the in-memory token only.
+  function setLoginMessage(message) {
+    setNodeMessage(byId("login-message"), message);
+  }
+
+  function showLoginScreen(message) {
+    byId("app-shell").classList.add("hidden");
+    byId("login-view").classList.remove("hidden");
+    byId("login-password").value = "";
+    setLoginMessage(message || "");
+    if (byId("login-username").value.trim()) {
+      byId("login-password").focus();
+    } else {
+      byId("login-username").focus();
     }
-    setMessage(state.token ? "Token 已保存到本标签页会话。" : "Token 已清空。");
+  }
+
+  function showAppScreen() {
+    byId("login-view").classList.add("hidden");
+    byId("app-shell").classList.remove("hidden");
+    setLoginMessage("");
+  }
+
+  function clearDashboardState() {
+    state.principal = null;
+    state.machines = [];
+    state.incidents = [];
+    state.selectedIncidentId = null;
+    state.selectedMachineId = null;
+    state.offset = 0;
+    state.total = 0;
+    ["incident-rows", "machine-rows", "machine-history-rows",
+      "machine-script-rows", "machine-action-rows", "audit-rows"].forEach(function (id) {
+      clearChildren(byId(id));
+    });
+    clearChildren(byId("pagination"));
+    var machineSelect = byId("filter-machine");
+    clearChildren(machineSelect);
+    var allOption = element("option", "全部");
+    allOption.value = "";
+    machineSelect.appendChild(allOption);
+    byId("detail-panel").classList.add("hidden");
+    byId("machine-detail-panel").classList.add("hidden");
+    byId("machine-diff").textContent = "选择历史记录的“查看差异”显示快照对比";
+    setMessage("");
+    setIdentity("未登录", false);
+    hideUserAdmin();
+    setMobileNav(false);
+  }
+
+  function expireSession() {
+    clearDashboardState();
+    showLoginScreen("会话已过期，请重新登录。");
   }
 
   async function loadWhoami() {
-    if (!state.token) {
-      state.principal = null;
-      setIdentity("未认证", false);
+    var data = await apiRequest("/api/v1/auth/whoami", { suppressAuthRedirect: true });
+    state.principal = data;
+    var scopeText = Array.isArray(data.machine_scope) && data.machine_scope.length
+      ? " · 机器 " + data.machine_scope.join(", ")
+      : "";
+    setIdentity((data.display_name || data.username) + " · " + data.role + scopeText, true);
+    if (data.role === "admin") {
+      byId("user-admin-panel").classList.remove("hidden");
+      byId("nav-user-admin").classList.remove("hidden");
+      await loadUsers();
+    } else {
       hideUserAdmin();
+    }
+    return data;
+  }
+
+  async function loginWithPassword(event) {
+    event.preventDefault();
+    var username = byId("login-username").value.trim();
+    var password = byId("login-password").value;
+    if (!username || !password) {
+      setLoginMessage("请输入管理员账号和密码。");
+      (username ? byId("login-password") : byId("login-username")).focus();
       return;
     }
+    var submit = byId("login-submit");
+    submit.disabled = true;
+    submit.textContent = "登录中...";
+    setLoginMessage("正在登录...");
     try {
-      var data = await apiRequest("/api/v1/auth/whoami");
-      state.principal = data;
-      var scopeText = Array.isArray(data.machine_scope) && data.machine_scope.length
-        ? " · 机器 " + data.machine_scope.join(", ")
-        : "";
-      setIdentity((data.display_name || data.username) + " · " + data.role + scopeText, true);
-      if (data.role === "admin") {
-        byId("user-admin-panel").classList.remove("hidden");
-        byId("nav-user-admin").classList.remove("hidden");
-        await loadUsers();
-      } else {
-        hideUserAdmin();
-      }
+      await apiRequest("/api/v1/auth/login", {
+        method: "POST",
+        body: { username: username, password: password },
+        suppressAuthRedirect: true
+      });
+      byId("login-password").value = "";
+      await loadWhoami();
+      showAppScreen();
+      await loadMachines();
+      await loadIncidents();
+      await loadAudit();
     } catch (error) {
-      state.principal = null;
-      setIdentity("未认证", false);
-      hideUserAdmin();
+      byId("login-password").value = "";
+      setLoginMessage("登录失败: " + error.message);
+      byId("login-password").focus();
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "登录";
+    }
+  }
+
+  async function logoutSession() {
+    var button = byId("logout-button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v1/auth/logout", {
+        method: "POST",
+        suppressAuthRedirect: true
+      });
+    } catch (error) {
+      // The local session is cleared regardless; the server cookie expires.
+    }
+    button.disabled = false;
+    clearDashboardState();
+    showLoginScreen("");
+  }
+
+  async function initializeSession() {
+    try {
+      await loadWhoami();
+      showAppScreen();
+      await loadMachines();
+      await loadIncidents();
+      await loadAudit();
+    } catch (error) {
+      clearDashboardState();
+      var message = error.message && error.message.indexOf("AUTH_NOT_CONFIGURED") >= 0
+        ? "服务端尚未配置管理员登录凭据。"
+        : "";
+      showLoginScreen(message);
     }
   }
 
@@ -546,18 +634,10 @@
   function hideUserAdmin() {
     byId("user-admin-panel").classList.add("hidden");
     byId("nav-user-admin").classList.add("hidden");
-    byId("user-token-panel").classList.add("hidden");
-    byId("user-token-list-panel").classList.add("hidden");
-    byId("user-token-create-panel").classList.add("hidden");
-    byId("user-token-value").textContent = "";
-    byId("user-token-warning").textContent = "";
     byId("user-admin-summary").textContent = "";
     clearChildren(byId("user-rows"));
-    clearChildren(byId("user-token-rows"));
     clearChildren(byId("platform-audit-rows"));
     state.users = [];
-    state.selectedTokenUser = null;
-    state.tokenCreateUser = null;
     state.platformAudit = [];
   }
 
@@ -565,22 +645,6 @@
     return String(value || "").split(",")
       .map(function (item) { return item.trim(); })
       .filter(function (item) { return item; });
-  }
-
-  function showNewToken(tokenData) {
-    var username = tokenData.user ? tokenData.user.username : tokenData.user_id;
-    byId("user-token-warning").textContent =
-      "用户 " + username + " · 标签 " + tokenData.label +
-      " · 前缀 " + tokenData.token_prefix +
-      " · 只显示一次，请立即存入密钥管理器。";
-    byId("user-token-value").textContent = tokenData.token || "";
-    byId("user-token-panel").classList.remove("hidden");
-  }
-
-  function dismissNewToken() {
-    byId("user-token-value").textContent = "";
-    byId("user-token-warning").textContent = "";
-    byId("user-token-panel").classList.add("hidden");
   }
 
   function renderUsers() {
@@ -646,31 +710,9 @@
         saveUser(user, displayInput, roleSelect, activeInput, scopeInput);
       });
       actionCell.appendChild(saveButton);
-      var tokenButton = element("button", "创建 Token", "secondary user-token-create");
-      tokenButton.type = "button";
-      tokenButton.addEventListener("click", function () {
-        openTokenCreate(user);
-      });
-      actionCell.appendChild(tokenButton);
-      var manageButton = element("button", "Token 列表", "secondary user-token-manage");
-      manageButton.type = "button";
-      manageButton.addEventListener("click", function () {
-        loadTokens(user.user_id);
-      });
-      actionCell.appendChild(manageButton);
       row.appendChild(actionCell);
       tbody.appendChild(row);
     });
-    if (state.selectedTokenUser) {
-      var selected = state.users.some(function (item) {
-        return item.user_id === state.selectedTokenUser;
-      });
-      if (selected) loadTokens(state.selectedTokenUser);
-      else {
-        state.selectedTokenUser = null;
-        byId("user-token-list-panel").classList.add("hidden");
-      }
-    }
   }
 
   async function loadUsers() {
@@ -720,126 +762,6 @@
       await loadPlatformAudit();
     } catch (error) {
       setUserMessage("更新用户失败: " + error.message);
-    }
-  }
-
-  function openTokenCreate(user) {
-    state.tokenCreateUser = user.user_id;
-    byId("user-token-create-title").textContent =
-      "为用户 " + user.username + " 创建 Token";
-    byId("user-token-create-form").reset();
-    byId("user-token-create-panel").classList.remove("hidden");
-    byId("token-label").focus();
-  }
-
-  function closeTokenCreate() {
-    state.tokenCreateUser = null;
-    byId("user-token-create-form").reset();
-    byId("user-token-create-panel").classList.add("hidden");
-  }
-
-  async function createUserToken(event) {
-    event.preventDefault();
-    if (!state.tokenCreateUser) {
-      setUserMessage("请选择要创建 Token 的用户");
-      return;
-    }
-    var userId = state.tokenCreateUser;
-    var label = byId("token-label").value.trim() || "dashboard";
-    var expiryRaw = byId("token-expires").value.trim();
-    var payload = { label: label };
-    if (expiryRaw) {
-      var expiry = new Date(expiryRaw);
-      if (isNaN(expiry.getTime())) {
-        setUserMessage("过期时间无效");
-        return;
-      }
-      payload.expires_at = expiry.toISOString();
-    }
-    try {
-      var data = await apiRequest(
-        "/api/v1/users/" + encodeURIComponent(userId) + "/tokens",
-        { method: "POST", body: payload }
-      );
-      showNewToken(data);
-      setUserMessage("Token 已创建: " + label);
-      closeTokenCreate();
-      await loadTokens(userId);
-      await loadPlatformAudit();
-    } catch (error) {
-      setUserMessage("创建 Token 失败: " + error.message);
-    }
-  }
-
-  function renderTokens(tokens) {
-    var tbody = byId("user-token-rows");
-    clearChildren(tbody);
-    if (tokens.length === 0) {
-      var emptyRow = element("tr");
-      var emptyCell = element("td", "暂无 Token", "empty-cell");
-      emptyCell.colSpan = 8;
-      emptyRow.appendChild(emptyCell);
-      tbody.appendChild(emptyRow);
-      return;
-    }
-    tokens.forEach(function (token) {
-      var row = element("tr");
-      row.dataset.tokenId = token.token_id;
-      row.appendChild(element("td", token.token_id, "cell-id"));
-      row.appendChild(element("td", token.label));
-      row.appendChild(element("td", token.token_prefix, "cell-code"));
-      row.appendChild(element("td", formatTime(token.created_at), "cell-nowrap"));
-      row.appendChild(element("td", formatTime(token.expires_at), "cell-nowrap"));
-      row.appendChild(element("td", formatTime(token.last_used_at), "cell-nowrap"));
-      var statusText = token.revoked ? "已吊销" : (token.expired ? "已过期" : "有效");
-      var statusClass = token.revoked ? "revoked" : (token.expired ? "expired" : "valid");
-      var statusCell = element("td", undefined, "cell-status");
-      statusCell.appendChild(badge(statusText, statusClass));
-      row.appendChild(statusCell);
-      var actionCell = element("td", undefined, "cell-actions");
-      var revokeButton = element("button", "吊销", "secondary token-revoke");
-      revokeButton.type = "button";
-      revokeButton.disabled = Boolean(token.revoked);
-      revokeButton.addEventListener("click", function () {
-        revokeToken(token.user_id, token.token_id, token.label);
-      });
-      actionCell.appendChild(revokeButton);
-      row.appendChild(actionCell);
-      tbody.appendChild(row);
-    });
-  }
-
-  async function loadTokens(userId) {
-    state.selectedTokenUser = userId;
-    try {
-      var data = await apiRequest(
-        "/api/v1/users/" + encodeURIComponent(userId) + "/tokens"
-      );
-      var user = state.users.find(function (item) {
-        return item.user_id === userId;
-      });
-      byId("user-token-list-title").textContent =
-        "用户 " + (user ? user.username : userId) + " 的 Token";
-      renderTokens(Array.isArray(data.items) ? data.items : []);
-      byId("user-token-list-panel").classList.remove("hidden");
-    } catch (error) {
-      setUserMessage("Token 列表加载失败: " + error.message);
-    }
-  }
-
-  async function revokeToken(userId, tokenId, label) {
-    if (!window.confirm("确认吊销 Token " + tokenId + "（" + label + "）？")) return;
-    try {
-      await apiRequest(
-        "/api/v1/users/" + encodeURIComponent(userId) +
-        "/tokens/" + encodeURIComponent(tokenId),
-        { method: "DELETE" }
-      );
-      setUserMessage("Token 已吊销: " + tokenId);
-      await loadTokens(userId);
-      await loadPlatformAudit();
-    } catch (error) {
-      setUserMessage("吊销 Token 失败: " + error.message);
     }
   }
 
@@ -944,9 +866,7 @@
   }
 
   async function loadMachines() {
-    if (!state.token) {
-      return;
-    }
+    if (!state.principal) return;
     try {
       var data = await apiRequest("/api/v1/machines");
       state.machines = Array.isArray(data.items) ? data.items : [];
@@ -1296,18 +1216,6 @@
     loadMachineActions(machineId);
   }
 
-  function restoreToken() {
-    try {
-      var saved = window.sessionStorage.getItem("aiops_api_token");
-      if (saved) {
-        state.token = saved;
-        byId("api-token").value = saved;
-      }
-    } catch (error) {
-      // ignore storage errors
-    }
-  }
-
   function setMobileNav(open) {
     var sidebar = byId("sidebar");
     var scrim = byId("sidebar-scrim");
@@ -1367,12 +1275,8 @@
   }
 
   function bindEvents() {
-    byId("save-token").addEventListener("click", function () {
-      saveToken();
-      loadWhoami();
-      loadMachines();
-      loadIncidents();
-    });
+    byId("login-form").addEventListener("submit", loginWithPassword);
+    byId("logout-button").addEventListener("click", logoutSession);
     byId("refresh-all").addEventListener("click", function () {
       loadIncidents();
       loadMachines();
@@ -1387,10 +1291,7 @@
     });
     byId("machine-form").addEventListener("submit", registerMachine);
     byId("user-create-form").addEventListener("submit", createUser);
-    byId("user-token-create-form").addEventListener("submit", createUserToken);
-    byId("token-create-cancel").addEventListener("click", closeTokenCreate);
     byId("platform-audit-refresh").addEventListener("click", loadPlatformAudit);
-    byId("dismiss-token").addEventListener("click", dismissNewToken);
     byId("machine-script-filters").addEventListener("submit", function (event) {
       event.preventDefault();
       loadMachineScripts();
@@ -1443,14 +1344,8 @@
   };
 
   document.addEventListener("DOMContentLoaded", function () {
-    restoreToken();
     bindEvents();
     setupSectionSpy();
-    if (state.token) {
-      loadWhoami();
-      loadMachines().then(loadIncidents);
-    } else {
-      setMessage("请输入 Incident API Token。");
-    }
+    initializeSession();
   });
 })();

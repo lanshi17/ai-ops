@@ -5,7 +5,7 @@
 ## 已实现范围
 
 - **Incident API（FastAPI + SQLAlchemy/PostgreSQL）**：告警创建/按 fingerprint 并发去重、状态机、时间线、审批绑定（action + params hash）、过期校验、幂等请求、审计查询/JSONL 导出、Prometheus 文本指标；本地 SQLite 与 PostgreSQL 迁移均支持。
-- **多用户与 RBAC**：数据库用户（`admin` / `operator` / `viewer`）与可撤销/可过期的 API Token；Token 仅保存 SHA-256 摘要、明文只在创建时返回一次；用户 Token 自动绑定操作者并阻止请求体冒充；`machine_scope` 可按机器隔离 operator/viewer 的机器、脚本/Action 目录、盘点/心跳、Incident 与审计（空列表=全部，admin/service 全局）；Dashboard 用户管理模块支持创建/更新用户（显示名、角色、启用、机器范围）、摘要计数、带标签/过期时间的 Token 创建表单（一次性显示明文）、Token 列表（含最近使用时间）与吊销、平台管理审计（`/api/v1/audit/platform`）查看；`AIOPS_API_TOKEN` 继续作为部署/StackStorm 服务管理员凭据。
+- **多用户与 RBAC**：数据库用户（`admin` / `operator` / `viewer`）与可撤销/可过期的 API Token；Token 仅保存 SHA-256 摘要、明文只在创建时返回一次；用户 Token 自动绑定操作者并阻止请求体冒充；`machine_scope` 可按机器隔离 operator/viewer 的机器、脚本/Action 目录、盘点/心跳、Incident 与审计（空列表=全部，admin/service 全局）；Dashboard 使用环境变量配置的管理员账号密码登录，服务端保存 scrypt 密码哈希与哈希化会话记录，通过 `HttpOnly`/`SameSite=Lax` 会话 Cookie 认证并支持退出登录；登录仅接受当前配置的管理员，Dashboard 不再提供 API Token 输入或页面 Token 管理，保留用户管理与平台管理审计（`/api/v1/audit/platform`）查看；Bearer API Token 继续用于机器上报、StackStorm、CLI 与 API 客户端，`AIOPS_API_TOKEN` 继续作为部署/StackStorm 服务管理员凭据。
 - **多机器注册与作用域**：机器注册表（machine_id、地址、local/ssh、环境、标签、启停、心跳与最近盘点摘要），启动时从 `AIOPS_MACHINE_REGISTRY` 幂等同步；Incident 可关联并按 `machine_id` 过滤，审计与恢复工作流载荷携带机器标识；各机器只读盘点可通过 API 上报。
 - **事件接入**：Alertmanager 与 Zabbix Webhook 规范化、大小限制、脱敏和去重，支持 `/api/v1/webhooks/alertmanager` 与 `/api/v1/webhooks/zabbix`。
 - **执行域 Runner**：Linux（Local/SSH 可选）、Docker（SDK，可注入测试客户端）、Kubernetes（Python Client，可注入测试客户端），均只接受注册操作与校验参数。
@@ -17,7 +17,7 @@
 - **AI 诊断（OpenClaw / dsh-pi）**：上下文脱敏与大小限制、严格 JSON Schema 验证、Action 白名单与本地风险/人工审批重判；`OpenClawAdapter` 调用 `/v1/responses`，新增本地 `python -m aiops.ai.dsh_pi` 子进程适配器复用我们的 dsh-pi（支持 `--incident`、`--advance`、`--notify`，剥离 `AIOPS_*` 密钥环境变量、错误脱敏、无 shell 调用）。
 - **人工审批回调与通知**：notification-hub 通知模板、可选 `actions + callback_url` 绑定、HMAC-SHA256 签名/时间窗/过期/幂等/绑定校验；confirm/cancel 映射 approve/reject，支持 takeover 与 close。Railway 现有 MagicPush 网关使用通用 `/notify` 契约（`AIOPS_NOTIFICATION_ACTIONS_ENABLED=false`，消息内 Dashboard 链接审批），已用真实诊断消息验证 `delivered=true`。
 - **StackStorm Pack**：`aiops`（Incident/动作/审批/Rules/Orquesta workflows）与 `ops_ai`（`ops_ai.openclaw_diagnose`），含契约 JSON Schema。
-- **Incident Dashboard**：故障中心、机器中心/筛选与注册、机器详情（脚本/runtime/脱敏凭据/Action 目录）、时间线、审批卡片、AI 摘要与审计查询、管理员用户管理面板；Incident 详情展示 alert 审计载荷、机器跳转、“确认告警”与“人工关闭（必填说明）”操作，终态不显示可用操作；已拒绝/过期/非待审批动作不显示为可执行。
+- **Incident Dashboard**：管理员账号密码登录与 `HttpOnly` 会话 Cookie（无页面 API Token 输入、无 `sessionStorage`、无页面 Token 管理），故障中心、机器中心/筛选与注册、机器详情（脚本/runtime/脱敏凭据/Action 目录）、时间线、审批卡片、AI 摘要与审计查询、管理员用户管理面板；Incident 详情展示 alert 审计载荷、机器跳转、“确认告警”与“人工关闭（必填说明）”操作，终态不显示可用操作；已拒绝/过期/非待审批动作不显示为可执行。
 - **部署与治理**：`deploy/docker-compose.yml`（Incident API + PostgreSQL）、Dockerfile、`railway.json` + `deploy/entrypoint.sh`（Railway Docker 构建、自动迁移、`$PORT` 监听、`DATABASE_URL`/`AIOPS_DATABASE_URL` 兼容）、`lanshi-dev`/`lab` 机器示例、StackStorm/OpenClaw/notification-hub 集成说明与迁移脚本。
 - **子容器本地 agent**：`deploy/agent/` 提供本地子容器示例（复用应用镜像）：本地 env 文件提供机器 ID/API URL/Token，独立 `data/agent-config/` 目录只读挂载清单/策略（不挂载父容器密钥目录）、脚本 roots 与 systemd/cron；`python -m aiops.machine_agent` 循环执行盘点/脱敏扫描/快照上报与心跳，输出单行脱敏 JSON 事件、不打印 Token；常驻 Compose 示例使用 `restart: unless-stopped`、禁用父镜像 HTTP healthcheck、JSON 日志轮转（10m×3）；不执行脚本/高风险 Action、不挂载 Docker socket、不使用 privileged。
 
@@ -61,8 +61,18 @@ uv pip install --python .venv/bin/python -e '.[dev]'
 # 启动本地 Incident API（另有 docs/operations.md 与 deploy/ 说明）
 AIOPS_DATABASE_URL=sqlite:///./data/aiops.db \
 AIOPS_API_TOKEN=local-dev-token \
+AIOPS_ADMIN_USERNAME=admin \
+AIOPS_ADMIN_PASSWORD_HASH='<python -m aiops.passwords hash 生成的 scrypt 哈希>' \
 AIOPS_CALLBACK_SECRET=local-test-callback-secret \
 .venv/bin/uvicorn aiops.main:app --host 127.0.0.1 --port 8080
 ```
+
+生成管理员密码哈希（交互式输入，不在命令行传明文）：
+
+```bash
+.venv/bin/python -m aiops.passwords hash
+```
+
+打开 `http://127.0.0.1:8080/dashboard/` 后使用管理员账号与密码登录；浏览器只保存服务端签发的 `HttpOnly` 会话 Cookie，不保存 API Token。
 
 PostgreSQL 部署先执行迁移 `python -m aiops.migrate --database-url "$AIOPS_DATABASE_URL"`，再启动 API；`deploy/docker-compose.yml` 已包含该步骤。notification-hub 仍是独立既有服务，其完整 `npm test` 需要运行环境中的可选 `better-sqlite3` 依赖；依赖无关的基线测试与平台兼容性测试见 [docs/operations.md](docs/operations.md)。

@@ -58,6 +58,11 @@ def ensure_sqlite_compatibility(engine: Engine) -> None:
                         "NOT NULL DEFAULT '[]'"
                     )
                 )
+        if "password_hash" not in user_columns:
+            with engine.begin() as connection:
+                connection.execute(
+                    text("ALTER TABLE users ADD COLUMN password_hash VARCHAR(512)")
+                )
     if "incidents" not in tables:
         return
     columns = {column["name"] for column in inspector.get_columns("incidents")}

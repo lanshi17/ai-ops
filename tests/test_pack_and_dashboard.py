@@ -175,23 +175,21 @@ def test_dashboard_assets_and_serving(client):
         "machine-history-rows",
         "快照差异",
         "machine-diff",
-        "用户与 Token 管理",
+        "管理员登录",
+        "login-view",
+        "login-form",
+        "login-username",
+        "login-password",
+        "login-message",
+        "logout-button",
+        "用户管理",
         "user-admin-panel",
         "user-admin-summary",
         "user-create-form",
         "user-rows",
-        "user-token-panel",
-        "user-token-value",
-        "user-token-create-panel",
-        "user-token-create-form",
-        "token-label",
-        "token-expires",
-        "user-token-list-panel",
-        "user-token-rows",
         "platform-audit-panel",
         "platform-audit-rows",
         "platform-audit-refresh",
-        "dismiss-token",
         "incident-actions",
         "alert-payload",
         "audit-rows",
@@ -199,7 +197,11 @@ def test_dashboard_assets_and_serving(client):
         "styles.css",
     ):
         assert expected in html
-    assert "token=" not in html.lower()
+    lowered_html = html.lower()
+    assert "token" not in lowered_html
+    assert "api-token" not in lowered_html
+    assert "sessionstorage" not in lowered_html
+    assert "token=" not in lowered_html
 
     js = client.get("/dashboard/app.js")
     css = client.get("/dashboard/styles.css")
@@ -208,10 +210,14 @@ def test_dashboard_assets_and_serving(client):
     js_text = js.text
     assert "textContent" in js_text
     assert "innerHTML" not in js_text
-    assert "Bearer " in js_text
+    assert "token" not in js_text.lower()
+    assert "sessionStorage" not in js_text
+    assert "localStorage" not in js_text
+    assert "credentials: \"same-origin\"" in js_text
+    assert "/api/v1/auth/login" in js_text
+    assert "/api/v1/auth/logout" in js_text
     assert "approvalActionable" in js_text
     assert "audit/events" in js_text
-    assert "sessionStorage" in js_text
     assert "auth/whoami" in js_text
     assert "machine_id" in js_text
     assert "/scripts?" in js_text
@@ -239,11 +245,7 @@ def test_dashboard_assets_and_serving(client):
     assert "machine_scope" in js_text
     assert "user-admin-panel" in js_text
     assert "user-admin-summary" in js_text
-    assert "user-token-value" in js_text
-    assert "user-token-create-panel" in js_text
     assert "user-display-name" in js_text
-    assert "user-token-rows" in js_text
-    assert "token-revoke" in js_text
     assert "/api/v1/users" in js_text
     assert "/api/v1/audit/platform" in js_text
     assert "renderPlatformAudit" in js_text

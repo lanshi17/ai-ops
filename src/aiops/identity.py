@@ -7,14 +7,15 @@ import re
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .errors import ApiError
-from .models import User, UserToken
+from .models import User, UserSession, UserToken
+from .passwords import PasswordHashError, validate_password_hash, verify_password
 from .platform_audit import record_platform_event
 from .security import as_utc, isoformat_z, utcnow
 
@@ -25,6 +26,9 @@ ROLE_RE = re.compile(r"^(viewer|operator|admin)$")
 MACHINE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
 TOKEN_PREFIX = "aiops_"
 MAX_TOKEN_LENGTH = 512
+SESSION_PREFIX = "aiops_sid_"
+SESSION_COOKIE_NAME = "aiops_admin_session"
+MAX_SESSION_LENGTH = 256
 
 
 @dataclass(frozen=True)
@@ -69,6 +73,10 @@ def hash_token(token: str) -> str:
 
 def generate_token() -> str:
     return TOKEN_PREFIX + secrets.token_urlsafe(32)
+
+
+def generate_session_token() -> str:
+    return SESSION_PREFIX + secrets.token_urlsafe(32)
 
 
 def _validate_username(username: str) -> str:
@@ -411,3 +419,212 @@ class UserService:
             display_name=user.display_name,
             machine_scope=tuple(user.machine_scope or []),
         )
+
+    def login_admin(
+        self,
+        *,
+        username: str,
+        password: str,
+        required_username: str,
+        ttl_seconds: int,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
+        clean_username = str(username or "").strip().lower()
+        expected_username = str(required_username or "").strip().lower()
+        generic_error = ApiError(
+            "UNAUTHENTICATED", "Invalid administrator username or password"
+        )
+        if not clean_username or clean_username != expected_username:
+            raise generic_error
+        user = self.session.scalar(select(User).where(User.username == clean_username))
+        if (
+            user is None
+            or not user.active
+            or user.role != "admin"
+            or not verify_password(password, user.password_hash)
+        ):
+            raise generic_error
+        now = utcnow()
+        expires_at = now + timedelta(seconds=max(60, int(ttl_seconds)))
+        plaintext = generate_session_token()
+        session_row = UserSession(
+            session_id=f"ses-{uuid.uuid4().hex[:20]}",
+            user_id=user.user_id,
+            session_hash=hash_token(plaintext),
+            created_at=now,
+            expires_at=expires_at,
+        )
+        self.session.add(session_row)
+        self.session.flush()
+        event = record_platform_event(
+            self.session,
+            actor=user.username,
+            actor_role=user.role,
+            action="admin_login",
+            resource_type="admin_session",
+            resource_id=session_row.session_id,
+            details={
+                "username": user.username,
+                "expires_at": isoformat_z(expires_at),
+            },
+            request_id=request_id,
+        )
+        self.session.commit()
+        principal = Principal(
+            username=user.username,
+            role=user.role,
+            auth_method="admin_session",
+            user_id=user.user_id,
+            display_name=user.display_name,
+            machine_scope=tuple(user.machine_scope or []),
+        )
+        return {
+            "principal": principal,
+            "session_token": plaintext,
+            "expires_at": expires_at,
+            "session_id": session_row.session_id,
+            "audit_event_id": event.id,
+        }
+
+    def authenticate_session(
+        self,
+        session_token: str,
+        *,
+        required_username: str,
+        now: datetime | None = None,
+    ) -> Principal | None:
+        if not session_token or len(session_token) > MAX_SESSION_LENGTH:
+            return None
+        session_row = self.session.scalar(
+            select(UserSession).where(
+                UserSession.session_hash == hash_token(session_token)
+            )
+        )
+        if session_row is None or session_row.revoked_at is not None:
+            return None
+        current = now or utcnow()
+        if as_utc(session_row.expires_at) <= current:
+            return None
+        user = self.session.scalar(
+            select(User).where(User.user_id == session_row.user_id)
+        )
+        expected_username = str(required_username or "").strip().lower()
+        if (
+            user is None
+            or not user.active
+            or user.role != "admin"
+            or user.username != expected_username
+        ):
+            return None
+        return Principal(
+            username=user.username,
+            role=user.role,
+            auth_method="admin_session",
+            user_id=user.user_id,
+            display_name=user.display_name,
+            machine_scope=tuple(user.machine_scope or []),
+        )
+
+    def revoke_session(
+        self,
+        session_token: str | None,
+        *,
+        request_id: str | None = None,
+    ) -> bool:
+        if not session_token or len(session_token) > MAX_SESSION_LENGTH:
+            return False
+        session_row = self.session.scalar(
+            select(UserSession).where(
+                UserSession.session_hash == hash_token(session_token)
+            )
+        )
+        if session_row is None:
+            return False
+        if session_row.revoked_at is not None:
+            return False
+        session_row.revoked_at = utcnow()
+        user = self.session.scalar(
+            select(User).where(User.user_id == session_row.user_id)
+        )
+        record_platform_event(
+            self.session,
+            actor=user.username if user is not None else "unknown",
+            actor_role=user.role if user is not None else "unknown",
+            action="admin_logout",
+            resource_type="admin_session",
+            resource_id=session_row.session_id,
+            details={"username": user.username if user is not None else None},
+            request_id=request_id,
+        )
+        self.session.commit()
+        return True
+
+
+def ensure_admin_account(
+    session: Session,
+    *,
+    username: str,
+    password_hash: str,
+    display_name: str,
+) -> dict[str, Any]:
+    clean_username = _validate_username(username)
+    try:
+        validate_password_hash(password_hash)
+    except PasswordHashError as exc:
+        raise ValueError("admin password hash must be a valid scrypt hash") from exc
+    clean_display_name = (display_name or "Administrator").strip() or "Administrator"
+    now = utcnow()
+    user = session.scalar(select(User).where(User.username == clean_username))
+    created = False
+    changed = False
+    previous_hash = None
+    if user is None:
+        user = User(
+            user_id=f"USR-{uuid.uuid4().hex[:10].upper()}",
+            username=clean_username,
+            display_name=clean_display_name[:256],
+            role="admin",
+            active=True,
+            machine_scope=[],
+            password_hash=password_hash,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(user)
+        session.flush()
+        created = True
+        changed = True
+    else:
+        previous_hash = user.password_hash
+        if user.password_hash != password_hash:
+            user.password_hash = password_hash
+            changed = True
+        if user.role != "admin":
+            user.role = "admin"
+            changed = True
+        if not user.active:
+            user.active = True
+            changed = True
+        if changed:
+            user.updated_at = now
+            if previous_hash != password_hash:
+                session.execute(
+                    update(UserSession)
+                    .where(
+                        UserSession.user_id == user.user_id,
+                        UserSession.revoked_at.is_(None),
+                    )
+                    .values(revoked_at=now)
+                )
+    if changed:
+        record_platform_event(
+            session,
+            actor=clean_username,
+            actor_role="admin",
+            action="admin_bootstrapped" if created else "admin_credentials_synced",
+            resource_type="user",
+            resource_id=user.user_id,
+            details={"username": clean_username},
+        )
+        session.commit()
+    return UserService.user_to_dict(user)

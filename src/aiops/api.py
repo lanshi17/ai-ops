@@ -23,13 +23,21 @@ from .approvals.callback import normalize_callback_payload
 from .config import REPO_ROOT, Settings
 from .db import Base, create_db_engine, create_session_factory, ensure_sqlite_compatibility
 from .errors import ApiError, error_payload
-from .identity import Principal, UserService, require_role
+from .identity import (
+    SESSION_COOKIE_NAME,
+    Principal,
+    UserService,
+    ensure_admin_account,
+    require_role,
+)
 from .ingest import normalize_webhook
 from .machine_config import load_machine_registry
 from .machines import MachineService
 from .metrics import Metrics
 from .platform_audit import list_platform_events
+from .passwords import PasswordHashError, validate_password_hash
 from .schemas import (
+    AdminLoginRequest,
     AckRequest,
     ApprovalCreateRequest,
     ApproveRequest,
@@ -46,7 +54,12 @@ from .schemas import (
     UserCreate,
     UserUpdate,
 )
-from .security import constant_time_equal, new_request_id, verify_callback_signature
+from .security import (
+    constant_time_equal,
+    isoformat_z,
+    new_request_id,
+    verify_callback_signature,
+)
 from .service import IncidentService
 
 logger = logging.getLogger("aiops.api")
@@ -78,6 +91,12 @@ def _auth_error(request_id: str) -> JSONResponse:
     )
 
 
+def _request_is_https(request: Request) -> bool:
+    forwarded = request.headers.get("x-forwarded-proto", "")
+    first = forwarded.split(",", 1)[0].strip().lower()
+    return request.url.scheme == "https" or first == "https"
+
+
 def _bind_actor(
     payload: Any,
     principal: Principal,
@@ -95,7 +114,7 @@ def _bind_actor(
     else is rejected, and omitted actors are filled from the token identity.
     """
 
-    if principal.auth_method == "user_token":
+    if principal.auth_method in {"user_token", "admin_session"}:
         for field in fields:
             value = getattr(payload, field, None)
             if value is None:
@@ -166,6 +185,29 @@ def create_app(
     if init_db:
         Base.metadata.create_all(engine)
         ensure_sqlite_compatibility(engine)
+    if config.admin_password_hash or config.admin_username:
+        if not config.admin_username or not config.admin_password_hash:
+            raise RuntimeError(
+                "AIOPS_ADMIN_USERNAME and AIOPS_ADMIN_PASSWORD_HASH must be set together"
+            )
+        try:
+            validate_password_hash(config.admin_password_hash)
+        except PasswordHashError as exc:
+            raise RuntimeError(
+                "AIOPS_ADMIN_PASSWORD_HASH must be a valid scrypt password hash"
+            ) from exc
+        admin_session = session_factory()
+        try:
+            ensure_admin_account(
+                admin_session,
+                username=config.admin_username,
+                password_hash=config.admin_password_hash,
+                display_name=config.admin_display_name,
+            )
+        except (ValueError, ApiError) as exc:
+            raise RuntimeError(f"Invalid administrator bootstrap configuration: {exc}") from exc
+        finally:
+            admin_session.close()
     if config.machine_registry:
         registry_config = load_machine_registry(config.machine_registry)
         sync_session = session_factory()
@@ -296,7 +338,8 @@ def create_app(
         authorization: str | None = Header(default=None),
         x_api_key: str | None = Header(default=None, alias="X-API-Key"),
     ) -> Principal:
-        expected = request.app.state.settings.api_token
+        config: Settings = request.app.state.settings
+        expected = config.api_token
         provided = _extract_bearer(authorization, x_api_key)
         if expected and provided and constant_time_equal(provided, expected):
             principal = Principal(
@@ -307,11 +350,6 @@ def create_app(
             )
             request.state.principal = principal
             return principal
-        if not expected and not provided:
-            raise ApiError(
-                "AUTH_NOT_CONFIGURED",
-                "Incident API authentication token is not configured",
-            )
         if provided:
             session: Session = request.app.state.session_factory()
             try:
@@ -323,8 +361,34 @@ def create_app(
                 session.rollback()
             finally:
                 session.close()
-        if not expected:
+            if not expected:
+                raise ApiError(
+                    "AUTH_NOT_CONFIGURED",
+                    "Incident API authentication token is not configured",
+                )
             raise ApiError("UNAUTHENTICATED", "Missing or invalid API token")
+        cookie_token = request.cookies.get(SESSION_COOKIE_NAME)
+        if (
+            cookie_token
+            and config.admin_username
+            and config.admin_password_hash
+        ):
+            session = request.app.state.session_factory()
+            try:
+                principal = UserService(session).authenticate_session(
+                    cookie_token,
+                    required_username=config.admin_username,
+                )
+                if principal is not None:
+                    request.state.principal = principal
+                    return principal
+            finally:
+                session.close()
+        if not expected:
+            raise ApiError(
+                "AUTH_NOT_CONFIGURED",
+                "Incident API authentication token is not configured",
+            )
         raise ApiError("UNAUTHENTICATED", "Missing or invalid API token")
 
     def require_webhook_auth(
@@ -629,8 +693,70 @@ def create_app(
 
     # ---------------------------------------------------------------- identity/users
 
+    @app.post("/api/v1/auth/login")
+    def admin_login(
+        payload: AdminLoginRequest,
+        request: Request,
+        response: Response,
+    ) -> dict[str, Any]:
+        config: Settings = request.app.state.settings
+        if not config.admin_username or not config.admin_password_hash:
+            raise ApiError(
+                "AUTH_NOT_CONFIGURED",
+                "Dashboard administrator login is not configured",
+            )
+        session: Session = request.app.state.session_factory()
+        try:
+            result = UserService(session).login_admin(
+                username=payload.username,
+                password=payload.password,
+                required_username=config.admin_username,
+                ttl_seconds=config.session_ttl_seconds,
+                request_id=_request_id(request),
+            )
+        finally:
+            session.close()
+        response.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=result["session_token"],
+            max_age=config.session_ttl_seconds,
+            path="/",
+            httponly=True,
+            samesite="lax",
+            secure=_request_is_https(request),
+        )
+        response.headers["Cache-Control"] = "no-store"
+        body = result["principal"].to_dict()
+        body["expires_at"] = isoformat_z(result["expires_at"])
+        return body
+
+    @app.post("/api/v1/auth/logout")
+    def admin_logout(request: Request, response: Response) -> dict[str, Any]:
+        cookie_token = request.cookies.get(SESSION_COOKIE_NAME)
+        if cookie_token:
+            session: Session = request.app.state.session_factory()
+            try:
+                UserService(session).revoke_session(
+                    cookie_token, request_id=_request_id(request)
+                )
+            finally:
+                session.close()
+        response.delete_cookie(
+            key=SESSION_COOKIE_NAME,
+            path="/",
+            httponly=True,
+            samesite="lax",
+            secure=_request_is_https(request),
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return {"ok": True}
+
     @app.get("/api/v1/auth/whoami")
-    def whoami(principal: Principal = Depends(authenticate)) -> dict[str, Any]:
+    def whoami(
+        response: Response,
+        principal: Principal = Depends(authenticate),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = "no-store"
         return principal.to_dict()
 
     @app.post("/api/v1/users")

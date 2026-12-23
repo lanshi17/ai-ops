@@ -10,7 +10,34 @@
 <body>
   <a class="skip-link" href="#main-content">跳到主要内容</a>
 
-  <div class="app-shell">
+  <div id="login-view" class="login-view">
+    <section class="login-card" aria-labelledby="login-title">
+      <div class="login-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.5 12h4l2.2-5.3 4.1 10.6L16 12h4.5"/>
+          </svg>
+        </div>
+        <div>
+          <p class="login-product">Unified AIOps</p>
+          <h2 id="login-title">管理员登录</h2>
+        </div>
+      </div>
+      <p class="login-caption">使用部署时配置的管理员账号和密码登录控制台。</p>
+      <form id="login-form" class="login-form" aria-label="管理员登录">
+        <label class="field">管理员账号
+          <input id="login-username" name="username" type="text" autocomplete="username" required>
+        </label>
+        <label class="field">密码
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <button id="login-submit" type="submit">登录</button>
+      </form>
+      <p id="login-message" class="status-message" role="alert"></p>
+    </section>
+  </div>
+
+  <div id="app-shell" class="app-shell hidden">
     <aside id="sidebar" class="sidebar" aria-label="主导航">
       <div class="sidebar-brand">
         <div class="brand-mark" aria-hidden="true">
@@ -66,7 +93,7 @@
               <path d="M16 8h4"/><path d="M18 6v4"/>
             </svg>
           </span>
-          <span class="nav-text">用户与 Token</span>
+          <span class="nav-text">用户管理</span>
         </a>
       </nav>
 
@@ -74,7 +101,7 @@
         <div class="sidebar-foot-card">
           <span class="mini-label">数据源</span>
           <span class="sidebar-foot-value">Incident API · /api/v1</span>
-          <span class="sidebar-foot-note">Token 仅保存在本标签页会话</span>
+          <span class="sidebar-foot-note">管理员会话保存在 HttpOnly Cookie</span>
         </div>
       </div>
     </aside>
@@ -96,12 +123,10 @@
         </div>
 
         <div class="topbar-right">
-          <span id="current-user" class="identity" aria-live="polite">未认证</span>
-          <div class="token-box">
-            <label for="api-token">API Token</label>
-            <input id="api-token" type="password" autocomplete="off" placeholder="Bearer token（仅保存在本标签页会话）">
-            <button id="save-token" type="button">保存</button>
+          <span id="current-user" class="identity" aria-live="polite">未登录</span>
+          <div class="topbar-actions">
             <button id="refresh-all" type="button" class="secondary">刷新</button>
+            <button id="logout-button" type="button" class="secondary">退出登录</button>
           </div>
         </div>
       </header>
@@ -396,8 +421,8 @@
           <section id="user-admin-panel" class="panel hidden" aria-labelledby="user-admin-title">
             <div class="panel-heading">
               <div>
-                <h2 id="user-admin-title">用户与 Token 管理</h2>
-                <p class="panel-caption">仅 admin 可见：创建/更新用户、设置角色与机器范围、创建/吊销 Token（明文仅显示一次，请存入密钥管理器）。</p>
+                <h2 id="user-admin-title">用户管理</h2>
+                <p class="panel-caption">仅管理员可见：创建/更新用户、设置角色与机器范围。</p>
               </div>
             </div>
             <p id="user-admin-summary" class="status-message" role="status"></p>
@@ -438,47 +463,6 @@
                 </thead>
                 <tbody id="user-rows"></tbody>
               </table>
-            </div>
-
-            <div id="user-token-panel" class="token-reveal hidden" role="status">
-              <h3>新 Token（仅显示一次）</h3>
-              <p id="user-token-warning" class="status-message" role="status"></p>
-              <pre id="user-token-value" class="code-block"></pre>
-              <button id="dismiss-token" type="button">我已保存并清除</button>
-            </div>
-
-            <div id="user-token-create-panel" class="form-section hidden">
-              <h3 id="user-token-create-title">创建 Token</h3>
-              <form id="user-token-create-form" class="filters" aria-label="创建 Token">
-                <label class="field">标签 <input id="token-label" type="text" placeholder="dashboard"></label>
-                <label class="field">过期时间（可选） <input id="token-expires" type="datetime-local"></label>
-                <div class="filter-actions">
-                  <button type="submit">创建 Token</button>
-                  <button id="token-create-cancel" type="button" class="secondary">取消</button>
-                </div>
-              </form>
-            </div>
-
-            <div id="user-token-list-panel" class="detail-subsection hidden">
-              <h3 id="user-token-list-title">Token 列表</h3>
-              <div class="table-wrap">
-                <table class="data-table wide-table">
-                  <caption class="sr-only">Token 列表</caption>
-                  <thead>
-                    <tr>
-                      <th>Token ID</th>
-                      <th>标签</th>
-                      <th>前缀</th>
-                      <th>创建时间</th>
-                      <th>过期时间</th>
-                      <th>最近使用</th>
-                      <th>状态</th>
-                      <th>操作</th>
-                    </tr>
-                  </thead>
-                  <tbody id="user-token-rows"></tbody>
-                </table>
-              </div>
             </div>
 
             <div id="platform-audit-panel" class="detail-subsection">

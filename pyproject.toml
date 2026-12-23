@@ -42,6 +42,7 @@ aiops-machine-report = "aiops.machine_report:main"
 aiops-machine-heartbeat = "aiops.machine_heartbeat:heartbeat_main"
 aiops-secret-scan = "aiops.secret_scan:main"
 aiops-openclaw = "aiops.ai.adapter:main"
+aiops-admin-password = "aiops.passwords:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

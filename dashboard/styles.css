@@ -205,6 +205,72 @@ input[type="datetime-local"] {
   left: 12px;
 }
 
+/* Administrator login */
+.login-view {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+  background: var(--canvas);
+}
+
+.login-card {
+  width: min(420px, 100%);
+  padding: 32px;
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.login-product {
+  margin: 0;
+  color: var(--n-550);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+.login-card h2 {
+  margin: 2px 0 0;
+  color: var(--n-950);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.login-caption {
+  margin: 20px 0 24px;
+  color: var(--n-550);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.login-form {
+  display: grid;
+  gap: 16px;
+}
+
+.login-form .field {
+  grid-column: auto;
+}
+
+.login-form button[type="submit"] {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.login-card .status-message {
+  margin: 16px 0 0;
+}
+
 /* Shell */
 .app-shell {
   display: grid;
@@ -495,36 +561,15 @@ input[type="datetime-local"] {
   background: var(--success);
 }
 
-.token-box {
+.topbar-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
-  padding: 5px 6px 5px 16px;
-  border: 1px solid var(--line-100);
-  border-radius: 999px;
-  background: var(--surface);
-}
-
-.token-box label {
-  color: var(--n-550);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0.4px;
-  white-space: nowrap;
-}
-
-.token-box input {
-  width: 220px;
-  border-color: var(--line-100);
-  border-radius: 999px;
-  background: var(--canvas);
-  font-size: 13px;
-}
-
-.token-box button {
   flex-shrink: 0;
+}
+
+.topbar-actions button {
+  padding: 0 14px;
 }
 
 .menu-toggle {
@@ -1308,20 +1353,6 @@ main {
   margin-bottom: 0;
 }
 
-.token-reveal {
-  margin-top: 20px;
-  padding: 20px;
-  border: 1px solid rgb(91 88 255 / 0.28);
-  border-radius: var(--radius-card);
-  background: #fbfbff;
-}
-
-.token-reveal .code-block {
-  margin-bottom: 12px;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
 .section-toolbar {
   display: flex;
   align-items: center;
@@ -1423,30 +1454,12 @@ main {
     max-width: 100%;
   }
 
-  .token-box {
+  .topbar-actions {
     width: 100%;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 6px 5px 14px;
-    border-radius: 999px;
   }
 
-  .token-box label {
-    width: auto;
-    padding-left: 0;
-    flex-shrink: 0;
-  }
-
-  .token-box input {
-    flex: 1 1 100px;
-    width: auto;
-    min-width: 0;
-  }
-
-  .token-box button {
-    padding: 0 12px;
-    flex-shrink: 0;
+  .topbar-actions button {
+    flex: 1;
   }
 
   main {
@@ -1493,6 +1506,15 @@ main {
 }
 
 @media (max-width: 640px) {
+  .login-view {
+    padding: 16px;
+  }
+
+  .login-card {
+    padding: 24px 20px;
+    border-radius: 20px;
+  }
+
   .filters {
     grid-template-columns: minmax(0, 1fr);
   }
