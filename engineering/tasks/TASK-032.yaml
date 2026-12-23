@@ -1,0 +1,17 @@
+schema_version: 1
+id: TASK-032
+type: feature
+objective: 修复 ssh lanshidev 别名可达性并验证非交互登录。
+acceptance:
+- 确认 lanshidev 无 DNS 解析、原 SSH 配置缺 HostName/Port/IdentityFile；sshd 监听 58222，frpc home-ssh 映射 58222->134.175.233.145:20022。
+- 在本地 ~/.ssh/config(600) 追加 Host lanshidev 映射 HostName 134.175.233.145/Port 20022/User lanshi/IdentityFile ~/.ssh/home_ed25519/IdentitiesOnly yes；不读取/打印密钥内容，不提交 ~/.ssh。
+- 验证 ssh -o BatchMode=yes lanshidev 成功：hostname lanshi-MS-7D99、user lanshi、exit 0。
+- 更新 TASK-031 记录，保存脱敏 JSON/日志、文档检查、EPE verify 并提交；不改变 Railway/lab/lanshi-dev 容器状态。
+risk: low
+target_entities:
+- MOD-ORCHESTRATION
+- TASK-031
+- TASK-032
+changeset: CHANGE-032
+status: planned
+revision: 1

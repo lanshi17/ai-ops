@@ -1,0 +1,59 @@
+schema_version: 1
+id: EVIDENCE-033
+run_id: RUN-20261223-task032
+task_id: TASK-032
+changeset_id: CHANGE-032
+target_entities:
+- MOD-ORCHESTRATION
+- TASK-031
+- TASK-032
+checker: ssh-alias+frp-reachability
+checker_version: openssh-client
+command:
+- ssh
+- -o
+- BatchMode=yes
+- lanshidev
+- hostname; id -un
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-23T02:13:01Z'
+finished_at: '2026-12-23T02:13:02Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: docs/plans/TASK-031-lab-container-onboarding.md
+    sha256: f736882fe040afae9f358408a35a117d68104fcb73905f895b064a2e0140380f
+  - path: docs/plans/TASK-032-lanshidev-ssh-reachability.md
+    sha256: 986e2e131ee00685b7418d761631b8c2c9ebd35189ba07e2555a682013f6a8be
+  digest: bde90e7f4322da19c028c2f2ec5f38649fc6dc30e29ed565ad32c28dc7119d42
+artifacts:
+- path: data/lanshidev-ssh-check.json
+  sha256: 9b7793af49b8173e32ceb69a03b982c947357ed57538ae7bab7a98f7c1085896
+  ephemeral: false
+- path: data/lanshidev-ssh.log
+  sha256: cbc445bfd9bb998c7a3e5d0696f896d38d840f38a4fae67abbdb6082374d3dc1
+  ephemeral: false
+- path: data/docs-check-task032.log
+  sha256: 4e98285572128b85892b590e3cffb09d416ce742281c122606770e8863380e9a
+  ephemeral: false
+- path: data/epe-verify-task032.txt
+  sha256: 62e7443b426b13490be7caf3a1ff75a48e6539bd4b11c94945bfe481b787d436
+  ephemeral: false
+- path: data/epe-check-task032.txt
+  sha256: 48142c811a988910e425841064b47cd4ac19e4585fa663f7be832da19f801fc7
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  note: lanshidev SSH alias fixed via appended Host block (HostName 134.175.233.145,
+    Port 20022, IdentityFile home_ed25519) matching local frpc home-ssh 58222->20022;
+    plain ssh lanshidev exit 0 target lanshi-MS-7D99; no key/config contents printed/committed
+provenance:
+  commit: 5ad8b425f15635e715ee2be61016155a2e32c3ee
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

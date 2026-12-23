@@ -131,7 +131,7 @@ secret files were not read, printed, hashed into evidence, or committed.
   新增脚本/服务需更新本机 policy 或 manifest，并把变更/证据记录回仓库。
 - lab 的 `/home/yangzs/.config/netroute` 含 config/certs，已避免整目录挂载，
   仅挂载 `netroute.py`；lab 的 SSH 私钥/凭据未读取或传输。
-- `ssh lanshidev` 在当前沙箱 DNS 无法解析（`ssh -G` 仅显示 user lanshi/
-  hostname lanshidev/port 22）；本机即 `lanshi-MS-7D99`（lanshi-dev），
-  已通过本机路径完成 onboarding/容器验证。若 lanshidev 是另一台需独立纳管
-  的机器，需要可达地址或 `/etc/hosts`/SSH HostName 配置后再执行。
+- `ssh lanshidev` 最初在当前沙箱 DNS 无法解析（`ssh -G` 仅显示 user lanshi/
+  hostname lanshidev/port 22）；已按 TASK-032 通过本机 SSH 配置映射到
+  FRP 隧道入口 `134.175.233.145:20022` 和 `home_ed25519` 验证成功，目标即
+  本机 `lanshi-MS-7D99`（lanshi-dev）。本机路径与 SSH 方式现在均可用。
