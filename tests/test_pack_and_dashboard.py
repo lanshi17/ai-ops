@@ -177,12 +177,20 @@ def test_dashboard_assets_and_serving(client):
         "machine-diff",
         "用户与 Token 管理",
         "user-admin-panel",
+        "user-admin-summary",
         "user-create-form",
         "user-rows",
         "user-token-panel",
         "user-token-value",
+        "user-token-create-panel",
+        "user-token-create-form",
+        "token-label",
+        "token-expires",
         "user-token-list-panel",
         "user-token-rows",
+        "platform-audit-panel",
+        "platform-audit-rows",
+        "platform-audit-refresh",
         "dismiss-token",
         "incident-actions",
         "alert-payload",
@@ -230,10 +238,15 @@ def test_dashboard_assets_and_serving(client):
     assert "alert-payload" in js_text
     assert "machine_scope" in js_text
     assert "user-admin-panel" in js_text
+    assert "user-admin-summary" in js_text
     assert "user-token-value" in js_text
+    assert "user-token-create-panel" in js_text
+    assert "user-display-name" in js_text
     assert "user-token-rows" in js_text
     assert "token-revoke" in js_text
     assert "/api/v1/users" in js_text
+    assert "/api/v1/audit/platform" in js_text
+    assert "renderPlatformAudit" in js_text
     assert "innerHTML" not in js_text
 
 

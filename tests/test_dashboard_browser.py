@@ -478,6 +478,8 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             )
             scoped_row = admin_page.locator('#user-rows tr[data-username="ui-scoped"]')
             assert scoped_row.locator(".user-scope").input_value() == "ui-host"
+            assert scoped_row.locator(".user-display-name").input_value() == "UI Scoped"
+            scoped_row.locator(".user-display-name").fill("UI Scoped Renamed")
             scoped_row.locator(".user-role").select_option("operator")
             scoped_row.locator(".user-scope").fill("ui-host, lab")
             scoped_row.locator(".user-save").click()
@@ -486,8 +488,15 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 timeout=10000,
             )
             scoped_row = admin_page.locator('#user-rows tr[data-username="ui-scoped"]')
-            admin_page.once("dialog", lambda dialog: dialog.accept("browser invite"))
             scoped_row.locator(".user-token-create").click()
+            admin_page.wait_for_function(
+                "!document.querySelector('#user-token-create-panel').classList.contains('hidden')"
+                " && document.querySelector('#user-token-create-title').textContent.includes('ui-scoped')",
+                timeout=10000,
+            )
+            admin_page.fill("#token-label", "browser invite")
+            admin_page.fill("#token-expires", "2099-12-31T23:59")
+            admin_page.click("#user-token-create-form button[type=submit]")
             admin_page.wait_for_function(
                 "!document.querySelector('#user-token-panel').classList.contains('hidden')"
                 " && document.querySelector('#user-token-value').textContent.length > 20",
@@ -527,6 +536,11 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 timeout=10000,
             )
             assert "browser invite" in admin_page.locator("#user-token-rows").inner_text()
+            assert "2099" in admin_page.locator("#user-token-rows").inner_text()
+            admin_page.wait_for_function(
+                "document.querySelector('#platform-audit-rows').textContent.includes('token_created')",
+                timeout=10000,
+            )
             admin_page.once("dialog", lambda dialog: dialog.accept())
             admin_page.locator("#user-token-rows .token-revoke").click()
             admin_page.wait_for_function(
@@ -544,7 +558,7 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 assert scoped_user["role"] == "operator"
                 assert scoped_user["active"] is True
                 assert scoped_user["machine_scope"] == ["ui-host", "lab"]
-                assert scoped_user["display_name"] == "UI Scoped"
+                assert scoped_user["display_name"] == "UI Scoped Renamed"
             assert not admin_errors, admin_errors
             admin_page.screenshot(path=str(screenshot_users), full_page=True)
             admin_context.close()

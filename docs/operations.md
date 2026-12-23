@@ -168,13 +168,16 @@ a user's scope takes effect immediately for existing tokens; scope changes are
 recorded in platform audit.
 
 The Dashboard exposes an admin-only “用户与 Token 管理” panel for the same
-operations: create/update users (role, active, comma-separated
-`machine_scope`), create a user Token (plaintext is shown once in the DOM
-panel and cleared by “我已保存并清除”, never stored in localStorage or
-logs/audit), and manage/revoke Tokens with confirmation. The panel is hidden
-and its rows/token text are cleared for operator/viewer sessions; backend RBAC
-and machine-scope checks remain authoritative for direct API calls. Store any
-new Token in the secret manager immediately after the one-time display.
+operations: create/update users (display name, role, active, comma-separated
+`machine_scope`) with summary counts, create a user Token via an inline form
+with label and optional `expires_at` (plaintext is shown once in the DOM panel
+and cleared by “我已保存并清除”, never stored in localStorage or logs/audit),
+manage/revoke Tokens with confirmation (including creation/expiry/last-used
+columns), and view the latest platform administration audit events from
+`/api/v1/audit/platform`. The panel is hidden and its rows/token text are
+cleared for operator/viewer sessions; backend RBAC and machine-scope checks
+remain authoritative for direct API calls. Store any new Token in the secret
+manager immediately after the one-time display.
 
 For a deployed Railway parent, bootstrap the owner account with the local
 untracked service token: create an active `admin` user via `POST /api/v1/users`

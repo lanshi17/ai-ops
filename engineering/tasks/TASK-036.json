@@ -1,0 +1,23 @@
+{
+  "acceptance": [
+    "用户管理面板显示用户/启用/admin 摘要与用户名+user_id；用户行可编辑显示名并随保存提交。",
+    "Token 创建改为内联表单（标签+可选过期时间 datetime-local 转 UTC ISO），保留一次性明文面板；Token 列表显示创建/过期/最近使用/状态并支持吊销。",
+    "管理员可查看并刷新最近 50 条 /api/v1/audit/platform 平台审计；非管理员隐藏面板且清空敏感行。",
+    "静态断言与浏览器 E2E 更新；node --check、静态/API 12 passed、浏览器 E2E 1 passed、全量 127 passed/2 skipped。",
+    "文档更新；railway up 部署部署 46a25de8-1125-45ee-a53f-d32eb42fa16e SUCCESS；生产 Dashboard smoke 3 用户/3 显示名输入/Token 表单/22 审计行/无错误/DOM 无 Token。",
+    "文档检查、EPE verify/check 并提交；不修改生产用户权限/Token/Incidents。"
+  ],
+  "changeset": "CHANGE-036",
+  "id": "TASK-036",
+  "objective": "增强 Dashboard 用户管理模块（显示名编辑、摘要、带过期时间的 Token 创建表单、最近使用和平台管理审计）。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-DASHBOARD",
+    "MOD-CORE",
+    "TASK-036"
+  ],
+  "type": "feature"
+}

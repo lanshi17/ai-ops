@@ -10,6 +10,8 @@
     selectedMachineId: null,
     users: [],
     selectedTokenUser: null,
+    tokenCreateUser: null,
+    platformAudit: [],
     offset: 0,
     limit: 50,
     total: 0
@@ -485,12 +487,17 @@
     byId("user-admin-panel").classList.add("hidden");
     byId("user-token-panel").classList.add("hidden");
     byId("user-token-list-panel").classList.add("hidden");
+    byId("user-token-create-panel").classList.add("hidden");
     byId("user-token-value").textContent = "";
     byId("user-token-warning").textContent = "";
+    byId("user-admin-summary").textContent = "";
     clearChildren(byId("user-rows"));
     clearChildren(byId("user-token-rows"));
+    clearChildren(byId("platform-audit-rows"));
     state.users = [];
     state.selectedTokenUser = null;
+    state.tokenCreateUser = null;
+    state.platformAudit = [];
   }
 
   function splitCommaList(value) {
@@ -518,6 +525,11 @@
   function renderUsers() {
     var tbody = byId("user-rows");
     clearChildren(tbody);
+    var activeCount = state.users.filter(function (user) { return user.active; }).length;
+    var adminCount = state.users.filter(function (user) { return user.role === "admin"; }).length;
+    byId("user-admin-summary").textContent =
+      "共 " + state.users.length + " 个用户 · 启用 " + activeCount +
+      " · admin " + adminCount;
     if (state.users.length === 0) {
       var emptyRow = element("tr");
       var emptyCell = element("td", "暂无用户", "");
@@ -528,8 +540,19 @@
     state.users.forEach(function (user) {
       var row = element("tr");
       row.dataset.username = user.username;
-      row.appendChild(element("td", user.username));
-      row.appendChild(element("td", user.display_name || "-"));
+      row.dataset.userId = user.user_id;
+      var userCell = element("td");
+      userCell.appendChild(element("div", user.username));
+      userCell.appendChild(element("div", user.user_id, "subtitle"));
+      row.appendChild(userCell);
+      var displayCell = element("td");
+      var displayInput = document.createElement("input");
+      displayInput.type = "text";
+      displayInput.className = "user-display-name";
+      displayInput.value = user.display_name || "";
+      displayInput.maxLength = 256;
+      displayCell.appendChild(displayInput);
+      row.appendChild(displayCell);
       var roleCell = element("td");
       var roleSelect = document.createElement("select");
       roleSelect.className = "user-role";
@@ -559,13 +582,13 @@
       var saveButton = element("button", "保存", "secondary user-save");
       saveButton.type = "button";
       saveButton.addEventListener("click", function () {
-        saveUser(user, roleSelect, activeInput, scopeInput);
+        saveUser(user, displayInput, roleSelect, activeInput, scopeInput);
       });
       actionCell.appendChild(saveButton);
       var tokenButton = element("button", "创建 Token", "secondary user-token-create");
       tokenButton.type = "button";
       tokenButton.addEventListener("click", function () {
-        createUserToken(user);
+        openTokenCreate(user);
       });
       actionCell.appendChild(tokenButton);
       var manageButton = element("button", "Token 列表", "secondary user-token-manage");
@@ -594,6 +617,7 @@
       var data = await apiRequest("/api/v1/users");
       state.users = Array.isArray(data.items) ? data.items : [];
       renderUsers();
+      loadPlatformAudit();
     } catch (error) {
       setUserMessage("用户加载失败: " + error.message);
     }
@@ -619,11 +643,12 @@
     }
   }
 
-  async function saveUser(user, roleSelect, activeInput, scopeInput) {
+  async function saveUser(user, displayInput, roleSelect, activeInput, scopeInput) {
     try {
       await apiRequest("/api/v1/users/" + encodeURIComponent(user.user_id), {
         method: "PATCH",
         body: {
+          display_name: displayInput.value.trim() || null,
           role: roleSelect.value,
           active: activeInput.checked,
           machine_scope: splitCommaList(scopeInput.value)
@@ -631,23 +656,55 @@
       });
       setUserMessage("用户已更新: " + user.username);
       await loadUsers();
+      await loadPlatformAudit();
     } catch (error) {
       setUserMessage("更新用户失败: " + error.message);
     }
   }
 
-  async function createUserToken(user) {
-    var label = window.prompt("Token 标签", "dashboard");
-    if (label === null) return;
-    label = label.trim() || "dashboard";
+  function openTokenCreate(user) {
+    state.tokenCreateUser = user.user_id;
+    byId("user-token-create-title").textContent =
+      "为用户 " + user.username + " 创建 Token";
+    byId("user-token-create-form").reset();
+    byId("user-token-create-panel").classList.remove("hidden");
+    byId("token-label").focus();
+  }
+
+  function closeTokenCreate() {
+    state.tokenCreateUser = null;
+    byId("user-token-create-form").reset();
+    byId("user-token-create-panel").classList.add("hidden");
+  }
+
+  async function createUserToken(event) {
+    event.preventDefault();
+    if (!state.tokenCreateUser) {
+      setUserMessage("请选择要创建 Token 的用户");
+      return;
+    }
+    var userId = state.tokenCreateUser;
+    var label = byId("token-label").value.trim() || "dashboard";
+    var expiryRaw = byId("token-expires").value.trim();
+    var payload = { label: label };
+    if (expiryRaw) {
+      var expiry = new Date(expiryRaw);
+      if (isNaN(expiry.getTime())) {
+        setUserMessage("过期时间无效");
+        return;
+      }
+      payload.expires_at = expiry.toISOString();
+    }
     try {
       var data = await apiRequest(
-        "/api/v1/users/" + encodeURIComponent(user.user_id) + "/tokens",
-        { method: "POST", body: { label: label } }
+        "/api/v1/users/" + encodeURIComponent(userId) + "/tokens",
+        { method: "POST", body: payload }
       );
       showNewToken(data);
-      setUserMessage("Token 已创建: " + user.username);
-      await loadTokens(user.user_id);
+      setUserMessage("Token 已创建: " + label);
+      closeTokenCreate();
+      await loadTokens(userId);
+      await loadPlatformAudit();
     } catch (error) {
       setUserMessage("创建 Token 失败: " + error.message);
     }
@@ -659,7 +716,7 @@
     if (tokens.length === 0) {
       var emptyRow = element("tr");
       var emptyCell = element("td", "暂无 Token", "");
-      emptyCell.colSpan = 7;
+      emptyCell.colSpan = 8;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
       return;
@@ -672,6 +729,7 @@
       row.appendChild(element("td", token.token_prefix));
       row.appendChild(element("td", formatTime(token.created_at)));
       row.appendChild(element("td", formatTime(token.expires_at)));
+      row.appendChild(element("td", formatTime(token.last_used_at)));
       var status = token.revoked ? "已吊销" : (token.expired ? "已过期" : "有效");
       row.appendChild(element("td", status));
       var actionCell = element("td");
@@ -715,8 +773,47 @@
       );
       setUserMessage("Token 已吊销: " + tokenId);
       await loadTokens(userId);
+      await loadPlatformAudit();
     } catch (error) {
       setUserMessage("吊销 Token 失败: " + error.message);
+    }
+  }
+
+  function renderPlatformAudit() {
+    var tbody = byId("platform-audit-rows");
+    clearChildren(tbody);
+    byId("platform-audit-total").textContent =
+      "显示最近 " + state.platformAudit.length + " 条";
+    if (state.platformAudit.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "暂无平台管理审计", "");
+      emptyCell.colSpan = 6;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    state.platformAudit.forEach(function (event) {
+      var row = element("tr");
+      row.appendChild(element("td", formatTime(event.created_at)));
+      row.appendChild(element("td", event.actor || "-"));
+      row.appendChild(element("td", event.actor_role || "-"));
+      row.appendChild(element("td", event.action || "-"));
+      row.appendChild(
+        element("td", (event.resource_type || "-") + " " + (event.resource_id || ""))
+      );
+      row.appendChild(element("td", event.request_id || "-"));
+      tbody.appendChild(row);
+    });
+  }
+
+  async function loadPlatformAudit() {
+    if (!state.principal || state.principal.role !== "admin") return;
+    try {
+      var data = await apiRequest("/api/v1/audit/platform?limit=50");
+      state.platformAudit = Array.isArray(data.items) ? data.items : [];
+      renderPlatformAudit();
+    } catch (error) {
+      setUserMessage("平台审计加载失败: " + error.message);
     }
   }
 
@@ -1166,6 +1263,9 @@
     });
     byId("machine-form").addEventListener("submit", registerMachine);
     byId("user-create-form").addEventListener("submit", createUser);
+    byId("user-token-create-form").addEventListener("submit", createUserToken);
+    byId("token-create-cancel").addEventListener("click", closeTokenCreate);
+    byId("platform-audit-refresh").addEventListener("click", loadPlatformAudit);
     byId("dismiss-token").addEventListener("click", dismissNewToken);
     byId("machine-script-filters").addEventListener("submit", function (event) {
       event.preventDefault();

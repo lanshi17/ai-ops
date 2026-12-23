@@ -1,0 +1,77 @@
+schema_version: 1
+id: EVIDENCE-037
+run_id: RUN-20261223-task036
+task_id: TASK-036
+changeset_id: CHANGE-036
+target_entities:
+- MOD-DASHBOARD
+- MOD-CORE
+- TASK-036
+checker: pytest+dashboard-browser+railway-smoke
+checker_version: playwright/9.2.0
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-23T03:41:28Z'
+finished_at: '2026-12-23T03:41:40Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: README.md
+    sha256: bfab453191e817d01a9ee2a009682a6b88542a93158afcf825eff84db431208e
+  - path: dashboard/app.js
+    sha256: 55c7eb4610940887666459b1b0112e7ddfea82034dd91395c58e61c975377bb6
+  - path: dashboard/index.html
+    sha256: bcbe9abbb0a2ad1d69c6333f67a5ddf1d67466ff3aa0ed9f0065423775d82291
+  - path: docs/operations.md
+    sha256: 3cfe05545eab28096b1877d377d3236e0bb5f1cef44b527799c147d77985a7a1
+  - path: tests/test_dashboard_browser.py
+    sha256: 6e59fbb4167d43c813d25f36c0155205c8b0a79f0a339ce5384cbc77990d16b3
+  - path: tests/test_pack_and_dashboard.py
+    sha256: aff6abc159eb9677a14a734f6b5d4b97ea964bc225975f6ba7609920c79bc775
+  digest: d6cc7f304709aecea5909aa1aac3c927acaa1407cd03222e68dfdd838fa65a2d
+artifacts:
+- path: data/full-pytest-task036.log
+  sha256: 09e0080069f228ec902d019d6681d78f2f718c3292c9019cf85dc0cfb74c50cd
+  ephemeral: false
+- path: data/focused-task036.log
+  sha256: 97c5d0c206119672d77f6c85f44addeb59c90c94c6763cadd41652e850363b76
+  ephemeral: false
+- path: data/dashboard-browser-user-task036.log
+  sha256: ec5e4120c94319d3697f7404d3dbb74ee0b69d08bbeb098cdb8516ec2c93b50e
+  ephemeral: false
+- path: data/railway-deploy-task036-summary.json
+  sha256: ea00b0a0856b3057d255345639915134b1d14a834784d6913a89d73d151424e4
+  ephemeral: false
+- path: data/railway-dashboard-user-module-smoke.json
+  sha256: 766ebe9edae3990a6283fdeb1c0aa8c9fa76f06a16747a57f317e36883501dc3
+  ephemeral: false
+- path: data/docs-check-task036.log
+  sha256: 0b2240dff95c3bfd6c74cb33c71a9ec5ae783c1b7974f652df58503af14cb608
+  ephemeral: false
+- path: data/epe-verify-task036.txt
+  sha256: 6d36f91089a62ff616771d73272fd3c039e38a85dbcaf750fb1d74b0696f5436
+  ephemeral: false
+- path: data/epe-check-task036.txt
+  sha256: 7b038f8f9dca53c832e7a7fdf8c9d3fd4dfe90cdcf8004d7aa2520096d90376e
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: 'Dashboard user management module enhanced: display_name edit, summary, token
+    label/expiry form, last_used and platform audit view; local browser E2E and production
+    Railway smoke passed; no secrets in evidence'
+provenance:
+  commit: 278c8dba34f6d39b549c4d4fcdc33a620f7ec3b1
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi
