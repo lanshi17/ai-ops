@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from jsonschema import Draft202012Validator
+
 from ..action_wrapper.registry import ActionDefinition, ActionRegistry, build_default_registry
 from ..config import Settings
 from ..errors import ApiError
@@ -59,6 +61,22 @@ def review_ai_output(
             "AI proposed an action that is not in the local action registry",
             details={"proposed_action": validated["proposed_action"]},
         )
+    params = validated.get("proposed_params")
+    if params is not None:
+        errors = sorted(
+            Draft202012Validator(action.schema).iter_errors(params),
+            key=lambda item: list(item.path),
+        )
+        if errors:
+            first = errors[0]
+            raise ApiError(
+                "AI_INVALID_OUTPUT",
+                "AI proposed_params failed local Action schema validation",
+                details={
+                    "path": ".".join(str(part) for part in first.path),
+                    "reason": first.message[:300],
+                },
+            )
     reasons: list[str] = []
     ai_risk = validated["risk_level"]
     action_risk = action.risk_level

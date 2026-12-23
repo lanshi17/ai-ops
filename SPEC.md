@@ -186,3 +186,42 @@ Acceptance conditions added:
   Token 管理；Bearer 服务/用户 Token 与机器上报/StackStorm 现有测试保持通过；
   PostgreSQL 迁移 `0005_admin_sessions.sql` 幂等。— 验证：静态断言、全量 pytest
   与迁移测试。
+
+## Automated dsh-pi triage and human escalation (draft, TASK-038)
+
+Status: draft — owner instruction 2026-12-23: 运维告警自动调用 dsh-pi SDK 处置，
+无法安全解决时通知通讯渠道（如飞书）人工介入。
+
+- REQ-018 支持自动分诊 Worker 轮询新告警（`RECEIVED`/`AI_ANALYZING`），按最大
+  事件年龄避免重放历史积压；将 Incident 推进到 `AI_ANALYZING` 后通过 DeepSeek
+  Harness Python SDK 挂载既有 dsh-pi profile、技能与凭据调用诊断；提示词只含
+  脱敏上下文与本地 Action 目录，子进程启动时剥离 `AIOPS_*` 密钥环境变量。
+- REQ-019 诊断输出继续经过严格 Schema、Action 白名单与本地风险策略；可选
+  `proposed_params` 按 Action JSON Schema 校验并绑定到待审批记录，使人工审批
+  具备具体参数摘要。仅当本地策略判定 `auto_executable` 且动作是非只读、非
+  `notify.send` 的修复动作时才通过受控 Action Wrapper 自动执行并验证；其余
+  情况（失败、拒绝、缺参、只读、需审批）一律人工介入，不得绕过审批或任意 Shell。
+- REQ-020 人工审批/升级通过 notification-hub 的指定渠道（如 `feishu`）发送
+  脱敏通知和 Dashboard 链接；通知失败由本地 SQLite 状态保留并在后续轮询重试，
+  不静默丢弃。Worker 仅运行在拥有 dsh-pi 配置与执行边界的主机侧，不把凭据
+  放入 Railway 控制面。
+
+Contracts added by this draft:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 自动分诊 Worker | `python -m aiops.triage_worker [--once]` / `aiops-triage-worker` | 主机侧守护进程；SQLite 状态与重试；可选 `[triage]` 依赖 |
+| AI 输出扩展 | `proposed_params`（可选对象） | 需通过本地注册 Action 的 JSON Schema；用于可自动执行或绑定审批 |
+| 分诊配置 | `AIOPS_TRIAGE_*`, `AIOPS_DSH_PI_BACKEND`, `AIOPS_DSH_PI_DSH_BIN/PROFILE/DSH_HOME/PROVIDER/MODEL` | 见 `deploy/triage-worker.env.example` 与 operations 文档；SDK 服务端由 dsh-pi `sdk` profile 及其内置 SDK patch 提供 |
+
+Acceptance conditions added:
+
+- AC-18: 新告警自动进入 dsh-pi 诊断；历史超龄告警不被重放；评审/执行/审批/
+  升级阶段本地状态幂等，Worker 重启可恢复未完成动作或待发通知。— 验证：Worker
+  单元测试与本地实机/生产烟测。
+- AC-19: 低风险且参数合法的非只读修复动作可通过 Action Wrapper 自动执行并
+  关闭 Incident；只读、通知、缺参、拒绝、执行失败或 Agent 失败均升级/待审批，
+  不执行任意动作。— 验证：正负向 Worker、AI 策略与 Action Wrapper 测试。
+- AC-20: 人工介入与审批通知包含 Incident/告警/诊断/动作/原因/Dashboard 链接，
+  渠道可配置为 `feishu`，无未脱敏凭据；通知失败可重试。— 验证：通知 payload
+  与重试单元测试。

@@ -112,6 +112,21 @@ class Settings:
     dsh_pi_home: str | None = None
     dsh_pi_timeout_seconds: float = 120.0
     dsh_pi_max_output_bytes: int = 65536
+    dsh_pi_backend: str = "cli"
+    dsh_pi_profile: str = "sdk"
+    dsh_pi_sdk_home: str | None = None
+    dsh_pi_sdk_bin: str | None = None
+    dsh_pi_provider: str = "deepseek-official"
+    dsh_pi_model: str = "deepseek-v4-flash"
+    dsh_pi_reasoning_effort: str | None = None
+    dsh_pi_max_tokens: int | None = None
+    dsh_pi_patches: tuple[str, ...] = ()
+    api_base_url: str = "http://127.0.0.1:8080"
+    triage_poll_interval_seconds: float = 15.0
+    triage_max_age_seconds: int = 3600
+    triage_state_db_path: str = "data/triage_state.db"
+    triage_notification_channel: str | None = None
+    triage_execute_actions: bool = True
     openclaw_base_url: str = "http://127.0.0.1:3000"
     openclaw_api_key: str | None = None
     openclaw_agent_id: str = "ops-agent"
@@ -190,6 +205,54 @@ class Settings:
             dsh_pi_max_output_bytes=_env_int(
                 "AIOPS_DSH_PI_MAX_OUTPUT_BYTES", 65536
             ),
+            dsh_pi_backend=(
+                os.environ.get("AIOPS_DSH_PI_BACKEND", "cli").strip().lower()
+                or "cli"
+            ),
+            dsh_pi_profile=os.environ.get("AIOPS_DSH_PI_PROFILE", "sdk")
+            or "sdk",
+            dsh_pi_sdk_home=(
+                os.environ.get("AIOPS_DSH_PI_DSH_HOME")
+                or os.environ.get("DSH_HOME")
+                or None
+            ),
+            dsh_pi_sdk_bin=os.environ.get("AIOPS_DSH_PI_DSH_BIN") or None,
+            dsh_pi_provider=os.environ.get(
+                "AIOPS_DSH_PI_PROVIDER", "deepseek-official"
+            )
+            or "deepseek-official",
+            dsh_pi_model=os.environ.get(
+                "AIOPS_DSH_PI_MODEL", "deepseek-v4-flash"
+            )
+            or "deepseek-v4-flash",
+            dsh_pi_reasoning_effort=(
+                os.environ.get("AIOPS_DSH_PI_REASONING_EFFORT") or None
+            ),
+            dsh_pi_max_tokens=(
+                _env_int("AIOPS_DSH_PI_MAX_TOKENS", 0) or None
+            ),
+            dsh_pi_patches=_env_tuple("AIOPS_DSH_PI_PATCHES", ()),
+            api_base_url=(
+                os.environ.get("AIOPS_TRIAGE_API_URL")
+                or os.environ.get("AIOPS_API_URL")
+                or os.environ.get("AIOPS_INCIDENT_API_URL")
+                or "http://127.0.0.1:8080"
+            ),
+            triage_poll_interval_seconds=max(
+                0.5,
+                _env_float("AIOPS_TRIAGE_POLL_INTERVAL_SECONDS", 15.0),
+            ),
+            triage_max_age_seconds=max(
+                60, _env_int("AIOPS_TRIAGE_MAX_AGE_SECONDS", 3600)
+            ),
+            triage_state_db_path=os.environ.get(
+                "AIOPS_TRIAGE_STATE_DB", "data/triage_state.db"
+            )
+            or "data/triage_state.db",
+            triage_notification_channel=(
+                os.environ.get("AIOPS_TRIAGE_NOTIFICATION_CHANNEL") or None
+            ),
+            triage_execute_actions=_env_bool("AIOPS_TRIAGE_EXECUTE_ACTIONS", True),
             openclaw_base_url=os.environ.get(
                 "AIOPS_OPENCLAW_BASE_URL", "http://127.0.0.1:3000"
             ),

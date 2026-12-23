@@ -1,0 +1,981 @@
+"""Host-side auto-triage worker: dsh-pi diagnosis, safe remediation, escalation."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import sqlite3
+import sys
+import threading
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Sequence
+
+import httpx
+from jsonschema import Draft202012Validator
+
+from .action_wrapper.registry import (
+    ActionDefinition,
+    ActionRegistry,
+    build_default_registry,
+)
+from .action_wrapper.wrapper import ActionWrapper
+from .ai.adapter import OpenClawAdapter
+from .ai.client import OpenClawError
+from .ai.dsh_pi import DshPiClient, build_incident_context
+from .ai.dsh_pi_sdk import DshPiSdkClient
+from .approvals.notification import (
+    NotificationAdapter,
+    NotificationError,
+    NotificationHubClient,
+    build_triage_escalation_notification,
+)
+from .config import Settings
+from .errors import ApiError
+from .security import as_utc, isoformat_z, parse_datetime, redact_text, utcnow
+
+NON_REMEDIATION_ACTIONS = frozenset({"notify.send"})
+CYCLE_STATUSES = ("RECEIVED", "AI_ANALYZING")
+
+
+class TriageApiError(RuntimeError):
+    def __init__(self, code: str, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status_code = status_code
+
+
+class IncidentApiClient:
+    """Small Incident API client used by the triage worker."""
+
+    def __init__(
+        self,
+        base_url: str,
+        token: str | None,
+        *,
+        timeout_seconds: float = 20.0,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.token = token
+        self._owns_client = transport is None
+        self._client = httpx.Client(
+            base_url=self.base_url,
+            timeout=httpx.Timeout(timeout_seconds),
+            transport=transport,
+            trust_env=False,
+        )
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        return headers
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        body: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        try:
+            response = self._client.request(
+                method,
+                path,
+                params=params,
+                json=body,
+                headers=self._headers(),
+            )
+        except httpx.HTTPError as exc:
+            raise TriageApiError(
+                "TRIAGE_API_UNAVAILABLE", f"Incident API request failed: {type(exc).__name__}"
+            ) from exc
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+        if response.status_code >= 400:
+            code = data.get("code") if isinstance(data, dict) else None
+            message = data.get("message") if isinstance(data, dict) else None
+            raise TriageApiError(
+                str(code or "TRIAGE_API_ERROR"),
+                redact_text(str(message or f"HTTP {response.status_code}"), max_length=300),
+                response.status_code,
+            )
+        if not isinstance(data, dict):
+            raise TriageApiError("TRIAGE_API_ERROR", "Incident API returned non-JSON")
+        return data
+
+    def list_incidents(self, *, status: str, limit: int = 50) -> list[dict[str, Any]]:
+        data = self._request(
+            "GET",
+            "/api/v1/incidents",
+            params={"status": status, "limit": str(limit)},
+        )
+        items = data.get("items")
+        return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+
+    def get_incident(self, incident_id: str) -> dict[str, Any]:
+        return self._request("GET", f"/api/v1/incidents/{incident_id}")
+
+    def get_approvals(self, incident_id: str) -> list[dict[str, Any]]:
+        data = self._request("GET", f"/api/v1/incidents/{incident_id}/approvals")
+        items = data.get("approvals")
+        return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+
+    def transition(
+        self,
+        incident_id: str,
+        target_status: str,
+        *,
+        request_id: str,
+        reason: str | None = None,
+        operator: str = "system",
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "target_status": target_status,
+            "operator": operator,
+            "request_id": request_id,
+        }
+        if reason:
+            body["reason"] = reason
+        return self._request(
+            "POST", f"/api/v1/incidents/{incident_id}/transition", body=body
+        )
+
+    def record_diagnosis(self, incident_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._request(
+            "POST", f"/api/v1/incidents/{incident_id}/ai-diagnosis", body=payload
+        )
+
+    def record_execution(self, incident_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._request(
+            "POST", f"/api/v1/incidents/{incident_id}/execution", body=payload
+        )
+
+    def record_health_check(self, incident_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._request(
+            "POST", f"/api/v1/incidents/{incident_id}/health-check", body=payload
+        )
+
+
+class TriageStateStore:
+    """Local durable state for idempotent worker stages and notification retries."""
+
+    def __init__(self, path: str) -> None:
+        if path != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.path = path
+        self._connection = sqlite3.connect(path, check_same_thread=False)
+        self._connection.execute("PRAGMA busy_timeout=5000")
+        self._connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS triage_state (
+                incident_id TEXT PRIMARY KEY,
+                stage TEXT NOT NULL,
+                action TEXT,
+                target TEXT,
+                params_json TEXT,
+                approval_id TEXT,
+                reason TEXT,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        self._connection.commit()
+
+    def close(self) -> None:
+        self._connection.close()
+
+    def get(self, incident_id: str) -> dict[str, Any] | None:
+        row = self._connection.execute(
+            "SELECT incident_id, stage, action, target, params_json, approval_id, "
+            "reason, attempts, last_error, updated_at FROM triage_state WHERE incident_id = ?",
+            (incident_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        params = None
+        if row[4]:
+            try:
+                params = json.loads(row[4])
+            except (TypeError, ValueError):
+                params = None
+        return {
+            "incident_id": row[0],
+            "stage": row[1],
+            "action": row[2],
+            "target": row[3],
+            "params": params,
+            "approval_id": row[5],
+            "reason": row[6],
+            "attempts": int(row[7] or 0),
+            "last_error": row[8],
+            "updated_at": row[9],
+        }
+
+    def put(self, record: dict[str, Any]) -> dict[str, Any]:
+        params = record.get("params")
+        params_json = (
+            json.dumps(params, ensure_ascii=False, sort_keys=True)
+            if params is not None
+            else None
+        )
+        updated = isoformat_z(utcnow())
+        self._connection.execute(
+            """
+            INSERT INTO triage_state (
+                incident_id, stage, action, target, params_json, approval_id,
+                reason, attempts, last_error, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(incident_id) DO UPDATE SET
+                stage=excluded.stage,
+                action=excluded.action,
+                target=excluded.target,
+                params_json=excluded.params_json,
+                approval_id=excluded.approval_id,
+                reason=excluded.reason,
+                attempts=excluded.attempts,
+                last_error=excluded.last_error,
+                updated_at=excluded.updated_at
+            """,
+            (
+                record["incident_id"],
+                record["stage"],
+                record.get("action"),
+                record.get("target"),
+                params_json,
+                record.get("approval_id"),
+                record.get("reason"),
+                int(record.get("attempts") or 0),
+                record.get("last_error"),
+                updated,
+            ),
+        )
+        self._connection.commit()
+        return {**record, "updated_at": updated}
+
+    def pending(self) -> list[dict[str, Any]]:
+        rows = self._connection.execute(
+            "SELECT incident_id FROM triage_state WHERE stage != 'done' ORDER BY updated_at"
+        ).fetchall()
+        result = []
+        for (incident_id,) in rows:
+            item = self.get(incident_id)
+            if item is not None:
+                result.append(item)
+        return result
+
+
+def _is_auto_remediation(definition: ActionDefinition | None) -> bool:
+    if definition is None:
+        return False
+    return not definition.read_only and definition.name not in NON_REMEDIATION_ACTIONS
+
+
+def _build_dsh_client(settings: Settings, registry: ActionRegistry) -> Any:
+    backend = (settings.dsh_pi_backend or "cli").strip().lower()
+    if backend == "sdk":
+        return DshPiSdkClient(
+            dsh_home=settings.dsh_pi_sdk_home,
+            profile=settings.dsh_pi_profile,
+            patches=settings.dsh_pi_patches,
+            provider=settings.dsh_pi_provider,
+            model=settings.dsh_pi_model,
+            reasoning_effort=settings.dsh_pi_reasoning_effort,
+            max_tokens=settings.dsh_pi_max_tokens,
+            dsh_bin=settings.dsh_pi_sdk_bin or settings.dsh_pi_bin,
+            cwd=settings.repository_root,
+            timeout_seconds=settings.dsh_pi_timeout_seconds,
+            max_output_bytes=settings.dsh_pi_max_output_bytes,
+            allowed_actions=registry.names(),
+            action_catalog=registry.describe(),
+        )
+    if backend != "cli":
+        raise ValueError("AIOPS_DSH_PI_BACKEND must be 'sdk' or 'cli'")
+    return DshPiClient(
+        settings.dsh_pi_bin,
+        home=settings.dsh_pi_home,
+        timeout_seconds=settings.dsh_pi_timeout_seconds,
+        max_output_bytes=settings.dsh_pi_max_output_bytes,
+        allowed_actions=registry.names(),
+        action_catalog=registry.describe(),
+    )
+
+
+class TriageWorker:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        api: IncidentApiClient,
+        registry: ActionRegistry,
+        dsh_client: Any,
+        action_wrapper: ActionWrapper,
+        notification_hub: Any,
+        state_store: TriageStateStore,
+        notification_adapter: NotificationAdapter | None = None,
+    ) -> None:
+        self.settings = settings
+        self.api = api
+        self.registry = registry
+        self.dsh_client = dsh_client
+        self.action_wrapper = action_wrapper
+        self.notification_hub = notification_hub
+        self.state = state_store
+        self.adapter = OpenClawAdapter(
+            dsh_client, registry=registry, settings=settings
+        )
+        self.notification_adapter = notification_adapter or NotificationAdapter(
+            notification_hub,
+            dashboard_url=settings.dashboard_url,
+            default_channel=self._notification_channel(),
+            actions_enabled=settings.notification_actions_enabled,
+        )
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "TriageWorker":
+        if not settings.api_token:
+            raise ValueError("AIOPS_API_TOKEN is required for the triage worker")
+        registry = build_default_registry(settings)
+        dsh_client = _build_dsh_client(settings, registry)
+        api = IncidentApiClient(settings.api_base_url, settings.api_token)
+        notification_hub = NotificationHubClient(
+            settings.notification_hub_url,
+            settings.notification_hub_token,
+            timeout_seconds=10.0,
+        )
+        wrapper = ActionWrapper(settings=settings, registry=registry)
+        state = TriageStateStore(settings.triage_state_db_path)
+        return cls(
+            settings,
+            api=api,
+            registry=registry,
+            dsh_client=dsh_client,
+            action_wrapper=wrapper,
+            notification_hub=notification_hub,
+            state_store=state,
+        )
+
+    def close(self) -> None:
+        close = getattr(self.dsh_client, "close", None)
+        if callable(close):
+            close()
+        self.api.close()
+        close_notification = getattr(self.notification_hub, "close", None)
+        if callable(close_notification):
+            close_notification()
+        close_state = getattr(self.state, "close", None)
+        if callable(close_state):
+            close_state()
+
+    def _notification_channel(self) -> str | None:
+        return (
+            self.settings.triage_notification_channel
+            or self.settings.notification_channel
+            or None
+        )
+
+    def _set_state(self, incident_id: str, **fields: Any) -> dict[str, Any]:
+        record = self.state.get(incident_id) or {
+            "incident_id": incident_id,
+            "stage": "diagnosing",
+            "action": None,
+            "target": None,
+            "params": None,
+            "approval_id": None,
+            "reason": None,
+            "attempts": 0,
+            "last_error": None,
+        }
+        record.update(fields)
+        record["incident_id"] = incident_id
+        return self.state.put(record)
+
+    def _is_recent(self, incident: dict[str, Any], now: datetime) -> bool:
+        try:
+            created = parse_datetime(incident.get("created_at"))
+        except ValueError:
+            created = None
+        if created is None:
+            return False
+        return (now - as_utc(created)).total_seconds() <= self.settings.triage_max_age_seconds
+
+    def _error_summary(self, message: str) -> str:
+        token = self.settings.api_token or ""
+        text = redact_text(str(message), max_length=500)
+        if token:
+            text = text.replace(token, "[REDACTED]")
+        return text
+
+    def _transition(self, incident_id: str, target: str, request_id: str, reason: str) -> dict[str, Any]:
+        return self.api.transition(
+            incident_id,
+            target,
+            request_id=request_id,
+            reason=reason[:1000],
+        )
+
+    def _ensure_ai_analyzing(self, incident: dict[str, Any]) -> str:
+        incident_id = incident["incident_id"]
+        status = str(incident.get("status") or "")
+        if status == "RECEIVED":
+            self._transition(
+                incident_id,
+                "REMEDIATING",
+                f"triage-start-{incident_id}",
+                "auto-triage claimed incident",
+            )
+            status = "REMEDIATING"
+        if status in {"REMEDIATING", "VERIFYING"}:
+            self._transition(
+                incident_id,
+                "AI_ANALYZING",
+                f"triage-analyze-{incident_id}",
+                "dsh-pi auto-triage",
+            )
+            status = "AI_ANALYZING"
+        if status != "AI_ANALYZING":
+            raise TriageApiError(
+                "INVALID_STATE_TRANSITION",
+                f"auto-triage cannot analyze incident in status {status}",
+            )
+        return status
+
+    def _escalate_incident(
+        self,
+        incident_id: str,
+        *,
+        reason: str,
+        summary: dict[str, Any],
+    ) -> None:
+        try:
+            incident = self.api.get_incident(incident_id)
+        except TriageApiError as exc:
+            self._record_cycle_error(summary, incident_id, exc)
+            return
+        status = str(incident.get("status") or "")
+        if status in {"CLOSED", "SUPPRESSED"}:
+            self._set_state(incident_id, stage="done", reason=reason)
+            return
+        if status == "RECEIVED":
+            try:
+                self._transition(
+                    incident_id,
+                    "REMEDIATING",
+                    f"triage-start-{incident_id}",
+                    "auto-triage escalation",
+                )
+                status = "REMEDIATING"
+            except TriageApiError as exc:
+                self._record_cycle_error(summary, incident_id, exc)
+                return
+        if status != "ESCALATED":
+            try:
+                self._transition(
+                    incident_id,
+                    "ESCALATED",
+                    f"triage-escalate-{incident_id}",
+                    reason,
+                )
+            except TriageApiError as exc:
+                if exc.code != "INVALID_STATE_TRANSITION":
+                    self._record_cycle_error(summary, incident_id, exc)
+                    return
+        state = self._set_state(
+            incident_id,
+            stage="notify_escalation",
+            reason=reason,
+            attempts=0,
+            last_error=None,
+        )
+        summary["escalated"] = int(summary.get("escalated", 0)) + 1
+        self._notify_escalation(state, summary)
+
+    def _record_cycle_error(
+        self, summary: dict[str, Any], incident_id: str, exc: BaseException
+    ) -> None:
+        summary.setdefault("errors", []).append(
+            {
+                "incident_id": incident_id,
+                "error": self._error_summary(f"{type(exc).__name__}: {exc}"),
+            }
+        )
+
+    def _notify_escalation(self, state: dict[str, Any], summary: dict[str, Any]) -> bool:
+        incident_id = state["incident_id"]
+        try:
+            incident = self.api.get_incident(incident_id)
+            diagnosis = incident.get("ai_diagnosis")
+            payload = build_triage_escalation_notification(
+                incident,
+                reason=state.get("reason") or "dsh-pi 未能安全处理该告警",
+                dashboard_url=self.settings.dashboard_url,
+                channel=self._notification_channel(),
+                diagnosis=diagnosis if isinstance(diagnosis, dict) else None,
+                action=state.get("action"),
+            )
+            self.notification_hub.send(payload)
+        except (TriageApiError, NotificationError) as exc:
+            attempts = int(state.get("attempts") or 0) + 1
+            self._set_state(
+                incident_id,
+                stage="notify_escalation",
+                attempts=attempts,
+                last_error=self._error_summary(f"{type(exc).__name__}: {exc}"),
+            )
+            self._record_cycle_error(summary, incident_id, exc)
+            return False
+        self._set_state(incident_id, stage="done", attempts=0, last_error=None)
+        summary["notified"] = int(summary.get("notified", 0)) + 1
+        return True
+
+    def _notify_approval(self, state: dict[str, Any], summary: dict[str, Any]) -> bool:
+        incident_id = state["incident_id"]
+        try:
+            incident = self.api.get_incident(incident_id)
+            status = str(incident.get("status") or "")
+            if status == "CLOSED":
+                self._set_state(incident_id, stage="done")
+                return True
+            if status != "AWAITING_HUMAN":
+                if status == "ESCALATED":
+                    state = self._set_state(incident_id, stage="notify_escalation")
+                    return self._notify_escalation(state, summary)
+                self._set_state(
+                    incident_id,
+                    stage="done",
+                    last_error=f"incident status changed to {status}",
+                )
+                return True
+            approvals = self.api.get_approvals(incident_id)
+            approval = None
+            if state.get("approval_id"):
+                approval = next(
+                    (
+                        item
+                        for item in approvals
+                        if item.get("approval_id") == state["approval_id"]
+                    ),
+                    None,
+                )
+            if approval is None:
+                approval = next(
+                    (item for item in approvals if item.get("decision") == "pending"),
+                    None,
+                )
+            if approval is None:
+                self._set_state(incident_id, stage="done")
+                return True
+            self.notification_adapter.send_approval(
+                incident,
+                approval,
+                remediation_result={
+                    "diagnosis": (incident.get("ai_diagnosis") or {}).get("diagnosis")
+                    if isinstance(incident.get("ai_diagnosis"), dict)
+                    else None
+                },
+                channel=self._notification_channel(),
+            )
+        except (TriageApiError, NotificationError) as exc:
+            attempts = int(state.get("attempts") or 0) + 1
+            self._set_state(
+                incident_id,
+                stage="notify_approval",
+                attempts=attempts,
+                last_error=self._error_summary(f"{type(exc).__name__}: {exc}"),
+            )
+            self._record_cycle_error(summary, incident_id, exc)
+            return False
+        self._set_state(incident_id, stage="done", attempts=0, last_error=None)
+        summary["notified"] = int(summary.get("notified", 0)) + 1
+        return True
+
+    def _diagnose_incident(self, incident: dict[str, Any], summary: dict[str, Any]) -> None:
+        incident_id = incident["incident_id"]
+        self._set_state(incident_id, stage="diagnosing", attempts=0, last_error=None)
+        try:
+            self._ensure_ai_analyzing(incident)
+        except TriageApiError as exc:
+            self._record_cycle_error(summary, incident_id, exc)
+            return
+        context = build_incident_context(incident)
+        result = None
+        last_exc: BaseException | None = None
+        for attempt in range(2):
+            try:
+                result = self.adapter.evaluate(context)
+                break
+            except (OpenClawError, ApiError) as exc:
+                last_exc = exc
+                retryable = getattr(exc, "code", None) in {
+                    "AI_INVALID_OUTPUT",
+                    "AI_EMPTY_RESPONSE",
+                }
+                if attempt == 0 and retryable:
+                    continue
+                break
+            except Exception as exc:  # noqa: BLE001 - unexpected SDK failure must page a human
+                last_exc = exc
+                break
+        if result is None:
+            if isinstance(last_exc, (OpenClawError, ApiError)):
+                reason = f"dsh-pi 诊断失败: {last_exc.code}: {last_exc.message}"
+            else:
+                reason = "dsh-pi 诊断异常: " + (
+                    f"{type(last_exc).__name__}: {self._error_summary(str(last_exc))}"
+                    if last_exc is not None
+                    else "unknown error"
+                )
+            self._escalate_incident(incident_id, reason=reason, summary=summary)
+            return
+        output = result.output
+        try:
+            written = self.api.record_diagnosis(incident_id, output)
+        except TriageApiError as exc:
+            self._record_cycle_error(summary, incident_id, exc)
+            return
+        summary["diagnosed"] = int(summary.get("diagnosed", 0)) + 1
+        next_status = written.get("next_status")
+        approval = written.get("approval") if isinstance(written.get("approval"), dict) else None
+        target = str(incident.get("target") or "")
+        if next_status == "AWAITING_HUMAN":
+            summary["awaiting_human"] = int(summary.get("awaiting_human", 0)) + 1
+            state = self._set_state(
+                incident_id,
+                stage="notify_approval",
+                action=output.get("proposed_action"),
+                target=target,
+                params=output.get("proposed_params"),
+                approval_id=(approval or {}).get("approval_id"),
+                reason="dsh-pi 诊断需要人工审批",
+                attempts=0,
+                last_error=None,
+            )
+            self._notify_approval(state, summary)
+            return
+        if next_status == "REMEDIATING":
+            state = self._set_state(
+                incident_id,
+                stage="auto_execute",
+                action=output.get("proposed_action"),
+                target=target,
+                params=output.get("proposed_params"),
+                reason="dsh-pi 建议低风险自动修复",
+                attempts=0,
+                last_error=None,
+            )
+            self._execute_auto_remediation(state, summary)
+            return
+        self._escalate_incident(
+            incident_id,
+            reason=f"dsh-pi 诊断后的状态不可自动处理: {next_status}",
+            summary=summary,
+        )
+
+    def _execute_auto_remediation(self, state: dict[str, Any], summary: dict[str, Any]) -> None:
+        incident_id = state["incident_id"]
+        try:
+            incident = self.api.get_incident(incident_id)
+        except TriageApiError as exc:
+            self._record_cycle_error(summary, incident_id, exc)
+            return
+        status = str(incident.get("status") or "")
+        if status == "CLOSED":
+            self._set_state(incident_id, stage="done")
+            return
+        if status == "AWAITING_HUMAN":
+            pending = self._set_state(incident_id, stage="notify_approval")
+            self._notify_approval(pending, summary)
+            return
+        if status == "VERIFYING":
+            action = state.get("action")
+            if isinstance(action, str):
+                self._record_health_success(incident_id, action, {}, summary)
+            else:
+                self._set_state(incident_id, stage="done")
+            return
+        if status != "REMEDIATING":
+            self._set_state(incident_id, stage="done")
+            return
+        action = state.get("action")
+        params = state.get("params")
+        target = state.get("target") or str(incident.get("target") or "")
+        if not self.settings.triage_execute_actions:
+            self._escalate_incident(
+                incident_id,
+                reason="自动执行已禁用，dsh-pi 建议需要人工处理",
+                summary=summary,
+            )
+            return
+        definition = self.registry.get(action) if isinstance(action, str) else None
+        if not _is_auto_remediation(definition):
+            self._escalate_incident(
+                incident_id,
+                reason=f"建议动作 {action or 'unknown'} 不是可自动修复动作",
+                summary=summary,
+            )
+            return
+        if not isinstance(params, dict):
+            self._escalate_incident(
+                incident_id,
+                reason=f"建议动作 {action} 缺少有效参数",
+                summary=summary,
+            )
+            return
+        assert definition is not None
+        validator = Draft202012Validator(definition.schema)
+        if not validator.is_valid(params):
+            self._escalate_incident(
+                incident_id,
+                reason=f"建议动作 {action} 的参数未通过本地 Schema 校验",
+                summary=summary,
+            )
+            return
+        payload = {
+            "incident_id": incident_id,
+            "action": action,
+            "target": target,
+            "params": params,
+        }
+        try:
+            output, exit_code = self.action_wrapper.execute(payload)
+        except Exception as exc:  # noqa: BLE001 - wrapper should always return JSON
+            output = {
+                "success": False,
+                "result": {},
+                "error": {"code": "EXECUTION_FAILED", "message": type(exc).__name__},
+                "duration_ms": 0,
+            }
+            exit_code = 6
+        success = bool(isinstance(output, dict) and output.get("success"))
+        result_data = output.get("result") if isinstance(output, dict) else {}
+        if not isinstance(result_data, dict):
+            result_data = {}
+        try:
+            self.api.record_execution(
+                incident_id,
+                {
+                    "request_id": f"triage-exec-{incident_id}",
+                    "action": action,
+                    "target": target,
+                    "success": success,
+                    "exit_code": exit_code if isinstance(exit_code, int) else 0,
+                    "result": result_data,
+                    "error": None
+                    if success
+                    else (
+                        output.get("error")
+                        if isinstance(output, dict)
+                        else {"code": "EXECUTION_FAILED"}
+                    ),
+                    "duration_ms": int(output.get("duration_ms") or 0)
+                    if isinstance(output, dict)
+                    else 0,
+                    "operator": "system",
+                },
+            )
+        except TriageApiError as exc:
+            self._record_cycle_error(summary, incident_id, exc)
+            return
+        if not success:
+            error = output.get("error") if isinstance(output, dict) else None
+            reason = f"自动修复动作 {action} 执行失败"
+            if isinstance(error, dict) and error.get("message"):
+                reason += f": {redact_text(str(error['message']), max_length=300)}"
+            self._escalate_incident(incident_id, reason=reason, summary=summary)
+            return
+        self._record_health_success(incident_id, action, result_data, summary)
+
+    def _record_health_success(
+        self,
+        incident_id: str,
+        action: str,
+        result_data: dict[str, Any],
+        summary: dict[str, Any],
+    ) -> None:
+        health = result_data.get("health_check") if isinstance(result_data, dict) else None
+        if not isinstance(health, dict):
+            health = {"healthy": True, "source": "action_wrapper"}
+        try:
+            self.api.record_health_check(
+                incident_id,
+                {
+                    "request_id": f"triage-health-{incident_id}",
+                    "action": action,
+                    "success": True,
+                    "result": health,
+                    "operator": "system",
+                },
+            )
+        except TriageApiError as exc:
+            self._record_cycle_error(summary, incident_id, exc)
+            return
+        self._set_state(incident_id, stage="done", attempts=0, last_error=None)
+        summary["executed"] = int(summary.get("executed", 0)) + 1
+
+    def _resume_pending(self, summary: dict[str, Any]) -> None:
+        for state in self.state.pending():
+            stage = state.get("stage")
+            try:
+                if stage == "diagnosing":
+                    incident = self.api.get_incident(state["incident_id"])
+                    status = str(incident.get("status") or "")
+                    if status in {"RECEIVED", "AI_ANALYZING"}:
+                        if self._is_recent(incident, utcnow()):
+                            self._diagnose_incident(incident, summary)
+                    elif status == "AWAITING_HUMAN":
+                        pending = self._set_state(
+                            state["incident_id"], stage="notify_approval"
+                        )
+                        self._notify_approval(pending, summary)
+                    elif status == "REMEDIATING" and isinstance(incident.get("ai_diagnosis"), dict):
+                        diagnosis = incident["ai_diagnosis"]
+                        pending = self._set_state(
+                            state["incident_id"],
+                            stage="auto_execute",
+                            action=diagnosis.get("proposed_action"),
+                            target=incident.get("target"),
+                            params=diagnosis.get("proposed_params"),
+                        )
+                        self._execute_auto_remediation(pending, summary)
+                    elif status in {"CLOSED", "SUPPRESSED"}:
+                        self._set_state(state["incident_id"], stage="done")
+                elif stage == "auto_execute":
+                    self._execute_auto_remediation(state, summary)
+                elif stage == "notify_approval":
+                    self._notify_approval(state, summary)
+                elif stage == "notify_escalation":
+                    self._notify_escalation(state, summary)
+            except Exception as exc:  # noqa: BLE001 - keep polling; state remains pending
+                self._record_cycle_error(summary, state["incident_id"], exc)
+
+    def poll_once(self, *, now: datetime | None = None) -> dict[str, Any]:
+        current = as_utc(now or utcnow())
+        summary: dict[str, Any] = {
+            "pending": 0,
+            "diagnosed": 0,
+            "executed": 0,
+            "awaiting_human": 0,
+            "escalated": 0,
+            "notified": 0,
+            "errors": [],
+        }
+        self._resume_pending(summary)
+        seen: set[str] = set()
+        for status in CYCLE_STATUSES:
+            try:
+                incidents = self.api.list_incidents(status=status, limit=50)
+            except TriageApiError as exc:
+                summary["errors"].append(
+                    {"incident_id": None, "error": self._error_summary(str(exc))}
+                )
+                continue
+            for incident in incidents:
+                incident_id = incident.get("incident_id")
+                if not isinstance(incident_id, str) or incident_id in seen:
+                    continue
+                seen.add(incident_id)
+                summary["pending"] = int(summary["pending"]) + 1
+                if not self._is_recent(incident, current):
+                    continue
+                state = self.state.get(incident_id)
+                if state is not None and state.get("stage") in {
+                    "done",
+                    "auto_execute",
+                    "notify_approval",
+                    "notify_escalation",
+                }:
+                    continue
+                self._diagnose_incident(incident, summary)
+        return summary
+
+
+def _run_cycle(worker: TriageWorker, *, once: bool) -> int:
+    summary = worker.poll_once()
+    sys.stdout.write(
+        json.dumps(
+            {"event": "triage_cycle", **summary},
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+        + "\n"
+    )
+    sys.stdout.flush()
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Auto-triage worker for AIOps incidents")
+    parser.add_argument("--once", action="store_true", help="Run one poll cycle and exit")
+    parser.add_argument("--interval", type=float, default=None)
+    parser.add_argument("--max-age", type=int, default=None)
+    parser.add_argument("--state-db", default=None)
+    args = parser.parse_args(argv)
+    settings = Settings.from_env()
+    if args.interval is not None:
+        settings = replace(settings, triage_poll_interval_seconds=max(0.5, args.interval))
+    if args.max_age is not None:
+        settings = replace(settings, triage_max_age_seconds=max(60, args.max_age))
+    if args.state_db:
+        settings = replace(settings, triage_state_db_path=args.state_db)
+    try:
+        worker = TriageWorker.from_settings(settings)
+    except ValueError as exc:
+        sys.stderr.write(
+            json.dumps(
+                {"event": "triage_config_error", "error": redact_text(str(exc), max_length=300)},
+                ensure_ascii=False,
+            )
+            + "\n"
+        )
+        return 2
+    stop = threading.Event()
+
+    def _stop(_signum: int, _frame: Any) -> None:
+        stop.set()
+
+    try:
+        signal.signal(signal.SIGTERM, _stop)
+        signal.signal(signal.SIGINT, _stop)
+    except (ValueError, OSError):
+        pass
+    try:
+        if args.once:
+            return _run_cycle(worker, once=True)
+        while not stop.is_set():
+            try:
+                _run_cycle(worker, once=False)
+            except Exception as exc:  # noqa: BLE001 - daemon must keep polling
+                sys.stderr.write(
+                    json.dumps(
+                        {
+                            "event": "triage_cycle_error",
+                            "error": redact_text(
+                                f"{type(exc).__name__}: {exc}", max_length=300
+                            ),
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
+            stop.wait(settings.triage_poll_interval_seconds)
+        return 0
+    finally:
+        worker.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

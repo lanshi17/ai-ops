@@ -145,6 +145,75 @@ def build_approval_notification(
     return payload
 
 
+def build_triage_escalation_notification(
+    incident: dict[str, Any],
+    *,
+    reason: str,
+    dashboard_url: str,
+    channel: str | None = None,
+    diagnosis: dict[str, Any] | None = None,
+    action: str | None = None,
+) -> dict[str, Any]:
+    """Build a generic escalation message for human intervention."""
+
+    incident_id = _short(incident.get("incident_id"), 64)
+    alert = incident.get("alert") if isinstance(incident.get("alert"), dict) else {}
+    alert_name = _short(
+        alert.get("alert_name")
+        or alert.get("alertname")
+        or alert.get("kind")
+        or incident.get("service"),
+        120,
+    )
+    severity = _short(incident.get("severity"), 32)
+    diagnosis = diagnosis if isinstance(diagnosis, dict) else {}
+    summary = _short(diagnosis.get("diagnosis"), 800, "暂无")
+    recommendation = _short(diagnosis.get("recommendation"), 600, "暂无")
+    proposed = _short(
+        action or diagnosis.get("proposed_action") or "N/A",
+        128,
+    )
+    risk = _short(diagnosis.get("risk_level") or "unknown", 32)
+    link = dashboard_url.rstrip("/") + f"/#incident/{incident_id}"
+    lines = [
+        f"Incident: {incident_id}",
+        f"告警: {alert_name}",
+        f"目标/机器: {_short(incident.get('target'), 160)} / "
+        f"{_short(incident.get('machine_id'), 64, '-')}",
+        f"等级/状态: {severity} / {_short(incident.get('status'), 32)}",
+        f"dsh-pi 诊断: {summary}",
+        f"建议: {recommendation}",
+        f"建议动作: {proposed} · 风险: {risk}",
+        f"人工介入原因: {_short(reason, 1000)}",
+        f"处理链接: {link}",
+    ]
+    content = "\n".join(lines)
+    if len(content) > MAX_CONTENT:
+        content = content[: MAX_CONTENT - 15] + "\n...[TRUNCATED]"
+    metadata = redact_data(
+        {
+            "incident_id": incident_id,
+            "machine_id": incident.get("machine_id"),
+            "service": incident.get("service"),
+            "target": incident.get("target"),
+            "severity": severity,
+            "proposed_action": proposed,
+            "reason": _short(reason, 300),
+        }
+    )
+    payload: dict[str, Any] = {
+        "title": f"[AIOps 人工介入] {severity} {alert_name} · {incident_id}"[:200],
+        "content": redact_text(content, max_length=MAX_CONTENT),
+        "level": _severity_level(severity),
+        "type": "markdown",
+        "tags": ["aiops", "auto-triage", "human-intervention", severity[:40]],
+        "metadata": metadata,
+    }
+    if channel:
+        payload["channel"] = str(channel)[:100]
+    return payload
+
+
 class NotificationError(Exception):
     def __init__(self, code: str, message: str, status_code: int | None = None) -> None:
         super().__init__(message)

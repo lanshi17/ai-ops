@@ -73,6 +73,17 @@ evidence.
 | `AIOPS_AI_PROVIDER` | Incident API diagnosis event metadata | `openclaw` (default) or `dsh-pi` |
 | `AIOPS_DSH_PI_BIN` / `AIOPS_DSH_PI_HOME` | Local dsh-pi AI agent | Binary path (default `dsh-pi`) and optional `HOME` for the dsh-pi profile/credentials service; never stores API keys |
 | `AIOPS_DSH_PI_TIMEOUT_SECONDS` / `AIOPS_DSH_PI_MAX_OUTPUT_BYTES` | Local dsh-pi AI agent | Bounded subprocess timeout (default 120s) and output size (65536) |
+| `AIOPS_DSH_PI_BACKEND` | Host auto-triage worker | `sdk` (DeepSeek Harness Python SDK) or `cli` fallback; default `cli` |
+| `AIOPS_DSH_PI_DSH_BIN` / `AIOPS_DSH_PI_PROFILE` | SDK auto-triage worker | Path to a dsh-pi build exposing `dsh-pi sdk` / `--profile sdk`; profile defaults to `sdk` |
+| `AIOPS_DSH_PI_DSH_HOME` | SDK auto-triage worker | Explicit writable home required by the Python SDK handshake; dsh-pi still owns its private data directory for sessions/credentials |
+| `AIOPS_DSH_PI_PROVIDER` / `AIOPS_DSH_PI_MODEL` | SDK auto-triage worker | Provider/model route, e.g. `opencode-go` / `deepseek-v4.1-flash` matching the configured dsh-pi profile |
+| `AIOPS_DSH_PI_PATCHES` | SDK auto-triage worker | Optional comma-separated caller patch overlays forwarded to the SDK launch |
+| `AIOPS_DSH_PI_REASONING_EFFORT` / `AIOPS_DSH_PI_MAX_TOKENS` | SDK auto-triage worker | Optional SDK route/output controls |
+| `AIOPS_TRIAGE_API_URL` | Host auto-triage worker | Incident API base URL (falls back to `AIOPS_API_URL` / `AIOPS_INCIDENT_API_URL`) |
+| `AIOPS_TRIAGE_POLL_INTERVAL_SECONDS` / `AIOPS_TRIAGE_MAX_AGE_SECONDS` | Host auto-triage worker | Poll interval (default 15s, min 0.5s) and max age for automatic pickup (default 3600s, min 60s) |
+| `AIOPS_TRIAGE_STATE_DB` | Host auto-triage worker | Local SQLite state for idempotent stages and notification retries (default: `triage_state.db` under the repository `data/` directory) |
+| `AIOPS_TRIAGE_NOTIFICATION_CHANNEL` | Host auto-triage worker | Escalation/approval channel, e.g. `feishu`; falls back to `AIOPS_NOTIFICATION_CHANNEL` |
+| `AIOPS_TRIAGE_EXECUTE_ACTIONS` | Host auto-triage worker | Allow policy-approved low-risk remediation through the Action Wrapper; default `true` |
 | `AIOPS_OPENCLAW_BASE_URL` / `AIOPS_OPENCLAW_API_KEY` | OpenClaw adapter | Separate `ops-agent` credentials; never model-controlled |
 | `AIOPS_OPENCLAW_AGENT_ID` / `AIOPS_OPENCLAW_RESPONSES_PATH` | OpenClaw adapter | Default `ops-agent` and `/v1/responses`; verify against deployed version |
 | `AIOPS_OPENCLAW_TIMEOUT_SECONDS` / `AIOPS_OPENCLAW_MAX_RESPONSE_BYTES` | OpenClaw adapter | Bounded call and response |
@@ -747,6 +758,66 @@ permission and the incident is in `AI_ANALYZING` (`--advance` performs
 `RECEIVED -> REMEDIATING -> AI_ANALYZING`). `--notify` sends a generic
 diagnosis/approval message through the configured notification-hub and never
 executes host scripts.
+
+### Auto-triage worker (dsh-pi SDK + Feishu escalation)
+
+`python -m aiops.triage_worker` (console script `aiops-triage-worker`) is a
+host-side daemon that closes the alert-to-handling loop without putting the
+dsh-pi runtime or credentials into the Railway control-plane container:
+
+1. Poll recent `RECEIVED` / `AI_ANALYZING` Incidents from the Incident API
+   (default every 15s; incidents older than `AIOPS_TRIAGE_MAX_AGE_SECONDS`
+   are ignored so historical backlogs are not replayed).
+2. Advance `RECEIVED -> REMEDIATING -> AI_ANALYZING` and call the DeepSeek
+   Harness Python SDK (`deepseek-harness-sdk`) with `AIOPS_DSH_PI_DSH_BIN`
+   pointing at a dsh-pi build that exposes the new `dsh-pi sdk` server and
+   `AIOPS_DSH_PI_PROFILE=sdk`. dsh-pi's launcher runs the built-in SDK profile
+   with its bundled SDK patch, mounting the dsh-pi host row (persona / rules /
+   skills), SQLite sessions and encrypted credentials, shared skill roots, and
+   the saved provider catalog; stdout carries only JSON-RPC frames while
+   diagnostics stay on stderr. The worker's prompt contains only redacted
+   incident context and the local Action catalog; `AIOPS_*` secret env vars
+   are hidden while the SDK subprocess starts. Output is validated by the
+   existing strict schema, Action whitelist, and local risk policy, including
+   optional `proposed_params`.
+3. If the local policy says `auto_executable` and the proposed action is a
+   non-read-only remediation (not `notify.send`) with schema-valid parameters,
+   execute it through the controlled Action Wrapper, report the result and
+   health check, and let the Incident close on success. Read-only,
+   notification-only, missing-parameter, or disallowed actions never execute
+   automatically.
+4. If dsh-pi fails, validation/policy rejects the output, the action fails or
+   an incident cannot be automatically fixed, transition the Incident to
+   `ESCALATED` and send a generic human-intervention notification to the
+   configured channel (set `AIOPS_TRIAGE_NOTIFICATION_CHANNEL=feishu` for the
+   Feishu channel on the existing notification-hub). Incidents awaiting human
+   approval (`AWAITING_HUMAN`) send the approval card instead, using the
+   same channel. Notification failures stay pending in the local SQLite
+   state and retry on the next poll; no notification is silently dropped.
+
+Install the optional SDK on the host worker:
+
+```bash
+uv pip install --python .venv/bin/python -e '.[triage]'
+cp deploy/triage-worker.env.example data/aiops-triage-worker.env
+chmod 600 data/aiops-triage-worker.env
+# Edit the untracked env: API URL/token, DSH home/provider/model, notification-hub.
+set -a; . data/aiops-triage-worker.env; set +a
+.venv/bin/python -m aiops.triage_worker --once
+.venv/bin/python -m aiops.triage_worker
+```
+
+Use a systemd user service or the existing host process supervisor for
+continuous operation. `AIOPS_DSH_PI_DSH_HOME` must be a writable path for the
+Python SDK (dsh-pi itself still uses its own private data directory for
+persisted sessions and encrypted credentials); `AIOPS_DSH_PI_DSH_BIN` must
+resolve to an SDK-enabled dsh-pi build whose saved provider/model route
+matches `AIOPS_DSH_PI_PROVIDER`/`AIOPS_DSH_PI_MODEL`. Because dsh-pi is a Bun
+entrypoint, the service `PATH` must include the Bun installation directory
+(as in `deploy/triage-worker.env.example`). The worker's Action Wrapper
+allowlists (`AIOPS_ALLOWED_TARGETS`, `AIOPS_LINUX_ALLOWED_HOSTS`, optional
+manifest) determine which low-risk actions may actually run; medium/high
+risk actions remain human-approved.
 
 ## Observability
 

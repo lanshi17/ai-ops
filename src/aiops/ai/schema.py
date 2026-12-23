@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any, Literal
 
 from pydantic import (
@@ -51,6 +52,7 @@ class AIDiagnosisOutput(BaseModel):
     require_human: StrictBool
     evidence: list[EvidenceItem] = Field(max_length=50)
     reasoning_summary: str = Field(min_length=1, max_length=2000)
+    proposed_params: dict[str, Any] | None = None
 
     @field_validator("confidence", mode="before")
     @classmethod
@@ -70,6 +72,19 @@ class AIDiagnosisOutput(BaseModel):
         if any(ord(char) == 127 for char in text):
             raise ValueError(f"{info.field_name} contains a control character")
         return text
+
+    @field_validator("proposed_params")
+    @classmethod
+    def validate_proposed_params(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        if value is None:
+            return None
+        try:
+            size = len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("proposed_params must be JSON-serializable") from exc
+        if size > 32768:
+            raise ValueError("proposed_params must not exceed 32 KiB")
+        return value
 
 
 def validate_ai_output(
@@ -97,4 +112,4 @@ def validate_ai_output(
             "AI output incident_id does not match the requested incident",
             details={"expected": expected_incident_id},
         )
-    return model.model_dump(mode="json")
+    return model.model_dump(mode="json", exclude_none=True)

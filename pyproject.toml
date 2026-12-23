@@ -32,6 +32,9 @@ dev = [
 browser = [
   "playwright>=1.40",
 ]
+triage = [
+  "deepseek-harness-sdk==0.3.0rc2",
+]
 
 [project.scripts]
 aiops-incident-api = "aiops.main:run"
@@ -43,6 +46,7 @@ aiops-machine-heartbeat = "aiops.machine_heartbeat:heartbeat_main"
 aiops-secret-scan = "aiops.secret_scan:main"
 aiops-openclaw = "aiops.ai.adapter:main"
 aiops-admin-password = "aiops.passwords:main"
+aiops-triage-worker = "aiops.triage_worker:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

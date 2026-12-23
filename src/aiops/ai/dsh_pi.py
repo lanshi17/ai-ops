@@ -49,9 +49,39 @@ def _secret_env_key(key: str) -> bool:
     )
 
 
-def build_dsh_pi_prompt(ai_input: dict[str, Any], *, allowed_actions: Sequence[str]) -> str:
+def build_dsh_pi_prompt(
+    ai_input: dict[str, Any],
+    *,
+    allowed_actions: Sequence[str],
+    action_catalog: Sequence[dict[str, Any]] | None = None,
+) -> str:
     actions = ", ".join(sorted(allowed_actions))
     context = json.dumps(ai_input, ensure_ascii=False, sort_keys=True)
+    catalog_text = ""
+    if action_catalog:
+        compact = []
+        for entry in action_catalog:
+            if not isinstance(entry, dict):
+                continue
+            compact.append(
+                {
+                    key: entry.get(key)
+                    for key in (
+                        "name",
+                        "description",
+                        "risk_level",
+                        "requires_human",
+                        "auto_execute",
+                        "read_only",
+                        "category",
+                        "schema",
+                    )
+                    if key in entry
+                }
+            )
+        catalog_text = "\nLocal action catalog (JSON Schema for each action):\n" + json.dumps(
+            compact, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        )
     return (
         "You are the local AIOps diagnosis agent running through our own dsh-pi.\n"
         "Analyze the redacted incident context below. Do not call tools, modify files, "
@@ -62,7 +92,10 @@ def build_dsh_pi_prompt(ai_input: dict[str, Any], *, allowed_actions: Sequence[s
         "must be an array of {kind, ref}; risk_level one of low/medium/high/critical; "
         "proposed_action must be one of the locally registered actions: "
         + actions
-        + ".\nIncident context JSON:\n"
+        + ". If you propose action parameters, include proposed_params as a JSON object "
+        "matching that action's schema; omit it when you cannot supply valid parameters."
+        + catalog_text
+        + "\nIncident context JSON:\n"
         + context
         + "\n"
     )
@@ -79,6 +112,7 @@ class DshPiClient:
         timeout_seconds: float = 120.0,
         max_output_bytes: int = 65536,
         allowed_actions: Sequence[str] | None = None,
+        action_catalog: Sequence[dict[str, Any]] | None = None,
         cwd: str | Path | None = None,
         env: dict[str, str] | None = None,
     ) -> None:
@@ -87,6 +121,7 @@ class DshPiClient:
         self.timeout_seconds = float(timeout_seconds)
         self.max_output_bytes = int(max_output_bytes)
         self.allowed_actions = list(allowed_actions or ())
+        self.action_catalog = list(action_catalog or ())
         self.cwd = str(cwd) if cwd is not None else None
         self.env = env
 
@@ -96,7 +131,11 @@ class DshPiClient:
     def request_diagnosis(self, ai_input: dict[str, Any]) -> dict[str, Any]:
         if not self.binary:
             raise OpenClawError("AI_UPSTREAM_ERROR", "dsh-pi binary is not configured")
-        prompt = build_dsh_pi_prompt(ai_input, allowed_actions=self.allowed_actions)
+        prompt = build_dsh_pi_prompt(
+            ai_input,
+            allowed_actions=self.allowed_actions,
+            action_catalog=self.action_catalog,
+        )
         env = dict(os.environ if self.env is None else self.env)
         secret_values = [
             value
@@ -404,6 +443,7 @@ def main(
             timeout_seconds=args.timeout or settings.dsh_pi_timeout_seconds,
             max_output_bytes=settings.dsh_pi_max_output_bytes,
             allowed_actions=registry.names(),
+            action_catalog=registry.describe(),
         )
     adapter = OpenClawAdapter(client, registry=registry, settings=settings)
     try:

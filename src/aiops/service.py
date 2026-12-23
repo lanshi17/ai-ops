@@ -1565,6 +1565,13 @@ class IncidentService:
             )
             next_status = REMEDIATING
         else:
+            proposed_params = policy.output.get("proposed_params")
+            bound_params = proposed_params if isinstance(proposed_params, dict) else None
+            bound_hash = (
+                params_hash(bound_params)
+                if bound_params is not None
+                else UNBOUND_PARAMS_HASH
+            )
             transition_event = self._apply_transition(
                 incident,
                 AWAITING_HUMAN,
@@ -1580,8 +1587,8 @@ class IncidentService:
                 incident,
                 approval_id=None,
                 approved_action=policy.output["proposed_action"],
-                approved_params_hash=UNBOUND_PARAMS_HASH,
-                approved_params=None,
+                approved_params_hash=bound_hash,
+                approved_params=bound_params,
                 expires_at=now + DEFAULT_APPROVAL_TTL,
             )
             next_status = AWAITING_HUMAN
