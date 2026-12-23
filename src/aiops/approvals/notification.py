@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -12,6 +13,12 @@ from ..security import redact_data, redact_text
 
 MAX_CONTENT = 4800
 MAX_METADATA_BYTES = 4000
+
+
+def dashboard_incident_url(dashboard_url: str, incident_id: str) -> str:
+    """Stable deep link to a single Incident detail page."""
+
+    return dashboard_url.rstrip("/") + "/incidents/" + quote(str(incident_id), safe="")
 
 
 def _severity_level(severity: str) -> str:
@@ -82,7 +89,7 @@ def build_approval_notification(
     if remediation_result is None:
         remediation_result = "see incident timeline"
     fix_summary = _short(remediation_result, 500)
-    link = dashboard_url.rstrip("/") + f"/#incident/{incident_id}"
+    link = dashboard_incident_url(dashboard_url, incident_id)
     title = f"[AIOps 审批] {severity} {alert_name} · {incident_id}"[:200]
     lines = [
         f"Incident: {incident_id}",
@@ -174,7 +181,7 @@ def build_triage_escalation_notification(
         128,
     )
     risk = _short(diagnosis.get("risk_level") or "unknown", 32)
-    link = dashboard_url.rstrip("/") + f"/#incident/{incident_id}"
+    link = dashboard_incident_url(dashboard_url, incident_id)
     lines = [
         f"Incident: {incident_id}",
         f"告警: {alert_name}",

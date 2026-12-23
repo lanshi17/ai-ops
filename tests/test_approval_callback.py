@@ -672,7 +672,7 @@ def test_notification_template_and_hub_client_compatibility():
     assert "node-1" in content
     assert "service.restart" in content
     assert approval["approved_params_hash"] in content
-    assert "https://aiops.example.invalid/dashboard/#incident/INC-2026-NOTIFY" in content
+    assert "https://aiops.example.invalid/dashboard/incidents/INC-2026-NOTIFY" in content
     assert "supersecretvalue" not in content
     assert "must-not-leak" not in content
     assert "REDACTED" in content
@@ -768,7 +768,7 @@ def test_generic_notification_hub_payload_omits_action_callback_fields():
     assert "actions" not in payload
     assert "action_ttl_seconds" not in payload
     assert "callback_url" not in payload
-    assert "https://aiops.example.invalid/dashboard/#incident/INC-2026-GENERIC" in payload["content"]
+    assert "https://aiops.example.invalid/dashboard/incidents/INC-2026-GENERIC" in payload["content"]
 
     seen = []
 

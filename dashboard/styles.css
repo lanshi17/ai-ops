@@ -128,7 +128,8 @@ button svg {
 }
 
 input,
-select {
+select,
+textarea {
   width: 100%;
   min-width: 0;
   height: 36px;
@@ -142,6 +143,13 @@ select {
   transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
+textarea {
+  min-height: 88px;
+  padding: 10px 12px;
+  line-height: 19px;
+  resize: vertical;
+}
+
 input::placeholder {
   color: var(--n-450);
   opacity: 1;
@@ -153,7 +161,8 @@ select:hover {
 }
 
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   border-color: var(--primary);
   outline: 2px solid rgb(91 88 255 / 0.24);
   outline-offset: 1px;
@@ -206,6 +215,18 @@ input[type="datetime-local"] {
 }
 
 /* Administrator login */
+.auth-loading {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+  background: var(--canvas);
+  color: var(--n-550);
+  font-size: 13px;
+  line-height: 19px;
+  text-align: center;
+}
+
 .login-view {
   display: grid;
   place-items: center;
@@ -328,12 +349,32 @@ input[type="datetime-local"] {
   white-space: nowrap;
 }
 
+.brand-title {
+  margin: 0;
+  color: var(--n-950);
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
 .brand-copy p {
   margin: 1px 0 0;
   color: var(--n-550);
   font-size: 12px;
   line-height: 16px;
   letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.brand-copy .brand-title {
+  margin: 0;
+  color: var(--n-950);
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
   white-space: nowrap;
 }
 
@@ -618,13 +659,70 @@ main {
   margin-bottom: 24px;
 }
 
-.panel-heading h2 {
+.panel-heading h1,
+.panel-heading h2,
+.page-title {
   margin: 0;
   color: var(--n-950);
   font-size: 20px;
   line-height: 30px;
   font-weight: 600;
   letter-spacing: 0.5px;
+}
+
+.section-title {
+  margin: 0 0 12px;
+  color: var(--n-900);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+}
+
+.page-toolbar {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--n-700);
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.back-link:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid var(--line-300);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--n-900);
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.button-link:hover {
+  border-color: #c9cfdb;
+  background: var(--surface);
 }
 
 .panel-caption {
@@ -667,6 +765,11 @@ main {
 }
 
 .detail-heading h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-heading h1 {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -722,7 +825,8 @@ main {
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   width: 100%;
 }
 
@@ -764,6 +868,31 @@ main {
 .action-row .meta {
   color: var(--n-450);
   font-size: 13px;
+}
+
+.action-forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.handling-form {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 18px;
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.handling-form h3 {
+  margin: 0;
+}
+
+.handling-form button {
+  justify-self: start;
 }
 
 .form-section {
@@ -973,6 +1102,8 @@ main {
   letter-spacing: inherit;
   text-align: left;
   white-space: normal;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .row-link:hover {
@@ -1366,6 +1497,10 @@ main {
   margin: 0;
 }
 
+.section-toolbar .section-title {
+  margin: 0;
+}
+
 .section-toolbar-actions {
   display: flex;
   align-items: center;
@@ -1494,6 +1629,10 @@ main {
   .detail-columns {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
+  }
+
+  .action-forms {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .detail-columns > .detail-subsection {
@@ -1658,10 +1797,6 @@ main {
   .platform-audit-table th:nth-child(6),
   .platform-audit-table td:nth-child(6) {
     display: none;
-  }
-
-  .detail-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .pagination-summary {

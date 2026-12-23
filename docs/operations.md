@@ -19,7 +19,7 @@ certificates or secret stores still require explicit authorization under
 | AI diagnosis adapters | `src/aiops/ai/` | Redacted context, OpenResponses or local dsh-pi subprocess, schema and local risk policy |
 | Approval integration | `src/aiops/approvals/` | notification-hub payload, callback normalization |
 | StackStorm packs | `stackstorm/packs/aiops`, `stackstorm/packs/ops_ai` | Rules, actions and Orquesta workflows |
-| Dashboard | `dashboard/`, served at `/dashboard/` | Incident center, machine center/registration, approval cards, audit view |
+| Dashboard | `dashboard/`, served at `/dashboard/` | Multi-page static app: login, incidents list/detail, machines list/detail, users, audit; clean detail routes |
 | PostgreSQL migration | `migrations/postgres/0001_initial.sql`, `0002_multi_user_machines.sql`, `0003_machine_scope.sql` | Incident/event/approval/idempotency/callback plus users/tokens/machine-scope/machines/inventory/platform-audit tables |
 | Compose / Railway | `deploy/docker-compose.yml`, `railway.json`, `deploy/entrypoint.sh` | Incident API + PostgreSQL control plane; `lanshi-dev`/`lab` push reports/heartbeats; runners remain separate |
 
@@ -116,12 +116,30 @@ and password. The browser receives only an `HttpOnly`/`SameSite=Lax` session
 cookie; it does not store an API token. API docs are at `/docs`; health is
 `/health`; Prometheus text metrics are at `/metrics`.
 
+Dashboard routes are intentionally split per view:
+
+| Route | View |
+| --- | --- |
+| `/dashboard/` | Administrator password login; authenticated visitors go to incidents |
+| `/dashboard/incidents/` | Incident list and filters |
+| `/dashboard/incidents/{incident_id}` | Incident alert/log payload, timeline, approvals, AI/resolution and handling forms |
+| `/dashboard/machines/` | Machine list and registration |
+| `/dashboard/machines/{machine_id}` | Machine inventory, runtime/secret findings, history/diff, scripts and Actions |
+| `/dashboard/users/` | Admin-only user management and platform audit |
+| `/dashboard/audit/` | Audit event query |
+
+Notification links use `/dashboard/incidents/{incident_id}`. Legacy
+`/dashboard/#incident/{incident_id}` links redirect through the login page to
+the same detail route after authentication.
+
 Optional Dashboard browser E2E coverage starts its own temporary API/SQLite
 database with a configured administrator hash, seeds a synthetic machine report
-and Incident, then drives headless Chromium through password login/logout, machine detail
-(scripts/runtime/masked secrets/notes/actions), script filtering, alert detail,
-acknowledge, and manual close (including API-side CLOSED/operator/note/timeline
-assertions). It automatically skips when Playwright/Chromium is unavailable:
+and Incident, then drives headless Chromium through password login/logout,
+multi-page navigation, machine detail (scripts/runtime/masked secrets/notes/
+actions), script filtering, Incident detail logs and handling forms,
+acknowledge, manual close, legacy `#incident/{id}` redirect, admin users and
+audit query (including API-side CLOSED/operator/note/timeline assertions). It
+automatically skips when Playwright/Chromium is unavailable:
 
 ```bash
 uv pip install --python .venv/bin/python -e '.[browser]'
@@ -526,15 +544,16 @@ is idempotent; existing SQLite databases get the new table automatically via
 
 Incident detail in the Dashboard shows the raw `alert` audit payload (including
 script-audit path/unit/reason/recommended action metadata), a “查看机器详情”
-button when `machine_id` is present, and for non-terminal Incidents
-(`CLOSED`/`SUPPRESSED` hide the controls) buttons for “确认告警” and “人工关闭”.
-Acknowledge calls `POST /api/v1/incidents/{id}/ack` with a unique request ID
-and optional note; manual close calls `/resolve` with `manual_close=true`, a
+link when `machine_id` is present, and for non-terminal Incidents
+(`CLOSED`/`SUPPRESSED` hide/disable the action forms) explicit
+“确认告警”/“人工关闭” handling forms. Acknowledge calls
+`POST /api/v1/incidents/{id}/ack` with a unique request ID and optional
+disposition note; manual close calls `/resolve` with `manual_close=true`, a
 required operator-entered disposition note, and the note recorded in both
-timeline input and resolution. User tokens use their authenticated username
-automatically; the legacy service token prompts for an operator identity. The
-Dashboard actions only record human decisions in Incident API — they do not
-remediate the host, rotate credentials, or alter scripts/systemd.
+timeline input and resolution. Authenticated operators use their username
+automatically. The Dashboard actions only record human decisions in Incident
+API — they do not remediate the host, rotate credentials, or alter
+scripts/systemd.
 
 For fleet liveness without rescanning scripts, run the lightweight heartbeat
 client (it only renews `last_seen_at`/online status; inventory, script counts,

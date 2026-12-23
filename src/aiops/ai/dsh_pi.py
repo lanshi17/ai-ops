@@ -21,6 +21,7 @@ from ..approvals.notification import (
     NotificationAdapter,
     NotificationError,
     NotificationHubClient,
+    dashboard_incident_url,
 )
 from ..config import Settings
 from ..errors import ApiError
@@ -229,7 +230,7 @@ def build_diagnosis_notification(
     level = "error" if severity.lower() in {"high", "critical"} else (
         "warning" if severity.lower() == "medium" else "info"
     )
-    link = dashboard_url.rstrip("/") + f"/#incident/{incident_id}"
+    link = dashboard_incident_url(dashboard_url, incident_id)
     content = "\n".join(
         [
             f"Incident: {incident_id}",

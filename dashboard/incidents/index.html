@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>故障事件中心 · Unified AIOps</title>
+  <link rel="stylesheet" href="/dashboard/styles.css">
+</head>
+<body data-page="incidents">
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <div id="auth-loading" class="auth-loading" role="status">正在验证管理员会话…</div>
+  <div id="login-view" class="login-view hidden"></div>
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar" aria-label="主导航"></aside>
+    <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
+    <div class="app-main">
+      <header id="topbar" class="topbar"></header>
+      <main id="main-content" tabindex="-1">
+        <div class="content-stack">
+          <section class="panel" aria-labelledby="incident-center-title">
+            <div class="panel-heading">
+              <div>
+                <h1 id="incident-center-title" class="page-title">故障事件中心</h1>
+                <p class="panel-caption">按服务、等级、状态和时间定位故障；点击 Incident 进入详情查看日志、时间线并人工处置。</p>
+              </div>
+            </div>
+
+            <form id="filters" class="filters" aria-label="筛选 Incident">
+              <label class="field field-wide">Service <input id="filter-service" name="service" type="text" autocomplete="off"></label>
+              <label class="field">Severity
+                <select id="filter-severity" name="severity">
+                  <option value="">全部</option>
+                  <option value="critical">critical</option>
+                  <option value="high">high</option>
+                  <option value="medium">medium</option>
+                  <option value="low">low</option>
+                  <option value="info">info</option>
+                </select>
+              </label>
+              <label class="field">Status
+                <select id="filter-status" name="status">
+                  <option value="">全部</option>
+                  <option value="RECEIVED">RECEIVED</option>
+                  <option value="REMEDIATING">REMEDIATING</option>
+                  <option value="VERIFYING">VERIFYING</option>
+                  <option value="AI_ANALYZING">AI_ANALYZING</option>
+                  <option value="AWAITING_HUMAN">AWAITING_HUMAN</option>
+                  <option value="CLOSED">CLOSED</option>
+                  <option value="ESCALATED">ESCALATED</option>
+                  <option value="FAILED">FAILED</option>
+                  <option value="SUPPRESSED">SUPPRESSED</option>
+                </select>
+              </label>
+              <label class="field field-wide">Fingerprint <input id="filter-fingerprint" name="fingerprint" type="text" autocomplete="off"></label>
+              <label class="field">Machine
+                <select id="filter-machine" name="machine_id">
+                  <option value="">全部</option>
+                </select>
+              </label>
+              <label class="field">From <input id="filter-from" name="from" type="datetime-local"></label>
+              <label class="field">To <input id="filter-to" name="to" type="datetime-local"></label>
+              <div class="filter-actions">
+                <button type="submit">查询</button>
+              </div>
+            </form>
+
+            <p id="status-message" class="status-message" role="status"></p>
+            <div class="table-wrap">
+              <table class="data-table incident-table">
+                <caption class="sr-only">Incident 列表</caption>
+                <thead>
+                  <tr>
+                    <th>Incident ID</th>
+                    <th>状态</th>
+                    <th>等级</th>
+                    <th>Service</th>
+                    <th>Target</th>
+                    <th>Machine</th>
+                    <th>重复</th>
+                    <th>创建时间</th>
+                  </tr>
+                </thead>
+                <tbody id="incident-rows"></tbody>
+              </table>
+            </div>
+            <div id="pagination" class="pagination"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/dashboard/app.js"></script>
+</body>
+</html>

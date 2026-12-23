@@ -18,7 +18,7 @@
 - **自动运维分诊 Worker**：`python -m aiops.triage_worker`（可选 `[triage]` 安装 `deepseek-harness-sdk`）轮询新告警，进入 `AI_ANALYZING` 后通过 DeepSeek Harness Python SDK 调用 `dsh-pi --profile sdk`（dsh-pi 内置 SDK patch 挂载其 persona/rules/skills、SQLite 会话与加密凭据、保存的 provider 目录）诊断；仅允许本地策略判定 `auto_executable` 的参数化非只读动作通过受控 Action Wrapper 执行并验证恢复。dsh-pi 失败、策略/参数拒绝、动作失败或只读/需审批建议会转 `ESCALATED`/`AWAITING_HUMAN`，通过 notification-hub 的指定渠道（可设 `feishu`）发送人工介入/审批通知；本地 SQLite 状态保证幂等与失败重试，不把 dsh-pi 凭据放入 Railway 控制面。
 - **人工审批回调与通知**：notification-hub 通知模板、可选 `actions + callback_url` 绑定、HMAC-SHA256 签名/时间窗/过期/幂等/绑定校验；confirm/cancel 映射 approve/reject，支持 takeover 与 close。Railway 现有 MagicPush 网关使用通用 `/notify` 契约（`AIOPS_NOTIFICATION_ACTIONS_ENABLED=false`，消息内 Dashboard 链接审批），已用真实诊断消息验证 `delivered=true`。
 - **StackStorm Pack**：`aiops`（Incident/动作/审批/Rules/Orquesta workflows）与 `ops_ai`（`ops_ai.openclaw_diagnose`），含契约 JSON Schema。
-- **Incident Dashboard**：管理员账号密码登录与 `HttpOnly` 会话 Cookie（无页面 API Token 输入、无 `sessionStorage`、无页面 Token 管理），故障中心、机器中心/筛选与注册、机器详情（脚本/runtime/脱敏凭据/Action 目录）、时间线、审批卡片、AI 摘要与审计查询、管理员用户管理面板；Incident 详情展示 alert 审计载荷、机器跳转、“确认告警”与“人工关闭（必填说明）”操作，终态不显示可用操作；已拒绝/过期/非待审批动作不显示为可执行。
+- **Incident Dashboard**：管理员账号密码登录与 `HttpOnly` 会话 Cookie（无页面 API Token 输入、无 `sessionStorage`、无页面 Token 管理）；按页面拆分路由：`/dashboard/`（登录）、`/dashboard/incidents/`（故障列表）、`/dashboard/incidents/{id}`（Incident 日志/审批/人工处置表单）、`/dashboard/machines/`、`/dashboard/machines/{id}`、`/dashboard/users/`、`/dashboard/audit/`。通知链接直达 `/dashboard/incidents/{id}`，同时兼容旧的 `#incident/{id}` 登录后重定向；详情页展示告警载荷、时间线、审批卡片、AI 摘要/恢复记录、机器跳转，以及带说明输入的“确认告警”和“人工关闭（必填说明）”表单；终态隐藏表单；已拒绝/过期/非待审批动作不显示为可执行。
 - **部署与治理**：`deploy/docker-compose.yml`（Incident API + PostgreSQL）、Dockerfile、`railway.json` + `deploy/entrypoint.sh`（Railway Docker 构建、自动迁移、`$PORT` 监听、`DATABASE_URL`/`AIOPS_DATABASE_URL` 兼容）、`lanshi-dev`/`lab` 机器示例、StackStorm/OpenClaw/notification-hub 集成说明与迁移脚本。
 - **子容器本地 agent**：`deploy/agent/` 提供本地子容器示例（复用应用镜像）：本地 env 文件提供机器 ID/API URL/Token，独立 `data/agent-config/` 目录只读挂载清单/策略（不挂载父容器密钥目录）、脚本 roots 与 systemd/cron；`python -m aiops.machine_agent` 循环执行盘点/脱敏扫描/快照上报与心跳，输出单行脱敏 JSON 事件、不打印 Token；常驻 Compose 示例使用 `restart: unless-stopped`、禁用父镜像 HTTP healthcheck、JSON 日志轮转（10m×3）；不执行脚本/高风险 Action、不挂载 Docker socket、不使用 privileged。
 
@@ -31,7 +31,7 @@
 | `src/aiops/` | Incident API、Action Wrapper、Runners、AI Adapter、审批/回调、事件接入与迁移工具 |
 | `tests/` | 正向/负向契约测试、并发去重、签名/过期/幂等、重启恢复与 PostgreSQL 集成测试 |
 | `migrations/postgres/` | PostgreSQL 初始迁移（可重复执行） |
-| `dashboard/` | 轻量 Incident Dashboard 静态应用（由 API 在 `/dashboard/` 托管） |
+| `dashboard/` | 轻量多页 Incident Dashboard 静态应用（登录、故障列表/详情、机器列表/详情、用户、审计；由 API 在 `/dashboard/` 托管并提供详情深链路由） |
 | `stackstorm/packs/` | StackStorm `aiops` 与 `ops_ai` Pack（actions/rules/workflows/schemas） |
 | `deploy/` | Compose、Dockerfile、环境变量示例、机器注册/脚本清单示例与 StackStorm 集成说明 |
 | `railway.json` | Railway Dockerfile builder、`/health` 健康检查与失败重启策略 |

@@ -151,57 +151,94 @@ def test_dashboard_assets_and_serving(client):
     page = client.get("/dashboard/")
     assert page.status_code == 200
     html = page.text
-    for expected in (
-        "故障事件中心",
-        "机器中心",
-        "机器详情",
-        "脱敏凭据扫描",
-        "不可读文件与重复组",
-        "时间线",
-        "告警/审计载荷",
-        "审批卡片",
-        "审计查询",
-        "incident-rows",
-        "machine-rows",
-        "filter-machine",
-        "machine-detail-panel",
-        "machine-script-rows",
-        "machine-action-rows",
-        "machine-runtime-findings",
-        "machine-secret-findings",
-        "machine-inventory-notes",
-        "盘点上报历史",
-        "machine-history-total",
-        "machine-history-rows",
-        "快照差异",
-        "machine-diff",
-        "管理员登录",
-        "login-view",
-        "login-form",
-        "login-username",
-        "login-password",
-        "login-message",
-        "logout-button",
-        "用户管理",
-        "user-admin-panel",
-        "user-admin-summary",
-        "user-create-form",
-        "user-rows",
-        "platform-audit-panel",
-        "platform-audit-rows",
-        "platform-audit-refresh",
-        "incident-actions",
-        "alert-payload",
-        "audit-rows",
-        "app.js",
-        "styles.css",
-    ):
-        assert expected in html
-    lowered_html = html.lower()
-    assert "token" not in lowered_html
-    assert "api-token" not in lowered_html
-    assert "sessionstorage" not in lowered_html
-    assert "token=" not in lowered_html
+    assert 'data-page="login"' in html
+    assert "login-view" in html
+    assert "/dashboard/app.js" in html
+    assert "/dashboard/styles.css" in html
+
+    pages = {
+        "/dashboard/incidents/": (
+            "故障事件中心",
+            "incident-rows",
+            "filter-machine",
+            "status-message",
+            "pagination",
+            'data-page="incidents"',
+        ),
+        "/dashboard/incidents/INC-2026-TEST": (
+            "Incident 详情",
+            "告警/审计载荷（日志）",
+            "人工处置",
+            "detail-title",
+            "detail-status-badge",
+            "detail-summary",
+            "alert-payload",
+            "incident-actions",
+            "timeline",
+            "approvals",
+            "ack-form",
+            "ack-note",
+            "close-form",
+            "close-note",
+            "handling-form",
+            "ai-diagnosis",
+            "resolution",
+            "detail-message",
+            'data-page="incident"',
+        ),
+        "/dashboard/machines/": (
+            "机器中心",
+            "machine-rows",
+            "machine-form",
+            "refresh-machines",
+            'data-page="machines"',
+        ),
+        "/dashboard/machines/ui-host": (
+            "机器详情",
+            "machine-detail-title",
+            "machine-runtime-findings",
+            "machine-secret-findings",
+            "machine-inventory-notes",
+            "脱敏凭据扫描",
+            "不可读文件与重复组",
+            "盘点上报历史",
+            "machine-history-total",
+            "machine-history-rows",
+            "快照差异",
+            "machine-diff",
+            "machine-script-rows",
+            "machine-action-rows",
+            'data-page="machine"',
+        ),
+        "/dashboard/users/": (
+            "用户管理",
+            "user-admin-panel",
+            "user-admin-summary",
+            "user-create-form",
+            "user-rows",
+            "platform-audit-panel",
+            "platform-audit-rows",
+            "platform-audit-refresh",
+            'data-page="users"',
+        ),
+        "/dashboard/audit/": (
+            "审计查询",
+            "audit-form",
+            "audit-rows",
+            "audit-message",
+            'data-page="audit"',
+        ),
+    }
+    for path, expected_items in pages.items():
+        response = client.get(path)
+        assert response.status_code == 200, path
+        for expected in expected_items:
+            assert expected in response.text, (path, expected)
+        lowered = response.text.lower()
+        assert "token" not in lowered
+        assert "api-token" not in lowered
+        assert "sessionstorage" not in lowered
+        assert "token=" not in lowered
 
     js = client.get("/dashboard/app.js")
     css = client.get("/dashboard/styles.css")
@@ -219,6 +256,12 @@ def test_dashboard_assets_and_serving(client):
     assert "approvalActionable" in js_text
     assert "audit/events" in js_text
     assert "auth/whoami" in js_text
+    assert "legacyHashTarget" in js_text
+    assert "/dashboard/incidents/" in js_text
+    assert "/dashboard/machines/" in js_text
+    assert "ack-form" in js_text
+    assert "close-form" in js_text
+    assert "window.location.assign" in js_text
     assert "machine_id" in js_text
     assert "/scripts?" in js_text
     assert "/actions" in js_text
@@ -269,7 +312,7 @@ def test_dashboard_frontend_blocks_non_actionable_approvals():
     script = (
         "const path=process.argv[1];"
         "global.window={};"
-        "global.document={getElementById:()=>({addEventListener(){},value:''}),addEventListener(){},createElement(){return {}}};"
+        "global.document={body:{getAttribute:()=>'login'},getElementById:()=>({addEventListener(){},value:''}),addEventListener(){},createElement(){return {}}};"
         "require(path);"
         "const gate=window.AIOPS_DASHBOARD.approvalActionable;"
         "const mutable=window.AIOPS_DASHBOARD.incidentMutable;"

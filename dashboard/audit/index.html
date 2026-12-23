@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>审计查询 · Unified AIOps</title>
+  <link rel="stylesheet" href="/dashboard/styles.css">
+</head>
+<body data-page="audit">
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <div id="auth-loading" class="auth-loading" role="status">正在验证管理员会话…</div>
+  <div id="login-view" class="login-view hidden"></div>
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar" aria-label="主导航"></aside>
+    <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
+    <div class="app-main">
+      <header id="topbar" class="topbar"></header>
+      <main id="main-content" tabindex="-1">
+        <div class="content-stack">
+          <section class="panel" aria-labelledby="audit-title">
+            <div class="panel-heading">
+              <div>
+                <h1 id="audit-title" class="page-title">审计查询</h1>
+                <p class="panel-caption">按 Incident、操作者、事件类型与阶段检索平台审计事件。</p>
+              </div>
+            </div>
+            <form id="audit-form" class="filters" aria-label="查询审计事件">
+              <label class="field">Incident ID <input id="audit-incident" type="text" autocomplete="off"></label>
+              <label class="field">Operator <input id="audit-operator" type="text" autocomplete="off"></label>
+              <label class="field">Event type <input id="audit-event-type" type="text" autocomplete="off"></label>
+              <label class="field">Stage <input id="audit-stage" type="text" autocomplete="off"></label>
+              <div class="filter-actions">
+                <button type="submit">查询审计</button>
+              </div>
+            </form>
+            <p id="audit-message" class="status-message" role="status"></p>
+            <div class="table-wrap">
+              <table class="data-table audit-table">
+                <caption class="sr-only">审计事件列表</caption>
+                <thead>
+                  <tr>
+                    <th>时间</th>
+                    <th>Incident</th>
+                    <th>Stage</th>
+                    <th>Event</th>
+                    <th>Operator</th>
+                    <th>Request</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-rows">
+                  <tr><td colspan="6" class="empty-cell">登录后查询审计事件</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/dashboard/app.js"></script>
+</body>
+</html>

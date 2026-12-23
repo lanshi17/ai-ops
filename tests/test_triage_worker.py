@@ -299,7 +299,7 @@ def test_worker_escalates_ai_recommendation_to_feishu_approval(tmp_path):
     payload = hub.sent[0]
     assert payload["channel"] == "feishu"
     assert "待审批动作: service.restart" in payload["content"]
-    assert "/dashboard/#incident/INC-2026-TRIAGE001" in payload["content"]
+    assert "/dashboard/incidents/INC-2026-TRIAGE001" in payload["content"]
     assert "actions" not in payload
     assert summary["awaiting_human"] == 1 and summary["notified"] == 1
     assert stage == "done"
@@ -664,5 +664,5 @@ def test_triage_escalation_payload_is_generic_and_redacts_secrets():
     assert payload["channel"] == "feishu"
     assert "人工介入" in payload["title"]
     assert "service.restart" in payload["content"]
-    assert "/dashboard/#incident/INC-2026-TRIAGE001" in payload["content"]
+    assert "/dashboard/incidents/INC-2026-TRIAGE001" in payload["content"]
     assert "supersecretvalue" not in json.dumps(payload)

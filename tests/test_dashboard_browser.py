@@ -333,9 +333,8 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 else None,
             )
             page.goto(base + "/dashboard/")
-            page.wait_for_load_state("networkidle")
+            page.wait_for_selector("#login-form")
             assert page.locator("#login-view").is_visible()
-            assert "hidden" in (page.locator("#app-shell").get_attribute("class") or "")
             assert page.locator("#api-token").count() == 0
             assert page.locator("#save-token").count() == 0
             assert page.locator("#user-token-panel").count() == 0
@@ -347,9 +346,6 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 "document.querySelector('#login-message').textContent.includes('登录失败')",
                 timeout=10000,
             )
-            assert page.locator("#app-shell").evaluate(
-                "node => node.classList.contains('hidden')"
-            )
             assert not any(
                 cookie["name"] == "aiops_admin_session"
                 for cookie in context.cookies()
@@ -357,13 +353,10 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
 
             page.fill("#login-password", TEST_ADMIN_PASSWORD)
             page.click("#login-submit")
+            page.wait_for_url("**/dashboard/incidents/", timeout=15000)
             page.wait_for_function(
-                "!document.querySelector('#app-shell').classList.contains('hidden')"
-                " && document.querySelector('#login-view').classList.contains('hidden')"
-                " && document.querySelector('#status-message').textContent.includes('共 1 条 Incident')"
-                " && document.querySelectorAll('#machine-rows tr').length > 0"
-                " && !document.querySelector('#user-admin-panel').classList.contains('hidden')"
-                " && document.querySelectorAll('#user-rows tr').length >= 2",
+                "document.querySelector('#status-message').textContent.includes('共 1 条 Incident')"
+                " && document.querySelectorAll('#incident-rows tr').length === 1",
                 timeout=10000,
             )
             cookies = context.cookies()
@@ -376,12 +369,24 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 "() => ({local: Object.keys(localStorage), session: Object.keys(sessionStorage)})"
             )
             assert storage == {"local": [], "session": []}
+            # The list page is a dedicated route, not a mega-page.
+            assert page.locator("#machine-rows").count() == 0
+            assert page.locator('#nav-user-admin').is_visible()
+            assert page.locator('a[data-nav="machines"]').is_visible()
 
-            assert "ui-operator" in page.locator("#user-rows").inner_text()
-            machine_row = page.locator("#machine-rows tr").first.inner_text()
-            assert "ui-host" in machine_row
-            assert "runtime 异常(1)" in machine_row and "secret 发现(1)" in machine_row
-            page.locator("#machine-rows tr").first.click()
+            page.click('a[data-nav="machines"]')
+            page.wait_for_url("**/dashboard/machines/", timeout=10000)
+            page.wait_for_function(
+                "document.querySelectorAll('#machine-rows tr').length === 1"
+                " && document.querySelector('#machine-rows').textContent.includes('ui-host')",
+                timeout=10000,
+            )
+            machine_row_text = page.locator("#machine-rows tr").first.inner_text()
+            assert "ui-host" in machine_row_text
+            assert "runtime 异常(1)" in machine_row_text
+            assert "secret 发现(1)" in machine_row_text
+            page.locator("#machine-rows tr a.row-link").first.click()
+            page.wait_for_url("**/dashboard/machines/ui-host", timeout=10000)
             page.wait_for_function(
                 "document.querySelector('#machine-detail-title').textContent.includes('ui-host')"
                 " && document.querySelectorAll('#machine-script-rows tr').length === 3"
@@ -419,37 +424,62 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 timeout=10000,
             )
 
-            page.locator("#incident-rows tr").first.click()
+            page.click('a[data-nav="incidents"]')
+            page.wait_for_url("**/dashboard/incidents/", timeout=10000)
             page.wait_for_function(
-                "document.querySelector('#detail-title').textContent.includes('RECEIVED')"
-                " && document.querySelector('#alert-payload').textContent.includes('ScriptRuntimeReferenceUncovered')",
+                "document.querySelectorAll('#incident-rows tr').length === 1",
+                timeout=10000,
+            )
+            page.locator("#incident-rows tr a.row-link").first.click()
+            page.wait_for_url(f"**/dashboard/incidents/{incident_id}", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#detail-status-badge').textContent.includes('RECEIVED')"
+                " && document.querySelector('#alert-payload').textContent.includes('ScriptRuntimeReferenceUncovered')"
+                " && !document.querySelector('#ack-form').closest('#action-forms').classList.contains('hidden')",
                 timeout=10000,
             )
             alert_text = page.locator("#alert-payload").inner_text()
             assert "/home/ops/missing.sh" in alert_text and "missing_path" in alert_text
-            actions_box = page.locator("#incident-actions")
-            assert actions_box.locator("button", has_text="查看机器详情").count() == 1
-            assert actions_box.locator("button", has_text="确认告警").count() == 1
-            assert actions_box.locator("button", has_text="人工关闭").count() == 1
+            assert page.locator("#ack-form").is_visible()
+            assert page.locator("#close-form").is_visible()
+            assert page.locator("#incident-actions a.button-link").count() == 1
             page.screenshot(path=str(screenshot_incident), full_page=True)
 
-            page.once("dialog", lambda dialog: dialog.accept("browser e2e ack note"))
-            actions_box.locator("button", has_text="确认告警").click()
+            page.fill("#ack-note", "browser e2e ack note")
+            page.click("#ack-form button[type=submit]")
             page.wait_for_function(
                 "document.querySelector('#timeline').textContent.includes('alert_acknowledged')",
                 timeout=10000,
             )
-            page.once("dialog", lambda dialog: dialog.accept("browser e2e manual close note"))
-            page.locator("#incident-actions button", has_text="人工关闭").click()
+            page.fill("#close-note", "browser e2e manual close note")
+            page.click("#close-form button[type=submit]")
             page.wait_for_function(
-                "document.querySelector('#detail-title').textContent.includes('CLOSED')"
-                " && document.querySelector('#timeline').textContent.includes('incident_closed_manually')",
+                "document.querySelector('#detail-status-badge').textContent.includes('CLOSED')"
+                " && document.querySelector('#timeline').textContent.includes('incident_closed_manually')"
+                " && document.querySelector('#action-forms').classList.contains('hidden')",
                 timeout=10000,
             )
-            assert page.locator("#incident-actions button", has_text="确认告警").count() == 0
-            assert page.locator("#incident-actions button", has_text="人工关闭").count() == 0
             assert "browser e2e manual close note" in page.locator("#resolution").inner_text()
+            assert "终态" in page.locator("#handling-hint").inner_text()
 
+            # Legacy notification hash link redirects to the specific detail page.
+            page.goto(base + f"/dashboard/#incident/{incident_id}")
+            page.wait_for_url(f"**/dashboard/incidents/{incident_id}", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#detail-status-badge').textContent.includes('CLOSED')"
+                " && document.querySelector('#alert-payload').textContent.includes('missing_path')",
+                timeout=10000,
+            )
+            assert page.locator('a.back-link').get_attribute("href") == "/dashboard/incidents/"
+
+            page.goto(base + "/dashboard/users/")
+            page.wait_for_function(
+                "document.querySelector('#user-admin-panel') && "
+                "!document.querySelector('#user-admin-panel').classList.contains('hidden')"
+                " && document.querySelectorAll('#user-rows tr').length >= 2"
+                " && document.querySelector('#user-rows').textContent.includes('ui-operator')",
+                timeout=10000,
+            )
             page.fill("#user-username", "ui-scoped")
             page.fill("#user-display-name", "UI Scoped")
             page.select_option("#user-role", "viewer")
@@ -481,6 +511,19 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 timeout=10000,
             )
             page.screenshot(path=str(screenshot_users), full_page=True)
+
+            page.goto(base + "/dashboard/audit/")
+            page.wait_for_function(
+                "document.querySelector('#audit-rows') && "
+                "document.querySelector('#audit-message').textContent.length > 0",
+                timeout=10000,
+            )
+            page.fill("#audit-incident", incident_id)
+            page.click("#audit-form button[type=submit]")
+            page.wait_for_function(
+                "document.querySelector('#audit-rows').textContent.includes('incident_closed_manually')",
+                timeout=10000,
+            )
 
             with httpx.Client(base_url=base, timeout=10, trust_env=False) as client:
                 final_incident = client.get(
@@ -528,20 +571,23 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 assert [item["machine_id"] for item in scoped_machines["items"]] == ["ui-host"]
 
             page.click("#logout-button")
-            page.wait_for_function(
-                "!document.querySelector('#login-view').classList.contains('hidden')"
-                " && document.querySelector('#app-shell').classList.contains('hidden')",
-                timeout=10000,
-            )
+            page.wait_for_url("**/dashboard/", timeout=10000)
+            page.wait_for_selector("#login-form")
             assert not any(
                 cookie["name"] == "aiops_admin_session"
                 for cookie in context.cookies()
             )
-            page.reload()
-            page.wait_for_load_state("networkidle")
-            assert page.locator("#login-view").is_visible()
-            assert page.locator("#app-shell").evaluate(
-                "node => node.classList.contains('hidden')"
+            # The notification link reported by the owner must survive logged-out login.
+            page.goto(base + f"/dashboard/#incident/{incident_id}")
+            page.wait_for_selector("#login-form")
+            page.fill("#login-username", TEST_ADMIN_USERNAME)
+            page.fill("#login-password", TEST_ADMIN_PASSWORD)
+            page.click("#login-submit")
+            page.wait_for_url(f"**/dashboard/incidents/{incident_id}", timeout=15000)
+            page.wait_for_function(
+                "document.querySelector('#detail-status-badge').textContent.includes('CLOSED')"
+                " && document.querySelector('#alert-payload').textContent.includes('missing_path')",
+                timeout=10000,
             )
             assert not console_errors, console_errors
             context.close()

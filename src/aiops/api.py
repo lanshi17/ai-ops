@@ -11,7 +11,14 @@ from typing import Any, Generator
 
 from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -1238,6 +1245,14 @@ def create_app(
     if not dashboard_dir.is_dir():
         dashboard_dir = REPO_ROOT / "dashboard"
     if dashboard_dir.is_dir():
+        @app.get("/dashboard/incidents/{incident_id}", include_in_schema=False)
+        def dashboard_incident_page(incident_id: str) -> FileResponse:
+            return FileResponse(dashboard_dir / "incident.html")
+
+        @app.get("/dashboard/machines/{machine_id}", include_in_schema=False)
+        def dashboard_machine_page(machine_id: str) -> FileResponse:
+            return FileResponse(dashboard_dir / "machine.html")
+
         app.mount(
             "/dashboard",
             StaticFiles(directory=str(dashboard_dir), html=True),

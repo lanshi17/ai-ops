@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>用户管理 · Unified AIOps</title>
+  <link rel="stylesheet" href="/dashboard/styles.css">
+</head>
+<body data-page="users">
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <div id="auth-loading" class="auth-loading" role="status">正在验证管理员会话…</div>
+  <div id="login-view" class="login-view hidden"></div>
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar" aria-label="主导航"></aside>
+    <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
+    <div class="app-main">
+      <header id="topbar" class="topbar"></header>
+      <main id="main-content" tabindex="-1">
+        <div class="content-stack">
+          <section id="forbidden-panel" class="panel hidden">
+            <h1 class="page-title">无访问权限</h1>
+            <p>用户管理仅对管理员会话开放。</p>
+            <p><a class="back-link" href="/dashboard/incidents/">返回故障事件中心</a></p>
+          </section>
+
+          <section id="user-admin-panel" class="panel" aria-labelledby="user-admin-title">
+            <div class="panel-heading">
+              <div>
+                <h1 id="user-admin-title" class="page-title">用户管理</h1>
+                <p class="panel-caption">仅管理员可见：创建/更新用户、设置角色与机器范围。</p>
+              </div>
+            </div>
+            <p id="user-admin-summary" class="status-message" role="status"></p>
+
+            <section class="form-section" aria-labelledby="user-create-title">
+              <h2 id="user-create-title" class="section-title">创建用户</h2>
+              <form id="user-create-form" class="filters" aria-label="创建用户">
+                <label class="field">用户名 <input id="user-username" type="text" placeholder="lab-operator"></label>
+                <label class="field">显示名 <input id="user-display-name" type="text"></label>
+                <label class="field">角色
+                  <select id="user-role">
+                    <option value="viewer">viewer</option>
+                    <option value="operator">operator</option>
+                    <option value="admin">admin</option>
+                  </select>
+                </label>
+                <label class="field field-wide">机器范围 <input id="user-machine-scope" type="text" placeholder="lanshi-dev, lab（留空=全部）"></label>
+                <label class="field checkbox-field"><input id="user-active" type="checkbox" checked> 启用</label>
+                <div class="filter-actions">
+                  <button type="submit">创建用户</button>
+                </div>
+              </form>
+            </section>
+            <p id="user-admin-message" class="status-message" role="status"></p>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="sr-only">用户列表</caption>
+                <thead>
+                  <tr>
+                    <th>用户名</th>
+                    <th>显示名</th>
+                    <th>角色</th>
+                    <th>机器范围</th>
+                    <th>启用</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="user-rows"></tbody>
+              </table>
+            </div>
+
+            <section id="platform-audit-panel" class="detail-subsection" aria-labelledby="platform-audit-title">
+              <div class="section-toolbar">
+                <h2 id="platform-audit-title" class="section-title">平台管理审计</h2>
+                <div class="section-toolbar-actions">
+                  <span id="platform-audit-total" class="status-message" role="status"></span>
+                  <button id="platform-audit-refresh" type="button" class="secondary">刷新审计</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table platform-audit-table">
+                  <caption class="sr-only">平台管理审计</caption>
+                  <thead>
+                    <tr>
+                      <th>时间</th>
+                      <th>操作者</th>
+                      <th>角色</th>
+                      <th>动作</th>
+                      <th>资源</th>
+                      <th>请求 ID</th>
+                    </tr>
+                  </thead>
+                  <tbody id="platform-audit-rows"></tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/dashboard/app.js"></script>
+</body>
+</html>
