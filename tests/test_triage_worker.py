@@ -680,6 +680,7 @@ def test_worker_reprocesses_ai_analyzing_after_operator_guidance(tmp_path):
     incident = _incident(
         now,
         status="AI_ANALYZING",
+        created_at=isoformat_z(now - timedelta(hours=2)),
         triage_guidance={
             "guidance": guidance,
             "operator": "oncall-a",

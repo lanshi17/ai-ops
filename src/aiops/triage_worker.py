@@ -405,13 +405,23 @@ class TriageWorker:
         return self.state.put(record)
 
     def _is_recent(self, incident: dict[str, Any], now: datetime) -> bool:
+        candidates = []
         try:
-            created = parse_datetime(incident.get("created_at"))
+            candidates.append(parse_datetime(incident.get("created_at")))
         except ValueError:
-            created = None
-        if created is None:
+            pass
+        guidance = incident.get("triage_guidance")
+        if isinstance(guidance, dict):
+            try:
+                requested = parse_datetime(guidance.get("requested_at"))
+                if requested is not None:
+                    candidates.append(requested)
+            except ValueError:
+                pass
+        if not candidates:
             return False
-        return (now - as_utc(created)).total_seconds() <= self.settings.triage_max_age_seconds
+        latest = max(as_utc(item) for item in candidates)
+        return (now - latest).total_seconds() <= self.settings.triage_max_age_seconds
 
     def _error_summary(self, message: str) -> str:
         token = self.settings.api_token or ""
