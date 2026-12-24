@@ -19,6 +19,7 @@ from fastapi.responses import (
     PlainTextResponse,
     RedirectResponse,
     Response,
+    StreamingResponse,
 )
 from fastapi.staticfiles import StaticFiles
 from jsonschema import Draft202012Validator
@@ -77,6 +78,7 @@ from .schemas import (
     JobCreate,
     JobFailRequest,
     JobHeartbeatRequest,
+    JobLogCreate,
     KnowledgeEntryCreate,
     MachineCreate,
     MachineUpdate,
@@ -95,10 +97,12 @@ from .security import (
     constant_time_equal,
     isoformat_z,
     new_request_id,
+    parse_datetime,
     verify_callback_signature,
 )
 from .service import IncidentService
 from .secrets import BreakGlassService, SecretReferenceService
+from .stream import StreamService
 from .watchdog import WatchdogService
 
 logger = logging.getLogger("aiops.api")
@@ -1296,6 +1300,111 @@ def create_app(
         if job.get("machine_id"):
             _require_machine_access(principal, job["machine_id"])
         return jobs.cancel_job(job_id, payload.reason if payload else None)
+
+    @app.get("/api/v1/jobs/{job_id}/logs")
+    def list_job_logs(
+        job_id: str,
+        principal: Principal = Depends(authenticate),
+        after_id: int = Query(default=0, ge=0),
+        limit: int = Query(default=200, ge=1, le=500),
+        jobs: JobService = Depends(get_job_service),
+    ) -> dict[str, Any]:
+        job = jobs.get_job(job_id)
+        if job.get("machine_id"):
+            _require_machine_access(principal, job["machine_id"])
+        return jobs.list_logs(job_id, after_id=after_id, limit=limit)
+
+    @app.post("/api/v1/jobs/{job_id}/logs")
+    def append_job_log(
+        job_id: str,
+        payload: JobLogCreate,
+        principal: Principal = Depends(authenticate),
+        jobs: JobService = Depends(get_job_service),
+    ) -> JSONResponse:
+        require_role(principal, "operator")
+        job = jobs.get_job(job_id)
+        if job.get("machine_id"):
+            _require_machine_access(principal, job["machine_id"])
+        log = jobs.append_job_log(job_id, payload)
+        return JSONResponse(status_code=201, content=log)
+
+    @app.get("/api/v1/incidents/{incident_id}/job-logs")
+    def list_incident_job_logs(
+        incident_id: str,
+        principal: Principal = Depends(authenticate),
+        after_id: int = Query(default=0, ge=0),
+        limit: int = Query(default=200, ge=1, le=500),
+        api: IncidentService = Depends(get_service),
+        jobs: JobService = Depends(get_job_service),
+    ) -> dict[str, Any]:
+        _get_scoped_incident(principal, api, incident_id)
+        return jobs.list_incident_logs(incident_id, after_id=after_id, limit=limit)
+
+    @app.get("/api/v1/events/stream")
+    async def events_stream(
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
+        since: datetime | None = Query(default=None),
+        lookback_seconds: int = Query(default=30, ge=0, le=300),
+        once: bool = Query(default=False),
+        poll_seconds: float = Query(default=1.0, ge=0.05, le=10),
+        max_seconds: float | None = Query(default=None, ge=0.1, le=120),
+        limit: int = Query(default=200, ge=1, le=500),
+        incident_id: str | None = Query(default=None),
+        machine_id: str | None = Query(default=None),
+    ) -> StreamingResponse:
+        if machine_id:
+            _require_machine_access(principal, machine_id)
+        if incident_id:
+            scope_session = request.app.state.session_factory()
+            try:
+                _get_scoped_incident(
+                    principal,
+                    IncidentService(
+                        scope_session,
+                        request.app.state.settings,
+                        metrics=request.app.state.metrics,
+                        registry=request.app.state.registry,
+                    ),
+                    incident_id,
+                )
+            finally:
+                scope_session.close()
+        effective_since = since
+        if effective_since is None and last_event_id:
+            try:
+                effective_since = parse_datetime(last_event_id.strip())
+            except ValueError:
+                effective_since = None
+        service = StreamService(request.app.state.session_factory)
+
+        async def _generate():
+            async for event in service.event_stream(
+                since=effective_since,
+                lookback_seconds=lookback_seconds,
+                once=once,
+                poll_seconds=poll_seconds,
+                max_seconds=max_seconds,
+                limit=limit,
+                incident_id=incident_id,
+                machine_id=machine_id,
+                machine_scope=_machine_scope(principal),
+            ):
+                data = json.dumps(event, ensure_ascii=False, sort_keys=True)
+                cursor = str(event.get("cursor") or "")
+                yield f"id: {cursor}\nevent: {event['type']}\ndata: {data}\n\n"
+            yield ": stream-end\n\n"
+
+        return StreamingResponse(
+            _generate(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     # ---------------------------------------------------------------- maintenance windows
 

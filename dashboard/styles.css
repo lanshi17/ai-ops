@@ -568,6 +568,28 @@ input[type="datetime-local"] {
   min-width: 0;
 }
 
+.realtime-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--n-100);
+  color: var(--n-600);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.realtime-status[data-state="online"] {
+  background: #e6f6ec;
+  color: #1d6b3f;
+}
+
+.realtime-status[data-state="offline"] {
+  background: #fff1f0;
+  color: #a23a32;
+}
+
 .identity {
   position: relative;
   display: inline-block;

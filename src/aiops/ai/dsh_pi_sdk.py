@@ -145,6 +145,9 @@ class DshPiSdkClient:
         self._harness: Any | None = None
         self._harness_route: tuple[str, str] | None = None
         self._lock = threading.Lock()
+        self.last_route: tuple[str, str] | None = None
+        self.last_fallback_used = False
+        self.last_usage: dict[str, int] | None = None
 
     def _build_harness(self) -> Any:
         if not self.dsh_home:
@@ -267,12 +270,19 @@ class DshPiSdkClient:
             action_catalog=self.action_catalog,
         )
         with self._lock:
+            self.last_route = None
+            self.last_fallback_used = False
+            self.last_usage = None
             for index, (provider, model) in enumerate(self._routes):
                 self.provider = provider
                 self.model = model
                 try:
                     result = self._run_harness(prompt)
-                    return self._diagnosis_from_result(result)
+                    output = self._diagnosis_from_result(result)
+                    self.last_route = (provider, model)
+                    self.last_fallback_used = index > 0
+                    self.last_usage = _extract_usage(getattr(result, "usage", None))
+                    return output
                 except OpenClawError as exc:
                     if index + 1 >= len(self._routes):
                         raise
@@ -287,3 +297,36 @@ class DshPiSdkClient:
                         next_model,
                     )
             raise OpenClawError("AI_UPSTREAM_ERROR", "No dsh-pi model route configured")
+
+
+def _extract_usage(usage: Any) -> dict[str, int] | None:
+    if usage is None:
+        return None
+    if isinstance(usage, dict):
+        source: dict[str, Any] = usage
+    else:
+        source = {
+            key: getattr(usage, key)
+            for key in (
+                "input_tokens",
+                "output_tokens",
+                "prompt_tokens",
+                "completion_tokens",
+                "total_tokens",
+            )
+            if hasattr(usage, key)
+        }
+    input_tokens = source.get("input_tokens", source.get("prompt_tokens", 0))
+    output_tokens = source.get("output_tokens", source.get("completion_tokens", 0))
+    total_tokens = source.get("total_tokens", 0)
+    try:
+        numbers = {
+            "input_tokens": max(0, int(input_tokens or 0)),
+            "output_tokens": max(0, int(output_tokens or 0)),
+            "total_tokens": max(0, int(total_tokens or 0)),
+        }
+    except (TypeError, ValueError):
+        return None
+    if not any(numbers.values()):
+        return None
+    return numbers

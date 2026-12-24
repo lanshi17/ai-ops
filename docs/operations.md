@@ -22,7 +22,8 @@ certificates or secret stores still require explicit authorization under
 | Dashboard | `dashboard/`, served at `/dashboard/` | Multi-page static app: login, incidents list/detail, machines list/detail, users, audit; clean detail routes |
 | Platform jobs/watchdog | `src/aiops/jobs.py`, `src/aiops/watchdog.py`, `src/aiops/runbook.py`, `src/aiops/maintenance.py` | Lease-based Job dispatch/claim, deterministic Runbook routing, maintenance windows, offline/approval/stalled watchdog |
 | Lifecycle modules | `src/aiops/automation.py`, `src/aiops/catalog.py`, `src/aiops/changes.py`, `src/aiops/knowledge.py`, `src/aiops/secrets.py`, `src/aiops/ai/context_collector.py` | Cron schedules + canary batch rollouts, asset/service catalog & drift, change tracking + rollback metadata, postmortems/KB, secret-reference metadata + break-glass audit, read-only diagnostic context collector |
-| PostgreSQL migration | `migrations/postgres/0001_initial.sql` … `0010_p2_governance.sql` | Incident/event/approval/idempotency/callback, users/tokens/sessions, machines/inventory/platform-audit, admin sessions, triage guidance, jobs/maintenance/active dedup/reminders, schedules/rollouts/changes, knowledge/secrets/break-glass |
+| Realtime/telemetry | `src/aiops/stream.py`, `src/aiops/jobs.py`, Dashboard SSE | SSE event stream (`incident_event`/`job`/`job_log`), Job execution log API, detection/close/AI-suggestion histograms and token/fallback telemetry |
+| PostgreSQL migration | `migrations/postgres/0001_initial.sql` … `0011_dashboard_stream.sql` | Incident/event/approval/idempotency/callback, users/tokens/sessions, machines/inventory/platform-audit, admin sessions, triage guidance, jobs/maintenance/active dedup/reminders, schedules/rollouts/changes, knowledge/secrets/break-glass, job logs |
 | Compose / Railway | `deploy/docker-compose.yml`, `railway.json`, `deploy/entrypoint.sh` | Incident API + PostgreSQL control plane; `lanshi-dev`/`lab` push reports/heartbeats; runners remain separate |
 
 The notification-hub service is an external deployment unit; integrate through its
@@ -130,6 +131,11 @@ evidence.
 - Secrets/break-glass: `POST/GET/DELETE /api/v1/secrets/references` (admin metadata
   only, never stores values) and `POST/GET /api/v1/break-glass` plus
   `approve/use/revoke` (different-admin approval, expiry enforced, audit events).
+- Realtime/job logs: `GET/POST /api/v1/jobs/{job_id}/logs`,
+  `GET /api/v1/incidents/{incident_id}/job-logs`, and authenticated SSE
+  `GET /api/v1/events/stream` (`once`, `since`/`Last-Event-ID`, `lookback_seconds`,
+  `max_seconds`, `incident_id`, `machine_id`). Dashboard connects after login and
+  displays task execution logs on Incident detail.
 
 ## Local development and tests
 

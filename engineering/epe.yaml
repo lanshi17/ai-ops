@@ -41,6 +41,7 @@ managed:
     - src/aiops/runbook.py
     - src/aiops/secrets.py
     - src/aiops/service.py
+    - src/aiops/stream.py
     - src/aiops/watchdog.py
     MOD-ORCHESTRATION:
     - src/aiops/action_wrapper

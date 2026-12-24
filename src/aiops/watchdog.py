@@ -150,6 +150,9 @@ class WatchdogService:
                 )
                 summary["offline_incidents_closed"] += 1
                 self.metrics.inc("aiops_watchdog_offline_closed_total")
+                self.metrics.inc(
+                    "aiops_incidents_closed_total", outcome="auto_recovered"
+                )
 
     def _check_approvals(self, summary: dict[str, Any], current: datetime) -> None:
         from .service import IncidentService

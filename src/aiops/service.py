@@ -564,6 +564,12 @@ class IncidentService:
             response["status"] = incident.status
             response["runbook_routed"] = True
         self.metrics.inc("aiops_incidents_received_total", source=data.source)
+        if data.occurred_at is not None:
+            self.metrics.observe(
+                "aiops_incident_detection_seconds",
+                max(0.0, (now - as_utc(data.occurred_at)).total_seconds()),
+                source=data.source,
+            )
         self.session.commit()
         return response, 201
 
@@ -742,6 +748,7 @@ class IncidentService:
             }
         )
         self.metrics.inc("aiops_alert_resolved_total", outcome="closed")
+        self.metrics.inc("aiops_incidents_closed_total", outcome="auto_recovered")
         return response
 
     def _deduplicate(
@@ -1314,6 +1321,7 @@ class IncidentService:
         self.metrics.inc("aiops_approval_wait_seconds_sum", wait_seconds)
         self.metrics.observe("aiops_approval_wait_seconds", wait_seconds)
         self.metrics.inc("aiops_approvals_total", decision="approved")
+        self.metrics.inc("aiops_ai_suggestions_total", outcome="accepted")
         workflow_payload = {
             "incident_id": incident.incident_id,
             "approval_id": approval.approval_id,
@@ -1432,6 +1440,7 @@ class IncidentService:
             event_type="approval_rejected",
         )
         self.metrics.inc("aiops_approvals_total", decision="rejected")
+        self.metrics.inc("aiops_ai_suggestions_total", outcome="rejected")
         response = self.incident_to_dict(incident)
         response.update(
             {
@@ -1555,6 +1564,10 @@ class IncidentService:
             details={"manual_close": request.manual_close, "resolution_recorded": True},
             output={"resolution": resolution_data},
             event_type=event_type,
+        )
+        self.metrics.inc(
+            "aiops_incidents_closed_total",
+            outcome="manual_close" if request.manual_close else "health_check",
         )
         response = self.incident_to_dict(incident)
         response.update(
@@ -1811,6 +1824,9 @@ class IncidentService:
                 output={"resolution": resolution},
                 event_type="incident_resolved",
             )
+            self.metrics.inc(
+                "aiops_incidents_closed_total", outcome="automated_health_check"
+            )
         else:
             transition_event = self._apply_transition(
                 incident,
@@ -1968,6 +1984,7 @@ class IncidentService:
             approval.decision = "superseded"
             approval.decided_at = now
             approval.reason = "superseded by operator triage guidance"
+            self.metrics.inc("aiops_ai_suggestions_total", outcome="superseded")
 
         incident.triage_guidance = {
             "guidance": guidance,
@@ -2188,6 +2205,7 @@ class IncidentService:
                 request_id=envelope.action_id,
             )
             self.metrics.inc("aiops_callbacks_total", outcome="processed", decision="approve")
+            self.metrics.inc("aiops_ai_suggestions_total", outcome="accepted")
         elif envelope.decision == "reject":
             if incident.status != AWAITING_HUMAN:
                 raise ApiError(
@@ -2211,6 +2229,7 @@ class IncidentService:
                 event_type="approval_rejected",
             )
             self.metrics.inc("aiops_callbacks_total", outcome="processed", decision="reject")
+            self.metrics.inc("aiops_ai_suggestions_total", outcome="rejected")
         elif envelope.decision == "takeover":
             self._require_not_closed(incident)
             approval.decision = "takeover"
@@ -2257,6 +2276,7 @@ class IncidentService:
                 event_type="incident_closed_manually",
             )
             self.metrics.inc("aiops_callbacks_total", outcome="processed", decision="close")
+            self.metrics.inc("aiops_incidents_closed_total", outcome="callback_close")
         else:
             raise ApiError(
                 "UNSUPPORTED_DECISION", f"Unsupported decision: {envelope.decision}"

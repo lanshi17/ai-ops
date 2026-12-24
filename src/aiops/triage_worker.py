@@ -258,6 +258,23 @@ class IncidentApiClient:
         items = data.get("items")
         return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
 
+    def append_job_log(
+        self,
+        job_id: str,
+        lease_token: str,
+        *,
+        level: str = "info",
+        message: str,
+        data: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "lease_token": lease_token,
+            "level": level,
+            "message": message,
+            "data": data or {},
+        }
+        return self._request("POST", f"/api/v1/jobs/{job_id}/logs", body=body)
+
 
 class TriageStateStore:
     """Local durable state for idempotent worker stages and notification retries."""
@@ -767,6 +784,7 @@ class TriageWorker:
         result = None
         last_exc: BaseException | None = None
         for attempt in range(2):
+            summary["ai_calls"] = int(summary.get("ai_calls", 0)) + 1
             try:
                 result = self.adapter.evaluate(context)
                 break
@@ -782,6 +800,24 @@ class TriageWorker:
             except Exception as exc:  # noqa: BLE001 - unexpected SDK failure must page a human
                 last_exc = exc
                 break
+        if result is not None:
+            if bool(getattr(self.dsh_client, "last_fallback_used", False)):
+                summary["ai_fallbacks"] = int(summary.get("ai_fallbacks", 0)) + 1
+            usage = getattr(self.dsh_client, "last_usage", None)
+            if isinstance(usage, dict):
+                input_tokens = int(usage.get("input_tokens") or 0)
+                output_tokens = int(usage.get("output_tokens") or 0)
+                summary["ai_tokens_input"] = (
+                    int(summary.get("ai_tokens_input", 0)) + input_tokens
+                )
+                summary["ai_tokens_output"] = (
+                    int(summary.get("ai_tokens_output", 0)) + output_tokens
+                )
+            route = getattr(self.dsh_client, "last_route", None)
+            if isinstance(route, (tuple, list)) and len(route) == 2:
+                summary["ai_last_route"] = f"{route[0]}/{route[1]}"
+        else:
+            summary["ai_errors"] = int(summary.get("ai_errors", 0)) + 1
         if result is None:
             if isinstance(last_exc, (OpenClawError, ApiError)):
                 reason = f"dsh-pi 诊断失败: {last_exc.code}: {last_exc.message}"
@@ -1073,6 +1109,23 @@ class TriageWorker:
         except TriageApiError as exc:
             self._record_cycle_error(summary, incident_id or job_id, exc)
             return
+        append_log = getattr(self.api, "append_job_log", None)
+        if callable(append_log):
+            try:
+                append_log(
+                    job_id,
+                    lease_token,
+                    level="info",
+                    message=f"worker started action {action}",
+                    data={
+                        "action": action,
+                        "target": target,
+                        "incident_id": incident_id,
+                    },
+                )
+            except TriageApiError as exc:
+                # Log streaming is best-effort; execution must continue.
+                self._record_cycle_error(summary, incident_id or job_id, exc)
         if not self.settings.triage_execute_actions:
             error = {
                 "code": "AUTO_EXECUTION_DISABLED",

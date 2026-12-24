@@ -1,0 +1,24 @@
+{
+  "acceptance": [
+    "AC-35: Job 生命周期与 Worker 追加日志可按 Job/Incident 查询；错误租约令牌拒绝；日志脱敏且限制长度；SSE 一次性/增量模式可收到 Incident 事件、Job 状态与 Job 日志事件并支持游标与机器范围过滤。",
+    "AC-36: Dashboard Incident 详情展示任务执行日志，登录后建立 SSE 连接并显示实时连接状态；事件到达时刷新当前视图；静态检查与浏览器流程保持通过。",
+    "AC-37: /metrics 暴露告警检测延迟直方图、关闭结果计数与 AI 建议计数；SDK fallback 调用记录 last_route/last_fallback_used/last_usage，Worker 摘要汇总 AI 调用与 token 用量。"
+  ],
+  "changeset": "CHANGE-044",
+  "id": "TASK-044",
+  "objective": "实现 Dashboard 实时 SSE 事件流、Job 任务执行日志流与运维效能/AI/LLM 遥测指标（MTTD、关闭结果、建议采纳、fallback/路由/token 用量）。",
+  "revision": 2,
+  "risk": "high",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "MOD-AI",
+    "MOD-CORE",
+    "MOD-DASHBOARD",
+    "ADR-005",
+    "TASK-044"
+  ],
+  "type": "feature"
+}

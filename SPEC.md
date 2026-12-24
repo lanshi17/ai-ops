@@ -356,3 +356,42 @@ Acceptance conditions added:
 - AC-34: `/metrics` 输出 Prometheus 直方图分桶与 sum/count；事件指标覆盖 Incident
   关闭耗时、AI 诊断延迟、审批等待与 Job 执行耗时。— 验证：Metrics 单元测试与
   现有指标接口测试。
+
+## Realtime Dashboard stream and operational telemetry (draft, TASK-044)
+
+Status: draft — owner instruction 2026-12-24: 继续补齐 Dashboard 实时刷新、任务
+执行日志流与运维效能/LLM 遥测指标。
+
+- REQ-035 支持 Job 执行日志流：Job 创建、认领、租约回收、完成、失败与取消时
+  记录结构化日志（级别、消息、数据、时间）；持有有效租约的 Worker 可追加执行
+  日志；提供按 Job 与按 Incident 查询的日志游标接口，并严格限制 machine_scope。
+- REQ-036 支持 Dashboard 实时事件流：提供认证的 SSE `/api/v1/events/stream`，
+  增量推送 `incident_event`、`job`、`job_log` 事件，支持 `since`/`Last-Event-ID`、
+  `once`、`lookback_seconds`、`max_seconds`、`incident_id`/`machine_id` 过滤和
+  machine_scope 隔离；Dashboard 在登录后建立 EventSource 连接、自动重连并防抖
+  刷新当前页面，Incident 详情展示任务执行日志。
+- REQ-037 支持运维效能与 AI/LLM 遥测：记录告警检测延迟直方图（MTTD 输入）、
+  Incident 关闭结果计数（自动恢复/自动健康检查/人工关闭/回调关闭）、AI 建议
+  采纳/拒绝/被指导替代计数；SDK 诊断记录最后路由、是否使用 fallback 与 token
+  用量，Worker 周期摘要输出 AI 调用/fallback/错误/token 汇总。
+
+Contracts added by this draft:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| Job 日志 API | `GET/POST /api/v1/jobs/{job_id}/logs`, `GET /api/v1/incidents/{incident_id}/job-logs` | `after_id`/`limit` 游标；Worker 追加需有效租约令牌；日志脱敏 |
+| 实时事件流 | `GET /api/v1/events/stream`（`text/event-stream`） | `once`、`since`、`Last-Event-ID`、`lookback_seconds`、`max_seconds`、`incident_id`、`machine_id`；机器范围隔离 |
+| Dashboard 实时状态 | `#realtime-status`, `#job-logs`, EventSource | 登录后自动连接；与页面刷新防抖联动；Incident 详情显示任务日志 |
+| 运维/AI 指标 | `aiops_incident_detection_seconds`, `aiops_incidents_closed_total`, `aiops_ai_suggestions_total` | 直方图/带 outcome 计数；Worker 摘要含 `ai_calls`/`ai_fallbacks`/`ai_tokens_*`/`ai_last_route` |
+
+Acceptance conditions added:
+
+- AC-35: Job 生命周期与 Worker 追加日志可按 Job/Incident 查询；错误租约令牌拒绝；
+  日志脱敏且限制长度；SSE 一次性/增量模式可收到 Incident 事件、Job 状态与
+  Job 日志事件并支持游标与机器范围过滤。— 验证：日志 API、SSE 与权限测试。
+- AC-36: Dashboard Incident 详情展示任务执行日志，登录后建立 SSE 连接并显示
+  实时连接状态；事件到达时刷新当前视图；静态检查与浏览器流程保持通过。— 验证：
+  前端 JS 语法/节点测试与 Dashboard 浏览器测试。
+- AC-37: `/metrics` 暴露告警检测延迟直方图、关闭结果计数与 AI 建议计数；
+  SDK fallback 调用记录 `last_route`/`last_fallback_used`/`last_usage`，Worker
+  摘要汇总 AI 调用与 token 用量。— 验证：指标、SDK 遥测与 Worker 测试。

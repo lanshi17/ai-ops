@@ -1,0 +1,78 @@
+schema_version: 1
+id: CHANGE-044
+task: TASK-044
+owner: dsh-pi
+affected_entities:
+- MOD-INCIDENT
+- MOD-ORCHESTRATION
+- MOD-AI
+- MOD-CORE
+- MOD-DASHBOARD
+- ADR-005
+- TASK-044
+write_scope:
+- SPEC.md
+- docs/operations.md
+- docs/plans/TASK-044-realtime-stream-telemetry.md
+- docs/plans/implementation/08-decisions/ADR-005-realtime-stream-telemetry.md
+- docs/plans/implementation/08-decisions/README.md
+- engineering/epe.yaml
+- engineering/tasks/TASK-044.yaml
+- engineering/tasks/TASK-044.json
+- engineering/changesets/CHANGE-044.yaml
+- engineering/changesets/CHANGE-044.json
+- engineering/changesets/CHANGE-044.baseline.json
+- engineering/evidence/**
+- engineering/audit/events.jsonl
+- data/**
+- src/aiops/api.py
+- src/aiops/ai/dsh_pi_sdk.py
+- src/aiops/jobs.py
+- src/aiops/models.py
+- src/aiops/schemas.py
+- src/aiops/service.py
+- src/aiops/stream.py
+- src/aiops/triage_worker.py
+- src/aiops/watchdog.py
+- migrations/postgres/0011_dashboard_stream.sql
+- dashboard/app.js
+- dashboard/incident.html
+- dashboard/styles.css
+- tests/test_p3_realtime.py
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: ADR-001
+  version: approved
+- entity: ADR-003
+  version: draft
+- entity: ADR-004
+  version: draft
+- entity: ADR-005
+  version: draft
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

@@ -18,6 +18,8 @@
     machineId: null,
     incidentId: null
   };
+  var realtimeSource = null;
+  var realtimeRefreshTimer = null;
 
   var PAGE_META = {
     incidents: { label: "故障事件中心", href: "/dashboard/incidents/" },
@@ -323,6 +325,10 @@
     topbar.appendChild(left);
 
     var right = element("div", undefined, "topbar-right");
+    var realtime = element("span", "实时：未连接", "realtime-status");
+    realtime.id = "realtime-status";
+    realtime.dataset.state = "idle";
+    right.appendChild(realtime);
     var identity = element("span", "未登录", "identity");
     identity.id = "current-user";
     identity.setAttribute("aria-live", "polite");
@@ -374,6 +380,11 @@
 
   function expireSession() {
     state.principal = null;
+    if (realtimeSource) {
+      realtimeSource.close();
+      realtimeSource = null;
+    }
+    setRealtimeState("实时：未连接", "idle");
     setIdentity("未登录", false);
     var adminLink = byId("nav-user-admin");
     if (adminLink) adminLink.classList.add("hidden");
@@ -490,6 +501,50 @@
     });
     window.addEventListener("resize", function () {
       if (window.innerWidth > 1023) setMobileNav(false);
+    });
+  }
+
+  function setRealtimeState(text, status) {
+    var node = byId("realtime-status");
+    if (!node) return;
+    node.textContent = text;
+    node.dataset.state = status;
+  }
+
+  function scheduleRealtimeRefresh() {
+    if (realtimeRefreshTimer) window.clearTimeout(realtimeRefreshTimer);
+    realtimeRefreshTimer = window.setTimeout(function () {
+      realtimeRefreshTimer = null;
+      if (typeof window.AIOPS_PAGE_REFRESH === "function") window.AIOPS_PAGE_REFRESH();
+    }, 450);
+  }
+
+  function connectRealtime() {
+    if (typeof window.EventSource !== "function" || realtimeSource) return;
+    realtimeSource = new window.EventSource("/api/v1/events/stream?lookback_seconds=0");
+    realtimeSource.onopen = function () {
+      setRealtimeState("实时：已连接", "online");
+    };
+    realtimeSource.onerror = function () {
+      setRealtimeState("实时：重连中", "offline");
+    };
+    ["incident_event", "job", "job_log"].forEach(function (eventType) {
+      realtimeSource.addEventListener(eventType, function (event) {
+        var payload = null;
+        try {
+          payload = JSON.parse(event.data);
+        } catch (error) {
+          payload = null;
+        }
+        if (payload && PAGE === "incident" && payload.incident_id && payload.incident_id !== state.incidentId) {
+          return;
+        }
+        if (payload && PAGE === "machine" && payload.machine_id && payload.machine_id !== state.machineId) {
+          return;
+        }
+        setRealtimeState("实时：已更新", "online");
+        scheduleRealtimeRefresh();
+      });
     });
   }
 
@@ -734,7 +789,7 @@
     return card;
   }
 
-  function renderIncidentDetail(incident, events, approvals) {
+  function renderIncidentDetail(incident, events, approvals, jobLogs) {
     byId("detail-title").textContent = "Incident " + incident.incident_id;
     var statusBadge = byId("detail-status-badge");
     clearChildren(statusBadge);
@@ -793,6 +848,15 @@
     byId("resolution").textContent = incident.resolution
       ? JSON.stringify(incident.resolution, null, 2)
       : "暂无执行/恢复记录";
+    var logBox = byId("job-logs");
+    if (logBox) {
+      var logs = Array.isArray(jobLogs) ? jobLogs : [];
+      logBox.textContent = logs.length
+        ? logs.map(function (item) {
+            return formatTime(item.created_at) + " [" + (item.level || "info") + "] " + (item.job_id || "-") + " · " + (item.message || "");
+          }).join("\n")
+        : "暂无任务执行日志";
+    }
     var linkBox = byId("stackstorm-link");
     clearChildren(linkBox);
     if (STACKSTORM_UI_URL) {
@@ -814,9 +878,10 @@
     return Promise.all([
       apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId)),
       apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId) + "/timeline"),
-      apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId) + "/approvals")
+      apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId) + "/approvals"),
+      apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId) + "/job-logs")
     ]).then(function (results) {
-      renderIncidentDetail(results[0], results[1].events || [], results[2].approvals || []);
+      renderIncidentDetail(results[0], results[1].events || [], results[2].approvals || [], results[3].items || []);
       setNodeMessage(byId("detail-message"), "");
     }).catch(function (error) {
       setMessage("读取 Incident 详情失败: " + error.message, "detail-message");
@@ -1622,6 +1687,7 @@
     }
     return loadWhoami().then(function () {
       showAppScreen();
+      connectRealtime();
       return initPage();
     }).catch(function (error) {
       var message = error.message && error.message.indexOf("AUTH_NOT_CONFIGURED") >= 0

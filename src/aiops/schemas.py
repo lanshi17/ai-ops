@@ -578,6 +578,29 @@ class JobCancelRequest(StrictModel):
     reason: str | None = Field(default=None, max_length=1000)
 
 
+class JobLogCreate(StrictModel):
+    lease_token: str = Field(min_length=8, max_length=256)
+    level: Literal["info", "warning", "error"] = "info"
+    message: str = Field(min_length=1, max_length=2000)
+    data: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("lease_token", "message")
+    @classmethod
+    def clean_text(cls, value: str, info: Any) -> str:
+        return _strip_nonempty(value, info.field_name)
+
+    @field_validator("data")
+    @classmethod
+    def validate_data(cls, value: dict[str, Any]) -> dict[str, Any]:
+        try:
+            size = len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("data must be JSON-serializable") from exc
+        if size > 16384:
+            raise ValueError("data must not exceed 16 KiB")
+        return value
+
+
 class MaintenanceWindowCreate(StrictModel):
     name: str = Field(min_length=1, max_length=256)
     machine_id: str | None = Field(default=None, max_length=64)

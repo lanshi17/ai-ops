@@ -13,13 +13,14 @@ from sqlalchemy.orm import Session
 from .config import Settings
 from .errors import ApiError
 from .metrics import Metrics
-from .models import Incident, IncidentEvent, Job, Machine
+from .models import Incident, IncidentEvent, Job, JobLog, Machine
 from .machines import MachineService
 from .schemas import (
     JobClaimRequest,
     JobCompleteRequest,
     JobFailRequest,
     JobHeartbeatRequest,
+    JobLogCreate,
 )
 from .security import as_utc, isoformat_z, params_hash, redact_data, redact_text, utcnow
 from .state_machine import (
@@ -88,6 +89,37 @@ class JobService:
         if lease_token is not None:
             data["lease_token"] = lease_token
         return data
+
+    @staticmethod
+    def log_to_dict(log: JobLog) -> dict[str, Any]:
+        return {
+            "id": log.id,
+            "job_id": log.job_id,
+            "incident_id": log.incident_id,
+            "level": log.level,
+            "message": log.message,
+            "data": log.data or {},
+            "created_at": isoformat_z(log.created_at),
+        }
+
+    def _append_log(
+        self,
+        job: Job,
+        level: str,
+        message: str,
+        data: dict[str, Any] | None = None,
+    ) -> JobLog:
+        log = JobLog(
+            job_id=job.job_id,
+            incident_id=job.incident_id,
+            level=level,
+            message=redact_text(message, max_length=2000),
+            data=redact_data(data) if data is not None else None,
+            created_at=utcnow(),
+        )
+        self.session.add(log)
+        self.session.flush()
+        return log
 
     def _get_job(self, job_id: str) -> Job:
         job = self.session.scalar(select(Job).where(Job.job_id == job_id))
@@ -160,6 +192,17 @@ class JobService:
         )
         self.session.add(job)
         self.session.flush()
+        self._append_log(
+            job,
+            "info",
+            "job queued",
+            {
+                "source": source,
+                "action": action,
+                "target": resolved_target,
+                "machine_id": resolved_machine_id,
+            },
+        )
         self.metrics.inc("aiops_jobs_created_total", source=source)
         return self.job_to_dict(job)
 
@@ -209,9 +252,21 @@ class JobService:
                 job.status = EXPIRED
                 job.finished_at = current
                 self.metrics.inc("aiops_jobs_expired_total", outcome="max_attempts")
+                self._append_log(
+                    job,
+                    "error",
+                    "lease expired and max attempts reached; job expired",
+                    {"attempts": int(job.attempts or 0), "max_attempts": int(job.max_attempts or 1)},
+                )
             else:
                 job.status = QUEUED
                 self.metrics.inc("aiops_jobs_reclaimed_total")
+                self._append_log(
+                    job,
+                    "warning",
+                    "lease expired; job requeued",
+                    {"attempts": int(job.attempts or 0), "max_attempts": int(job.max_attempts or 1)},
+                )
             job.lease_token_hash = None
             job.lease_expires_at = None
             job.updated_at = current
@@ -281,6 +336,14 @@ class JobService:
                 continue
             self.session.commit()
             job = self._get_job(candidate.job_id)
+            worker_id = request.worker_id if request and request.worker_id else None
+            self._append_log(
+                job,
+                "info",
+                "job claimed",
+                {"worker_id": worker_id, "lease_seconds": lease_seconds, "attempts": job.attempts},
+            )
+            self.session.commit()
             self.metrics.inc("aiops_jobs_claimed_total")
             return {"job": self.job_to_dict(job, lease_token=lease_token)}
         return {"job": None}
@@ -436,6 +499,10 @@ class JobService:
                     output={"resolution": resolution},
                     event_type="incident_resolved",
                 )
+                self.metrics.inc(
+                    "aiops_incidents_closed_total",
+                    outcome="automated_health_check",
+                )
             else:
                 self._transition_incident(
                     incident,
@@ -539,6 +606,12 @@ class JobService:
         job.lease_expires_at = None
         job.finished_at = current
         job.updated_at = current
+        self._append_log(
+            job,
+            "info",
+            request.log_summary or "job succeeded",
+            {"exit_code": request.exit_code, "duration_ms": request.duration_ms},
+        )
         self.session.commit()
         self._apply_incident_result(
             job,
@@ -580,6 +653,17 @@ class JobService:
         job.lease_expires_at = None
         job.finished_at = current
         job.updated_at = current
+        self._append_log(
+            job,
+            "error",
+            request.log_summary
+            or f"job failed: {error_payload.get('code') or error_payload.get('message') or 'error'}",
+            {
+                "exit_code": request.exit_code,
+                "duration_ms": request.duration_ms,
+                "error": error_payload,
+            },
+        )
         self.session.commit()
         self._apply_incident_result(
             job,
@@ -608,6 +692,79 @@ class JobService:
         job.lease_expires_at = None
         job.finished_at = now
         job.updated_at = now
+        self._append_log(
+            job,
+            "warning",
+            "job canceled",
+            {"reason": redact_text(reason or "cancelled", max_length=500)},
+        )
         self.session.commit()
         self.metrics.inc("aiops_jobs_canceled_total")
         return self.job_to_dict(job)
+
+    def append_job_log(
+        self,
+        job_id: str,
+        request: JobLogCreate,
+        *,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        current = as_utc(now or utcnow())
+        job = self._get_job(job_id)
+        self._validate_lease(job, request.lease_token, now=current)
+        log = JobLog(
+            job_id=job.job_id,
+            incident_id=job.incident_id,
+            level=request.level,
+            message=redact_text(request.message, max_length=2000),
+            data=redact_data(request.data) if request.data else None,
+            created_at=current,
+        )
+        self.session.add(log)
+        job.updated_at = current
+        self.session.commit()
+        return self.log_to_dict(log)
+
+    def list_logs(
+        self,
+        job_id: str,
+        *,
+        after_id: int = 0,
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        self._get_job(job_id)
+        limit = max(1, min(int(limit), 500))
+        rows = self.session.scalars(
+            select(JobLog)
+            .where(JobLog.job_id == job_id, JobLog.id > max(0, int(after_id)))
+            .order_by(JobLog.id.asc())
+            .limit(limit)
+        ).all()
+        return {
+            "job_id": job_id,
+            "items": [self.log_to_dict(row) for row in rows],
+            "limit": limit,
+        }
+
+    def list_incident_logs(
+        self,
+        incident_id: str,
+        *,
+        after_id: int = 0,
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        limit = max(1, min(int(limit), 500))
+        rows = self.session.scalars(
+            select(JobLog)
+            .where(
+                JobLog.incident_id == incident_id,
+                JobLog.id > max(0, int(after_id)),
+            )
+            .order_by(JobLog.id.asc())
+            .limit(limit)
+        ).all()
+        return {
+            "incident_id": incident_id,
+            "items": [self.log_to_dict(row) for row in rows],
+            "limit": limit,
+        }
