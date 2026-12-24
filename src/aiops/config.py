@@ -139,6 +139,22 @@ class Settings:
     triage_state_db_path: str = "data/triage_state.db"
     triage_notification_channel: str | None = None
     triage_execute_actions: bool = True
+    triage_machine_id: str | None = None
+    diagnostic_context_enabled: bool = False
+    diagnostic_context_timeout_seconds: float = 8.0
+    diagnostic_context_max_output_bytes: int = 4096
+    diagnostic_context_max_items: int = 8
+    job_lease_seconds: int = 300
+    job_max_attempts: int = 3
+    runbook_rules_path: str | None = None
+    ssh_known_hosts: str | None = None
+    watchdog_enabled: bool = False
+    watchdog_interval_seconds: float = 60.0
+    scheduler_enabled: bool = False
+    scheduler_interval_seconds: float = 60.0
+    watchdog_stale_ai_seconds: int = 900
+    watchdog_stale_remediating_seconds: int = 900
+    approval_expiry_reminder_seconds: int = 300
     openclaw_base_url: str = "http://127.0.0.1:3000"
     openclaw_api_key: str | None = None
     openclaw_agent_id: str = "ops-agent"
@@ -295,6 +311,48 @@ class Settings:
                 os.environ.get("AIOPS_TRIAGE_NOTIFICATION_CHANNEL") or None
             ),
             triage_execute_actions=_env_bool("AIOPS_TRIAGE_EXECUTE_ACTIONS", True),
+            triage_machine_id=(
+                os.environ.get("AIOPS_TRIAGE_MACHINE_ID")
+                or os.environ.get("AIOPS_MACHINE_ID")
+                or None
+            ),
+            diagnostic_context_enabled=_env_bool(
+                "AIOPS_DIAGNOSTIC_CONTEXT_ENABLED", False
+            ),
+            diagnostic_context_timeout_seconds=max(
+                0.5, _env_float("AIOPS_DIAGNOSTIC_CONTEXT_TIMEOUT_SECONDS", 8.0)
+            ),
+            diagnostic_context_max_output_bytes=max(
+                256, _env_int("AIOPS_DIAGNOSTIC_CONTEXT_MAX_OUTPUT_BYTES", 4096)
+            ),
+            diagnostic_context_max_items=max(
+                1, _env_int("AIOPS_DIAGNOSTIC_CONTEXT_MAX_ITEMS", 8)
+            ),
+            job_lease_seconds=max(10, _env_int("AIOPS_JOB_LEASE_SECONDS", 300)),
+            job_max_attempts=max(1, _env_int("AIOPS_JOB_MAX_ATTEMPTS", 3)),
+            runbook_rules_path=os.environ.get("AIOPS_RUNBOOK_RULES_PATH") or None,
+            ssh_known_hosts=(
+                os.environ.get("AIOPS_SSH_KNOWN_HOSTS")
+                or os.environ.get("AIOPS_SSH_KNOWN_HOSTS_PATH")
+                or None
+            ),
+            watchdog_enabled=_env_bool("AIOPS_WATCHDOG_ENABLED", False),
+            watchdog_interval_seconds=max(
+                1.0, _env_float("AIOPS_WATCHDOG_INTERVAL_SECONDS", 60.0)
+            ),
+            scheduler_enabled=_env_bool("AIOPS_SCHEDULER_ENABLED", False),
+            scheduler_interval_seconds=max(
+                1.0, _env_float("AIOPS_SCHEDULER_INTERVAL_SECONDS", 60.0)
+            ),
+            watchdog_stale_ai_seconds=max(
+                30, _env_int("AIOPS_WATCHDOG_STALE_AI_SECONDS", 900)
+            ),
+            watchdog_stale_remediating_seconds=max(
+                30, _env_int("AIOPS_WATCHDOG_STALE_REMEDIATING_SECONDS", 900)
+            ),
+            approval_expiry_reminder_seconds=max(
+                0, _env_int("AIOPS_APPROVAL_EXPIRY_REMINDER_SECONDS", 300)
+            ),
             openclaw_base_url=os.environ.get(
                 "AIOPS_OPENCLAW_BASE_URL", "http://127.0.0.1:3000"
             ),

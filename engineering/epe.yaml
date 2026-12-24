@@ -30,9 +30,18 @@ managed:
     - src/aiops/validation_samples.py
     MOD-INCIDENT:
     - src/aiops/api.py
+    - src/aiops/automation.py
+    - src/aiops/catalog.py
+    - src/aiops/changes.py
     - src/aiops/feishu.py
+    - src/aiops/jobs.py
+    - src/aiops/knowledge.py
     - src/aiops/main.py
+    - src/aiops/maintenance.py
+    - src/aiops/runbook.py
+    - src/aiops/secrets.py
     - src/aiops/service.py
+    - src/aiops/watchdog.py
     MOD-ORCHESTRATION:
     - src/aiops/action_wrapper
     - src/aiops/machine_config.py

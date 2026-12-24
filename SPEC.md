@@ -252,3 +252,107 @@ Acceptance conditions added:
 - AC-23: 主模型额度耗尽/上游错误/超时/无效输出时可自动切换备用 provider/model
   完成诊断，全部路由失败才升级人工；备用模型输出仍受同一策略和审批约束。—
   验证：SDK 路由 fallback、配置解析与 Worker 测试。
+
+## Reliable execution closure: jobs, alert lifecycle, SSH pinning, watchdog (draft, TASK-042)
+
+Status: draft — owner instruction 2026-12-24: 按评审修订稿优先级顺序实现 P0
+闭环能力（Job 派发、告警生命周期、SSH 主机指纹、Watchdog）。自选执行通道
+以 Job 派发与主机侧拉取为主路径，StackStorm 保留可选兼容回调。
+
+- REQ-024 支持统一 Job 派发与租约：人工审批通过、AI 低风险自动修复、确定性
+  Runbook 路由与手动操作统一生成 Job；Job 进入队列、租约认领、续约、超时回收、
+  取消与结果回传；主机侧 Worker 通过出向 HTTPS 认领本机 Job 并经 Action Wrapper
+  执行；多 Worker 不重复执行有效租约下的 Job。
+- REQ-025 支持告警生命周期治理：`(source, fingerprint)` 唯一性仅约束活跃
+  Incident；监控源 `resolved` 事件按 fingerprint 关闭活跃 Incident；维护静默窗
+  匹配的告警被抑制；声明式 Runbook 规则命中时先创建确定性修复 Job，失败后再
+  进入 AI 分析。
+- REQ-026 支持 SSH 主机指纹校验：Linux Runner 与 Machine Router 使用严格主机
+  密钥策略并加载 known_hosts，未验证主机密钥时失败关闭，禁止 `AutoAddPolicy`。
+- REQ-027 支持控制面后台巡检：心跳超期机器自动生成失联 Incident；待审批过期
+  自动标记过期并升级；长时间停滞在 `AI_ANALYZING`/`REMEDIATING` 的 Incident
+  记录告警事件；巡检可配置启停。
+
+Contracts added by this draft:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| Job API | `POST /api/v1/jobs`, `GET /api/v1/jobs/{job_id}`, `GET /api/v1/jobs` | 创建/查询 Job；审批、诊断、Runbook 路由自动入队 |
+| 机器拉取 Job API | `POST /api/v1/machines/{machine_id}/jobs/claim`, `POST /api/v1/jobs/{job_id}/heartbeat`, `POST /api/v1/jobs/{job_id}/complete`, `POST /api/v1/jobs/{job_id}/fail`, `POST /api/v1/jobs/{job_id}/cancel` | 租约令牌只在认领响应返回一次，服务端仅存摘要 |
+| 维护窗口 API | `POST/GET/DELETE /api/v1/maintenance-windows` | 按机器/服务/告警名与时间窗抑制告警 |
+| Runbook 规则 | `AIOPS_RUNBOOK_RULES_PATH`（YAML/JSON） | 按告警名/标签/服务匹配先执行的确定性 Action |
+| Watchdog | `AIOPS_WATCHDOG_ENABLED`, `AIOPS_WATCHDOG_INTERVAL_SECONDS`, `POST /api/v1/watchdog/run` | 离线机器/审批过期/停滞 Incident 巡检 |
+| SSH 主机指纹 | `AIOPS_SSH_KNOWN_HOSTS` | 严格校验主机密钥，未配置时失败关闭 |
+
+Acceptance conditions added:
+
+- AC-24: 审批通过或低风险自动修复产生的动作会进入 Job 队列并由本机 Worker 认领
+  执行；执行结果回写 Incident 状态与时间线；租约过期可回收，多 Worker 不重复
+  执行；未配置 StackStorm 时审批后仍可执行。— 验证：Job API、租约并发、
+  Worker 与 Incident 流程测试。
+- AC-25: 已关闭 Incident 后相同 fingerprint 再次告警会创建新 Incident；`resolved`
+  事件关闭活跃 Incident；维护窗口内告警被抑制；Runbook 规则命中时创建确定性
+  Job 并在失败后进入 AI。— 验证：去重/resolved/维护窗/Runbook 路由测试与迁移。
+- AC-26: SSH Runner 与 Machine Router 使用 `RejectPolicy` 加载 known_hosts，
+  主机密钥校验失败时拒绝连接，代码中不存在 `AutoAddPolicy`。— 验证：Runner
+  单元测试与源码负向断言。
+- AC-27: Watchdog 对离线机器创建失联 Incident、对过期审批升级、对停滞 Incident
+  记录告警事件；重复运行幂等不刷重复事件/Incident。— 验证：Watchdog 单元测试
+  与 API 测试。
+
+## Full-lifecycle operations and governance modules (draft, TASK-043)
+
+Status: draft — owner instruction 2026-12-24: 按修订路线图继续实现 P1 全生命周期
+运维模块与 P2 规模化治理能力，保持既有零信任边界与人工审批规则。
+
+- REQ-028 支持诊断上下文自动采集：主机侧 Worker 在调用 AI 前按目标类型使用固定
+  argv 只读模板采集 Linux/Docker/Kubernetes 系统状态与服务/容器日志，经脱敏与
+  字节上限裁剪后注入 AI 上下文；默认关闭，可由配置启用，收集失败不阻断分诊。
+- REQ-029 支持轻量资产/服务目录与配置漂移：盘点报告可上报运行服务、监听端口、
+  容器、TLS 证书与服务依赖；控制面提供资产目录、服务聚合与快照间目录漂移查询。
+- REQ-030 支持集中式定时运维与批量发布：声明式 Cron 调度将到期操作转为 Job；
+  批量发布支持金丝雀单机验证、分批放量、健康检查成功推进与失败自动熔断/取消。
+- REQ-031 支持变更记录与回滚配对：统一记录平台/部署/脚本变更并支持按 Incident
+  故障前时间窗自动关联相关变更；高危写 Action（含 manifest 脚本）必须声明
+  `rollback_action`（及可选 pre/post check 元数据），未声明时执行/加载被拒绝。
+- REQ-032 支持知识库与复盘闭环：Incident 关闭后可生成包含时间线、AI 诊断、
+  人工 direction 与最终解法的复盘草稿；经管理员审核后沉淀为知识条目，自动分诊
+  Worker 在 AI 上下文注入已审核的同服务/告警知识（只读、脱敏）。
+- REQ-033 支持密钥引用元数据登记与破窗访问审计：只登记 Secret 的引用名称、
+  后端、负责人与到期/轮换时间，不存储或返回 Secret 值；破窗请求需不同管理员
+  双人审批、到期失效、使用与撤销均写平台审计。
+- REQ-034 支持平台可观测性指标扩展：Metrics 增加直方图分桶（如 Incident 关闭
+  耗时、AI 诊断延迟、审批等待、Job 执行耗时），并进一步拆分控制面模块。
+
+Contracts added by this draft:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 诊断上下文 | `AIOPS_DIAGNOSTIC_CONTEXT_ENABLED` 等配置 + `DiagnosticContextCollector` | 固定 argv 只读模板、脱敏裁剪后进入 AI 上下文 `diagnostic_context` |
+| 资产目录 API | `GET /api/v1/catalog/assets`, `GET /api/v1/catalog/services`, `GET /api/v1/catalog/machines/{id}/drift` | 基于机器盘点报告与快照的资产/服务聚合和漂移 |
+| 定时/批量 API | `POST/GET/DELETE /api/v1/schedules`, `POST /api/v1/schedules/run-due`, `POST/GET /api/v1/rollouts/{id}`, `advance`, `cancel` | Cron→Job；金丝雀/分批/熔断 |
+| 变更 API | `POST/GET /api/v1/changes`, `GET /api/v1/incidents/{id}/changes` | 变更记录与 Incident 前 N 分钟关联 |
+| 知识库 API | `POST/GET /api/v1/knowledge`, `POST /api/v1/knowledge/{id}/approve`, `POST /api/v1/incidents/{id}/postmortem` | 复盘草稿、管理员审核、已审核知识注入 AI |
+| 密钥/破窗 API | `POST/GET/DELETE /api/v1/secrets/references`, `POST/GET /api/v1/break-glass` + `approve/use/revoke` | 仅元数据；破窗双人审批与审计 |
+
+Acceptance conditions added:
+
+- AC-28: 启用诊断上下文采集时，AI 上下文包含脱敏且大小受限的只读采集结果；默认
+  关闭时不额外执行命令；采集失败不阻断分诊。— 验证：Collector 与 Worker 测试。
+- AC-29: 机器盘点可上报目录字段；资产/服务目录接口可查询，目录漂移能检出新增/
+  移除/变更的服务、端口、容器、证书与依赖。— 验证：目录 API 与快照测试。
+- AC-30: 到期 Cron 调度生成 Job 并推进下次运行时间；批量发布首批发单台金丝雀，
+  成功后推进下一批，任一 Job 失败时后续批次不再执行并标记失败。— 验证：调度与
+  批量发布 API 测试。
+- AC-31: Incident 可关联故障前时间窗内相关变更；高危写 Action 缺少回滚配对时
+  被拒绝，manifest 高危写 Action 加载时校验配对声明。— 验证：变更关联与 Wrapper
+  正负向测试。
+- AC-32: 关闭 Incident 可生成并幂等返回复盘草稿；管理员审核后知识条目变为
+  approved 并可按服务/告警检索，Worker 仅注入 approved 知识。— 验证：知识库 API、
+  Postmortem 与 Worker 上下文测试。
+- AC-33: 密钥引用 API 只返回元数据且不保存值；破窗请求需不同管理员审批，重复
+  审批/自审批/过期被拒绝，请求/审批/使用/撤销均写平台审计。— 验证：密钥与破窗
+  正负向 API 测试。
+- AC-34: `/metrics` 输出 Prometheus 直方图分桶与 sum/count；事件指标覆盖 Incident
+  关闭耗时、AI 诊断延迟、审批等待与 Job 执行耗时。— 验证：Metrics 单元测试与
+  现有指标接口测试。

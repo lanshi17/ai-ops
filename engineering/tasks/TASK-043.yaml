@@ -1,0 +1,27 @@
+schema_version: 1
+id: TASK-043
+type: feature
+objective: 实现 P1/P2 全生命周期运维与治理模块：诊断上下文只读采集、资产/服务目录与漂移、Cron 定时与金丝雀批量发布、变更记录与高危回滚配对、知识库与复盘草稿、密钥引用与破窗双人审批审计、直方图可观测性指标。
+acceptance:
+- "AC-28: 启用诊断上下文采集时，AI 上下文包含脱敏且大小受限的只读采集结果；默认关闭时不额外执行命令；采集失败不阻断分诊。"
+- "AC-29: 机器盘点可上报目录字段；资产/服务目录接口可查询，目录漂移能检出新增/移除/变更的服务、端口、容器、证书与依赖。"
+- "AC-30: 到期 Cron 调度生成 Job 并推进下次运行时间；批量发布首批发单台金丝雀，成功后推进下一批，任一 Job 失败时后续批次不再执行并标记失败。"
+- "AC-31: Incident 可关联故障前时间窗内相关变更；高危写 Action 缺少回滚配对时被拒绝，manifest 高危写 Action 加载时校验配对声明。"
+- "AC-32: 关闭 Incident 可生成并幂等返回复盘草稿；管理员审核后知识条目变为 approved 并可按服务/告警检索，Worker 仅注入 approved 知识。"
+- "AC-33: 密钥引用 API 只返回元数据且不保存值；破窗请求需不同管理员审批，重复审批/自审批/过期被拒绝，请求/审批/使用/撤销均写平台审计。"
+- "AC-34: /metrics 输出 Prometheus 直方图分桶与 sum/count；事件指标覆盖 Incident 关闭耗时、AI 诊断延迟、审批等待与 Job 执行耗时。"
+risk: high
+target_entities:
+- MOD-INCIDENT
+- MOD-ORCHESTRATION
+- MOD-EXECUTION
+- MOD-AI
+- MOD-CORE
+- MOD-INGEST
+- MOD-APPROVAL
+- MOD-DASHBOARD
+- ADR-004
+- TASK-043
+changeset: CHANGE-043
+status: planned
+revision: 1

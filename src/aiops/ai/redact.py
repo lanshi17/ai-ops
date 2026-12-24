@@ -20,6 +20,8 @@ ALLOWED_INPUT_FIELDS = {
     "metrics",
     "remediation_result",
     "operator_guidance",
+    "diagnostic_context",
+    "knowledge",
 }
 
 
@@ -62,6 +64,12 @@ def build_ai_input(payload: dict[str, Any]) -> dict[str, Any]:
         ),
         "operator_guidance": _bounded_text(
             payload.get("operator_guidance", ""), 4000
+        ),
+        "diagnostic_context": redact_data(
+            payload.get("diagnostic_context", {}), max_string=1024, max_items=80
+        ),
+        "knowledge": redact_data(
+            payload.get("knowledge", []), max_string=1024, max_items=20
         ),
     }
     serialized = json.dumps(safe, ensure_ascii=False).encode("utf-8")

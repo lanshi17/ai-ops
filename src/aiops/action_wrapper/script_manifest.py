@@ -49,6 +49,9 @@ class ManifestScript:
     free_text_fields: tuple[str, ...] | None = None
     schema: dict[str, Any] | None = None
     argv: tuple[Any, ...] | None = None
+    rollback_action: str | None = None
+    pre_check_action: str | None = None
+    post_check_action: str | None = None
 
 
 def _optional_bool(entry: dict[str, Any], key: str, action: str) -> bool | None:
@@ -190,8 +193,21 @@ def load_script_manifest(manifest_path: str | Path) -> dict[str, ManifestScript]
             if not isinstance(argv, list):
                 raise ScriptManifestError(f"manifest entry {action}: argv must be a list")
             argv = tuple(_validate_argv_item(item, action) for item in argv)
+        companion_fields: dict[str, str | None] = {}
+        for field_name in (
+            "rollback_action",
+            "pre_check_action",
+            "post_check_action",
+        ):
+            value = entry.get(field_name)
+            if value is not None:
+                if not isinstance(value, str) or not ACTION_NAME_RE.fullmatch(value):
+                    raise ScriptManifestError(
+                        f"manifest entry {action}: {field_name} must be a valid action name"
+                    )
+            companion_fields[field_name] = value
 
-        manifest[action] = ManifestScript(
+        script_entry = ManifestScript(
             action=action,
             script_path=script_path,
             reference=reference,
@@ -208,5 +224,15 @@ def load_script_manifest(manifest_path: str | Path) -> dict[str, ManifestScript]
             free_text_fields=free_text_fields,
             schema=schema,
             argv=argv,
+            **companion_fields,
         )
+        if (
+            (script_entry.risk_level or "medium") in {"high", "critical"}
+            and script_entry.read_only is not True
+            and not script_entry.rollback_action
+        ):
+            raise ScriptManifestError(
+                f"manifest entry {action}: high/critical risk write action requires rollback_action"
+            )
+        manifest[action] = script_entry
     return manifest

@@ -20,7 +20,9 @@ certificates or secret stores still require explicit authorization under
 | Approval integration | `src/aiops/approvals/` | notification-hub payload, callback normalization |
 | StackStorm packs | `stackstorm/packs/aiops`, `stackstorm/packs/ops_ai` | Rules, actions and Orquesta workflows |
 | Dashboard | `dashboard/`, served at `/dashboard/` | Multi-page static app: login, incidents list/detail, machines list/detail, users, audit; clean detail routes |
-| PostgreSQL migration | `migrations/postgres/0001_initial.sql` … `0006_triage_guidance.sql` | Incident/event/approval/idempotency/callback, users/tokens/sessions, machines/inventory/platform-audit, admin sessions and triage guidance |
+| Platform jobs/watchdog | `src/aiops/jobs.py`, `src/aiops/watchdog.py`, `src/aiops/runbook.py`, `src/aiops/maintenance.py` | Lease-based Job dispatch/claim, deterministic Runbook routing, maintenance windows, offline/approval/stalled watchdog |
+| Lifecycle modules | `src/aiops/automation.py`, `src/aiops/catalog.py`, `src/aiops/changes.py`, `src/aiops/knowledge.py`, `src/aiops/secrets.py`, `src/aiops/ai/context_collector.py` | Cron schedules + canary batch rollouts, asset/service catalog & drift, change tracking + rollback metadata, postmortems/KB, secret-reference metadata + break-glass audit, read-only diagnostic context collector |
+| PostgreSQL migration | `migrations/postgres/0001_initial.sql` … `0010_p2_governance.sql` | Incident/event/approval/idempotency/callback, users/tokens/sessions, machines/inventory/platform-audit, admin sessions, triage guidance, jobs/maintenance/active dedup/reminders, schedules/rollouts/changes, knowledge/secrets/break-glass |
 | Compose / Railway | `deploy/docker-compose.yml`, `railway.json`, `deploy/entrypoint.sh` | Incident API + PostgreSQL control plane; `lanshi-dev`/`lab` push reports/heartbeats; runners remain separate |
 
 The notification-hub service is an external deployment unit; integrate through its
@@ -92,10 +94,42 @@ evidence.
 | `AIOPS_TRIAGE_STATE_DB` | Host auto-triage worker | Local SQLite state for idempotent stages and notification retries (default: `triage_state.db` under the repository `data/` directory) |
 | `AIOPS_TRIAGE_NOTIFICATION_CHANNEL` | Host auto-triage worker | Escalation/approval channel, e.g. `feishu`; falls back to `AIOPS_NOTIFICATION_CHANNEL` |
 | `AIOPS_TRIAGE_EXECUTE_ACTIONS` | Host auto-triage worker | Allow policy-approved low-risk remediation through the Action Wrapper; default `true` |
+| `AIOPS_TRIAGE_MACHINE_ID` | Host auto-triage worker | Machine this worker claims Jobs for (falls back to `AIOPS_MACHINE_ID`); approval/runbook/AI remediation Jobs are only pulled when set |
+| `AIOPS_JOB_LEASE_SECONDS` / `AIOPS_JOB_MAX_ATTEMPTS` | Incident API / Worker | Job lease default 300s (min 10) and max attempts default 3; expired leases are reclaimed and re-queued until max attempts then `EXPIRED` |
+| `AIOPS_RUNBOOK_RULES_PATH` | Incident API | Optional YAML/JSON declarative Runbook rules; only registered, low-risk `auto_execute` non-readonly actions are dispatched deterministically and failure falls back to AI analysis |
+| `AIOPS_SSH_KNOWN_HOSTS` | Linux runner / Machine Router | Strict known_hosts path; `RejectPolicy` is always used and unverified host keys fail closed (no `AutoAddPolicy`) |
+| `AIOPS_WATCHDOG_ENABLED` / `AIOPS_WATCHDOG_INTERVAL_SECONDS` | Incident API | Lightweight background watchdog (default off, interval 60s); also available via `POST /api/v1/watchdog/run` |
+| `AIOPS_WATCHDOG_STALE_AI_SECONDS` / `AIOPS_WATCHDOG_STALE_REMEDIATING_SECONDS` | Incident API | Stalled-incident event thresholds (default 900s each) |
+| `AIOPS_APPROVAL_EXPIRY_REMINDER_SECONDS` | Incident API / Watchdog | Reminder event window before approval expiry (default 300s) |
+| `AIOPS_DIAGNOSTIC_CONTEXT_ENABLED` / `AIOPS_DIAGNOSTIC_CONTEXT_TIMEOUT_SECONDS` / `AIOPS_DIAGNOSTIC_CONTEXT_MAX_OUTPUT_BYTES` / `AIOPS_DIAGNOSTIC_CONTEXT_MAX_ITEMS` | Host auto-triage worker | Optional fixed-argv read-only diagnostic context collection before AI (default disabled, timeout 8s, 4096 bytes, 8 items); best-effort and redacted |
+| `AIOPS_SCHEDULER_ENABLED` / `AIOPS_SCHEDULER_INTERVAL_SECONDS` | Incident API | Background Cron scheduler + rollout advancer (default off, interval 60s); also `POST /api/v1/schedules/run-due` and `/rollouts/{id}/advance` |
 | `AIOPS_OPENCLAW_BASE_URL` / `AIOPS_OPENCLAW_API_KEY` | OpenClaw adapter | Separate `ops-agent` credentials; never model-controlled |
 | `AIOPS_OPENCLAW_AGENT_ID` / `AIOPS_OPENCLAW_RESPONSES_PATH` | OpenClaw adapter | Default `ops-agent` and `/v1/responses`; verify against deployed version |
 | `AIOPS_OPENCLAW_TIMEOUT_SECONDS` / `AIOPS_OPENCLAW_MAX_RESPONSE_BYTES` | OpenClaw adapter | Bounded call and response |
 | `AIOPS_SSH_USER` / `AIOPS_SSH_KEY_PATH` | Linux SSH runner / remote script fallback | Secret reference names only, not values; per-machine registry can set `ssh_user`, `ssh_port` and `ssh_key_env` (env var name) |
+
+## Lifecycle operations and governance APIs
+
+- Asset/service catalog: `GET /api/v1/catalog/assets`, `GET /api/v1/catalog/services`,
+  `GET /api/v1/catalog/machines/{machine_id}/drift` (based on uploaded inventory
+  report fields `services`, `listening_ports`, `containers`, `certificates`,
+  `dependencies`/aliases and snapshots).
+- Schedules/rollouts: `POST/GET/DELETE /api/v1/schedules`,
+  `POST /api/v1/schedules/run-due`, `POST/GET /api/v1/rollouts`,
+  `POST /api/v1/rollouts/{id}/advance|cancel`. Scheduled/rollout actions must be
+  registered low-risk `auto_execute` Actions; rollouts run a canary batch then
+  advance on health-check-passed Jobs and automatically stop on failure.
+- Changes/rollback: `POST/GET /api/v1/changes`,
+  `GET /api/v1/incidents/{id}/changes?window_minutes=30`. High/critical write
+  Actions (custom definitions and manifest entries) must declare `rollback_action`
+  (optional `pre_check_action`/`post_check_action`).
+- Knowledge/postmortems: `POST/GET /api/v1/knowledge`,
+  `POST /api/v1/knowledge/{id}/approve` (admin), and
+  `POST /api/v1/incidents/{id}/postmortem` for CLOSED incidents; only approved
+  entries are injected into auto-triage AI context.
+- Secrets/break-glass: `POST/GET/DELETE /api/v1/secrets/references` (admin metadata
+  only, never stores values) and `POST/GET /api/v1/break-glass` plus
+  `approve/use/revoke` (different-admin approval, expiry enforced, audit events).
 
 ## Local development and tests
 

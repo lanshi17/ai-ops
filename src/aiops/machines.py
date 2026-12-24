@@ -26,7 +26,7 @@ from .machine_config import (
 from .models import Machine, MachineInventory, MachineInventorySnapshot
 from .platform_audit import list_platform_events, record_platform_event
 from .runners.base import HOST_RE
-from .security import as_utc, isoformat_z, utcnow
+from .security import as_utc, isoformat_z, redact_data, utcnow
 
 TARGET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$")
 INVENTORY_TOP_LEVEL_KEYS = {
@@ -52,6 +52,16 @@ INVENTORY_TOP_LEVEL_KEYS = {
     "runtime_bindings",
     "secret_ok",
     "secret_scan",
+    "services",
+    "service_catalog",
+    "listening_ports",
+    "ports",
+    "containers",
+    "docker_containers",
+    "certificates",
+    "tls_certificates",
+    "dependencies",
+    "service_dependencies",
 }
 RUNTIME_BINDING_KEYS = {
     "schema_version",
@@ -96,6 +106,9 @@ ACTION_CATALOG_KEYS = {
     "schema",
     "machine_id",
     "manifest_reference",
+    "rollback_action",
+    "pre_check_action",
+    "post_check_action",
 }
 SNAPSHOT_RETENTION = 20
 SCRIPT_DIFF_FIELDS = (
@@ -885,6 +898,9 @@ class MachineService:
             for nullable_text_key in (
                 "idempotency_key",
                 "source_script",
+                "rollback_action",
+                "pre_check_action",
+                "post_check_action",
             ):
                 if nullable_text_key in item and item[nullable_text_key] is not None and not isinstance(
                     item[nullable_text_key], str
@@ -1163,6 +1179,31 @@ class MachineService:
             "secret_ok": secret_ok,
             "secret_scan": secret_selected,
         }
+        for catalog_key in (
+            "services",
+            "service_catalog",
+            "listening_ports",
+            "ports",
+            "containers",
+            "docker_containers",
+            "certificates",
+            "tls_certificates",
+            "dependencies",
+            "service_dependencies",
+        ):
+            entries = payload.get(catalog_key)
+            if entries is None:
+                continue
+            if not isinstance(entries, list) or not all(
+                isinstance(item, (str, dict)) for item in entries
+            ):
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    f"inventory {catalog_key} must be a list of strings or objects",
+                )
+            selected[catalog_key] = redact_data(
+                entries[:256], max_string=512, max_items=256
+            )
         return selected
 
     def record_inventory(

@@ -26,6 +26,7 @@ from .action_wrapper.registry import (
 from .action_wrapper.wrapper import ActionWrapper
 from .ai.adapter import OpenClawAdapter
 from .ai.client import OpenClawError
+from .ai.context_collector import DiagnosticContextCollector
 from .ai.dsh_pi import DshPiClient, build_incident_context
 from .ai.dsh_pi_sdk import DshPiSdkClient, parse_model_routes
 from .approvals.notification import (
@@ -168,6 +169,94 @@ class IncidentApiClient:
         return self._request(
             "POST", f"/api/v1/incidents/{incident_id}/health-check", body=payload
         )
+
+    def claim_job(
+        self,
+        machine_id: str,
+        *,
+        worker_id: str | None = None,
+        lease_seconds: int | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {}
+        if worker_id:
+            body["worker_id"] = worker_id
+        if lease_seconds:
+            body["lease_seconds"] = int(lease_seconds)
+        data = self._request(
+            "POST", f"/api/v1/machines/{machine_id}/jobs/claim", body=body
+        )
+        job = data.get("job")
+        return {"job": job if isinstance(job, dict) else None}
+
+    def heartbeat_job(
+        self,
+        job_id: str,
+        lease_token: str,
+        *,
+        lease_seconds: int | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"lease_token": lease_token}
+        if lease_seconds:
+            body["lease_seconds"] = int(lease_seconds)
+        return self._request("POST", f"/api/v1/jobs/{job_id}/heartbeat", body=body)
+
+    def complete_job(
+        self,
+        job_id: str,
+        lease_token: str,
+        *,
+        result: dict[str, Any],
+        exit_code: int,
+        duration_ms: int,
+        log_summary: str | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "lease_token": lease_token,
+            "result": result,
+            "exit_code": int(exit_code),
+            "duration_ms": int(duration_ms),
+        }
+        if log_summary:
+            body["log_summary"] = log_summary
+        return self._request("POST", f"/api/v1/jobs/{job_id}/complete", body=body)
+
+    def fail_job(
+        self,
+        job_id: str,
+        lease_token: str,
+        *,
+        error: dict[str, Any],
+        result: dict[str, Any],
+        exit_code: int,
+        duration_ms: int,
+        log_summary: str | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "lease_token": lease_token,
+            "error": error,
+            "result": result,
+            "exit_code": int(exit_code),
+            "duration_ms": int(duration_ms),
+        }
+        if log_summary:
+            body["log_summary"] = log_summary
+        return self._request("POST", f"/api/v1/jobs/{job_id}/fail", body=body)
+
+    def search_knowledge(
+        self,
+        *,
+        service: str | None = None,
+        alert_name: str | None = None,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        params: dict[str, str] = {"status": "approved", "limit": str(limit)}
+        if service:
+            params["service"] = service
+        if alert_name:
+            params["alert_name"] = alert_name
+        data = self._request("GET", "/api/v1/knowledge", params=params)
+        items = data.get("items")
+        return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
 
 
 class TriageStateStore:
@@ -330,6 +419,7 @@ class TriageWorker:
         notification_hub: Any,
         state_store: TriageStateStore,
         notification_adapter: NotificationAdapter | None = None,
+        context_collector: Any | None = None,
     ) -> None:
         self.settings = settings
         self.api = api
@@ -338,6 +428,16 @@ class TriageWorker:
         self.action_wrapper = action_wrapper
         self.notification_hub = notification_hub
         self.state = state_store
+        if context_collector is not None:
+            self.context_collector = context_collector
+        elif settings.diagnostic_context_enabled:
+            self.context_collector = DiagnosticContextCollector(
+                timeout_seconds=settings.diagnostic_context_timeout_seconds,
+                max_output_bytes=settings.diagnostic_context_max_output_bytes,
+                max_items=settings.diagnostic_context_max_items,
+            )
+        else:
+            self.context_collector = None
         self.adapter = OpenClawAdapter(
             dsh_client, registry=registry, settings=settings
         )
@@ -629,6 +729,41 @@ class TriageWorker:
             self._record_cycle_error(summary, incident_id, exc)
             return
         context = build_incident_context(incident)
+        if self.context_collector is not None:
+            try:
+                context["diagnostic_context"] = self.context_collector.collect(
+                    incident
+                )
+            except Exception as exc:  # noqa: BLE001 - context collection is best-effort
+                summary.setdefault("errors", []).append(
+                    {
+                        "incident_id": incident_id,
+                        "error": self._error_summary(
+                            f"diagnostic context: {type(exc).__name__}: {exc}"
+                        ),
+                    }
+                )
+        if callable(getattr(self.api, "search_knowledge", None)):
+            try:
+                alert = incident.get("alert") if isinstance(incident.get("alert"), dict) else {}
+                knowledge = self.api.search_knowledge(
+                    service=str(incident.get("service") or "") or None,
+                    alert_name=str(alert.get("alert_name") or "") or None,
+                    limit=5,
+                )
+                if knowledge:
+                    context["knowledge"] = [
+                        {
+                            "entry_id": item.get("entry_id"),
+                            "title": item.get("title"),
+                            "summary": item.get("summary"),
+                            "action": item.get("action"),
+                            "content": item.get("content"),
+                        }
+                        for item in knowledge
+                    ]
+            except TriageApiError:
+                pass
         result = None
         last_exc: BaseException | None = None
         for attempt in range(2):
@@ -684,6 +819,20 @@ class TriageWorker:
             self._notify_approval(state, summary)
             return
         if next_status == "REMEDIATING":
+            server_job = written.get("job") if isinstance(written.get("job"), dict) else None
+            if server_job is not None:
+                self._set_state(
+                    incident_id,
+                    stage="done",
+                    action=output.get("proposed_action"),
+                    target=target,
+                    params=output.get("proposed_params"),
+                    reason="低风险修复已由控制面入队 Job",
+                    attempts=0,
+                    last_error=None,
+                )
+                summary["jobs_queued"] = int(summary.get("jobs_queued", 0)) + 1
+                return
             state = self._set_state(
                 incident_id,
                 stage="auto_execute",
@@ -843,6 +992,211 @@ class TriageWorker:
         self._set_state(incident_id, stage="done", attempts=0, last_error=None)
         summary["executed"] = int(summary.get("executed", 0)) + 1
 
+    def _jobs_enabled(self) -> bool:
+        return bool(self.settings.triage_machine_id) and callable(
+            getattr(self.api, "claim_job", None)
+        )
+
+    def _process_jobs(self, summary: dict[str, Any]) -> None:
+        if not self._jobs_enabled():
+            return
+        machine_id = str(self.settings.triage_machine_id)
+        for _ in range(10):
+            try:
+                response = self.api.claim_job(
+                    machine_id,
+                    worker_id=f"triage-worker:{machine_id}",
+                    lease_seconds=self.settings.job_lease_seconds,
+                )
+            except TriageApiError as exc:
+                self._record_cycle_error(summary, "job-claim", exc)
+                return
+            job = response.get("job") if isinstance(response, dict) else None
+            if not isinstance(job, dict):
+                return
+            summary["jobs_claimed"] = int(summary.get("jobs_claimed", 0)) + 1
+            self._execute_job(job, summary)
+
+    def _fail_job(
+        self,
+        job_id: str,
+        lease_token: str,
+        *,
+        error: dict[str, Any],
+        result: dict[str, Any],
+        exit_code: int,
+        duration_ms: int,
+        summary: dict[str, Any],
+        incident_id: str | None,
+    ) -> bool:
+        try:
+            self.api.fail_job(
+                job_id,
+                lease_token,
+                error=error,
+                result=result,
+                exit_code=exit_code,
+                duration_ms=duration_ms,
+                log_summary=redact_text(
+                    f"job={job_id} error={error.get('code', 'FAILED')}", max_length=500
+                ),
+            )
+            summary["jobs_failed"] = int(summary.get("jobs_failed", 0)) + 1
+            return True
+        except TriageApiError as exc:
+            self._record_cycle_error(summary, incident_id or job_id, exc)
+            return False
+
+    def _execute_job(self, job: dict[str, Any], summary: dict[str, Any]) -> None:
+        job_id = str(job.get("job_id") or "")
+        lease_token = str(job.get("lease_token") or "")
+        action = job.get("action")
+        target = job.get("target")
+        incident_id = job.get("incident_id") if isinstance(job.get("incident_id"), str) else None
+        params = job.get("params") if isinstance(job.get("params"), dict) else {}
+        if (
+            not job_id
+            or not lease_token
+            or not isinstance(action, str)
+            or not isinstance(target, str)
+        ):
+            summary["errors"].append(
+                {"incident_id": incident_id, "error": "claimed job is missing required fields"}
+            )
+            return
+        try:
+            self.api.heartbeat_job(
+                job_id,
+                lease_token,
+                lease_seconds=self.settings.job_lease_seconds,
+            )
+        except TriageApiError as exc:
+            self._record_cycle_error(summary, incident_id or job_id, exc)
+            return
+        if not self.settings.triage_execute_actions:
+            error = {
+                "code": "AUTO_EXECUTION_DISABLED",
+                "message": "自动执行已禁用，Job 需要人工处理",
+            }
+            failed = self._fail_job(
+                job_id,
+                lease_token,
+                error=error,
+                result={},
+                exit_code=0,
+                duration_ms=0,
+                summary=summary,
+                incident_id=incident_id,
+            )
+            self._notify_policy_escalation(incident_id, action, error, failed, summary)
+            return
+        definition = self.registry.get(action)
+        if not _is_auto_remediation(definition):
+            error = {
+                "code": "NOT_REMEDIATION_ACTION",
+                "message": f"动作 {action} 不是可自动修复动作",
+            }
+            failed = self._fail_job(
+                job_id,
+                lease_token,
+                error=error,
+                result={},
+                exit_code=0,
+                duration_ms=0,
+                summary=summary,
+                incident_id=incident_id,
+            )
+            self._notify_policy_escalation(incident_id, action, error, failed, summary)
+            return
+        assert definition is not None
+        validator = Draft202012Validator(definition.schema)
+        if not validator.is_valid(params):
+            error = {
+                "code": "INVALID_PARAMS",
+                "message": f"动作 {action} 的参数未通过本地 Schema 校验",
+            }
+            failed = self._fail_job(
+                job_id,
+                lease_token,
+                error=error,
+                result={},
+                exit_code=0,
+                duration_ms=0,
+                summary=summary,
+                incident_id=incident_id,
+            )
+            self._notify_policy_escalation(incident_id, action, error, failed, summary)
+            return
+        payload = {
+            "incident_id": incident_id or f"job-{job_id}",
+            "action": action,
+            "target": target,
+            "params": params,
+        }
+        try:
+            output, exit_code = self.action_wrapper.execute(payload)
+        except Exception as exc:  # noqa: BLE001 - wrapper should always return JSON
+            output = {
+                "success": False,
+                "result": {},
+                "error": {"code": "EXECUTION_FAILED", "message": type(exc).__name__},
+                "duration_ms": 0,
+            }
+            exit_code = 6
+        success = bool(isinstance(output, dict) and output.get("success"))
+        result_data = output.get("result") if isinstance(output, dict) else {}
+        if not isinstance(result_data, dict):
+            result_data = {}
+        duration_ms = int(output.get("duration_ms") or 0) if isinstance(output, dict) else 0
+        code_value = int(exit_code) if isinstance(exit_code, int) else 0
+        if success:
+            try:
+                self.api.complete_job(
+                    job_id,
+                    lease_token,
+                    result=result_data,
+                    exit_code=code_value,
+                    duration_ms=duration_ms,
+                    log_summary=redact_text(f"action={action} success=true", max_length=500),
+                )
+                summary["jobs_completed"] = int(summary.get("jobs_completed", 0)) + 1
+            except TriageApiError as exc:
+                self._record_cycle_error(summary, incident_id or job_id, exc)
+            return
+        raw_error = output.get("error") if isinstance(output, dict) else None
+        error_payload = (
+            raw_error
+            if isinstance(raw_error, dict)
+            else {"code": "EXECUTION_FAILED", "message": "action failed"}
+        )
+        self._fail_job(
+            job_id,
+            lease_token,
+            error=error_payload,
+            result=result_data,
+            exit_code=code_value,
+            duration_ms=duration_ms,
+            summary=summary,
+            incident_id=incident_id,
+        )
+
+    def _notify_policy_escalation(
+        self,
+        incident_id: str | None,
+        action: Any,
+        error: dict[str, Any],
+        failed: bool,
+        summary: dict[str, Any],
+    ) -> None:
+        if (
+            not failed
+            or not incident_id
+            or not callable(getattr(self.api, "get_incident", None))
+        ):
+            return
+        reason = f"Job 动作 {action} 被本地策略拒绝: {error.get('message', '')}"
+        self._escalate_incident(incident_id, reason=reason, summary=summary)
+
     def _resume_pending(self, summary: dict[str, Any]) -> None:
         for state in self.state.pending():
             stage = state.get("stage")
@@ -891,6 +1245,7 @@ class TriageWorker:
             "errors": [],
         }
         self._resume_pending(summary)
+        self._process_jobs(summary)
         seen: set[str] = set()
         for status in CYCLE_STATUSES:
             try:
@@ -917,6 +1272,7 @@ class TriageWorker:
                 } and incident.get("status") != "AI_ANALYZING":
                     continue
                 self._diagnose_incident(incident, summary)
+        self._process_jobs(summary)
         return summary
 
 

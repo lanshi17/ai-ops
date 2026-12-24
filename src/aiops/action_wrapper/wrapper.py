@@ -322,6 +322,17 @@ class ActionWrapper:
         try:
             incident_id, action, target, params = self._validate_top_level(payload)
             definition, machine = self._validate_action(action, target, params)
+            if (
+                not definition.read_only
+                and definition.risk_level in {"high", "critical"}
+                and not definition.rollback_action
+                and definition.source_script is None
+            ):
+                raise WrapperFailure(
+                    "ROLLBACK_NOT_DEFINED",
+                    "High-risk write action requires a paired rollback_action before execution",
+                    EXIT_VALIDATION,
+                )
             if cancel_event is not None and cancel_event.is_set():
                 raise WrapperFailure(
                     "CANCELLED",

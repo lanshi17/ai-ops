@@ -1,0 +1,117 @@
+{
+  "affected_entities": [
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "MOD-EXECUTION",
+    "MOD-AI",
+    "MOD-CORE",
+    "MOD-INGEST",
+    "MOD-APPROVAL",
+    "MOD-DASHBOARD",
+    "ADR-004",
+    "TASK-043"
+  ],
+  "baseline_manifest": "73640a1e2a42c1e0edb430e8183a6cae8e01fa9773bfac07b4c3a7c954aa0f7a",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ADR-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ADR-002",
+      "version": "draft"
+    },
+    {
+      "entity": "ADR-003",
+      "version": "draft"
+    },
+    {
+      "entity": "ADR-004",
+      "version": "draft"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-043",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**",
+    "data/railway-parent.env",
+    "data/railway-owner.env",
+    "data/aiops-agent-worker.env",
+    "data/railway-notification-hub-vars.json",
+    "data/agent.env",
+    "data/docker-config/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-043",
+  "write_scope": [
+    "SPEC.md",
+    "docs/operations.md",
+    "docs/plans/TASK-043-lifecycle-ops-modules.md",
+    "docs/plans/implementation/08-decisions/ADR-004-lifecycle-ops-modules.md",
+    "docs/plans/implementation/08-decisions/README.md",
+    "engineering/epe.yaml",
+    "engineering/tasks/TASK-043.yaml",
+    "engineering/tasks/TASK-043.json",
+    "engineering/changesets/CHANGE-043.yaml",
+    "engineering/changesets/CHANGE-043.json",
+    "engineering/changesets/CHANGE-043.baseline.json",
+    "engineering/evidence/**",
+    "engineering/audit/events.jsonl",
+    "data/**",
+    "src/aiops/action_wrapper/registry.py",
+    "src/aiops/action_wrapper/script_manifest.py",
+    "src/aiops/action_wrapper/wrapper.py",
+    "src/aiops/ai/context_collector.py",
+    "src/aiops/ai/redact.py",
+    "src/aiops/api.py",
+    "src/aiops/automation.py",
+    "src/aiops/catalog.py",
+    "src/aiops/changes.py",
+    "src/aiops/config.py",
+    "src/aiops/jobs.py",
+    "src/aiops/knowledge.py",
+    "src/aiops/machines.py",
+    "src/aiops/metrics.py",
+    "src/aiops/models.py",
+    "src/aiops/schemas.py",
+    "src/aiops/secrets.py",
+    "src/aiops/service.py",
+    "src/aiops/triage_worker.py",
+    "migrations/postgres/0009_p1_operations.sql",
+    "migrations/postgres/0010_p2_governance.sql",
+    "deploy/docker-compose.yml",
+    "deploy/triage-worker.env.example",
+    "tests/test_p1_operations.py",
+    "tests/test_p2_governance.py"
+  ]
+}

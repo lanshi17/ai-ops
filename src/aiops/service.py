@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 import uuid
 from datetime import datetime, timedelta
@@ -18,6 +19,7 @@ from .ai.policy import PolicyResult, review_ai_output
 from .approvals.callback import CallbackEnvelope
 from .config import Settings
 from .errors import ApiError
+from .jobs import JobService
 from .machines import MachineService
 from .metrics import Metrics
 from .models import (
@@ -26,7 +28,15 @@ from .models import (
     Incident,
     IncidentApproval,
     IncidentEvent,
+    Job,
     Machine,
+    MaintenanceWindow,
+)
+from .runbook import (
+    match_runbook_rule,
+    load_runbook_rules,
+    safe_rule_error,
+    validate_runbook_action,
 )
 from .schemas import (
     AckRequest,
@@ -67,6 +77,18 @@ from .state_machine import (
 
 UNBOUND_PARAMS_HASH = "sha256:unbound"
 DEFAULT_APPROVAL_TTL = timedelta(minutes=15)
+ACTIVE_INCIDENT_STATUSES = tuple(
+    status for status in (
+        RECEIVED,
+        REMEDIATING,
+        VERIFYING,
+        AI_ANALYZING,
+        AWAITING_HUMAN,
+        ESCALATED,
+        FAILED,
+    )
+)
+logger = logging.getLogger("aiops.service")
 
 STAGE_BY_STATUS = {
     RECEIVED: "intake",
@@ -220,6 +242,12 @@ class IncidentService:
         incident.updated_at = now
         if target == CLOSED:
             incident.closed_at = now
+            created_at = getattr(incident, "created_at", None)
+            if created_at is not None:
+                self.metrics.observe(
+                    "aiops_incident_time_to_close_seconds",
+                    max(0.0, (now - as_utc(created_at)).total_seconds()),
+                )
         event = self._add_event(
             incident,
             event_type,
@@ -379,6 +407,12 @@ class IncidentService:
         request_id: str | None = None,
         allowed_machine_ids: frozenset[str] | None = None,
     ) -> tuple[dict[str, Any], int]:
+        alert = data.alert if isinstance(data.alert, dict) else {}
+        alert_status = str(alert.get("status") or "firing").strip().lower()
+        if alert_status == "resolved":
+            response = self.resolve_alert(data, request_id=request_id)
+            self.session.commit()
+            return response, 200
         machine_id = self._resolve_machine_id(
             data, allowed_machine_ids=allowed_machine_ids
         )
@@ -386,6 +420,7 @@ class IncidentService:
             select(Incident).where(
                 Incident.source == data.source,
                 Incident.fingerprint == data.fingerprint,
+                Incident.status.in_(ACTIVE_INCIDENT_STATUSES),
             )
         )
         if existing is not None:
@@ -393,6 +428,88 @@ class IncidentService:
             self.session.commit()
             return response, 200
         now = utcnow()
+        window = self._matching_maintenance_window(
+            data, machine_id=machine_id, reference_time=now
+        )
+        if window is not None:
+            existing_suppressed = self.session.scalar(
+                select(Incident)
+                .where(
+                    Incident.source == data.source,
+                    Incident.fingerprint == data.fingerprint,
+                    Incident.status == SUPPRESSED,
+                    Incident.created_at >= as_utc(window.starts_at),
+                    Incident.created_at <= as_utc(window.ends_at),
+                )
+                .order_by(Incident.created_at.desc())
+            )
+            if existing_suppressed is not None:
+                response = self._deduplicate(
+                    existing_suppressed, data, request_id=request_id
+                )
+                response["suppressed"] = True
+                response["maintenance_window"] = self._window_to_dict(window)
+                self.session.commit()
+                return response, 200
+            incident = Incident(
+                incident_id=f"INC-{now.year}-{uuid.uuid4().hex[:10].upper()}",
+                source=data.source,
+                fingerprint=data.fingerprint,
+                service=data.service,
+                target=data.target,
+                machine_id=machine_id,
+                severity=data.severity,
+                status=SUPPRESSED,
+                alert=data.alert,
+                occurred_at=data.occurred_at or now,
+                created_at=now,
+                updated_at=now,
+                dedup_count=0,
+            )
+            self.session.add(incident)
+            try:
+                self.session.flush()
+            except IntegrityError:
+                self.session.rollback()
+                fallback = self.session.scalar(
+                    select(Incident).where(
+                        Incident.source == data.source,
+                        Incident.fingerprint == data.fingerprint,
+                        Incident.status.in_(ACTIVE_INCIDENT_STATUSES),
+                    )
+                )
+                if fallback is not None:
+                    response = self._deduplicate(fallback, data, request_id=request_id)
+                    self.session.commit()
+                    return response, 200
+                raise
+            self._add_event(
+                incident,
+                "incident_suppressed",
+                stage="suppression",
+                input_data={
+                    "source": data.source,
+                    "fingerprint": data.fingerprint,
+                    "window_id": window.window_id,
+                },
+                output_data={"status": SUPPRESSED, "window_id": window.window_id},
+                operator="system",
+                request_id=request_id,
+                created_at=now,
+            )
+            response = self.incident_to_dict(incident)
+            response.update(
+                {
+                    "duplicate": False,
+                    "deduplicated": False,
+                    "suppressed": True,
+                    "maintenance_window": self._window_to_dict(window),
+                    "idempotent": False,
+                }
+            )
+            self.metrics.inc("aiops_incidents_suppressed_total")
+            self.session.commit()
+            return response, 200
         incident = Incident(
             incident_id=f"INC-{now.year}-{uuid.uuid4().hex[:10].upper()}",
             source=data.source,
@@ -417,6 +534,7 @@ class IncidentService:
                 select(Incident).where(
                     Incident.source == data.source,
                     Incident.fingerprint == data.fingerprint,
+                    Incident.status.in_(ACTIVE_INCIDENT_STATUSES),
                 )
             )
             if existing is None:
@@ -440,9 +558,191 @@ class IncidentService:
         )
         response = self.incident_to_dict(incident)
         response.update({"duplicate": False, "deduplicated": False, "idempotent": False})
+        runbook_job = self._route_runbook(incident, data, request_id=request_id)
+        if runbook_job is not None:
+            response["job"] = runbook_job
+            response["status"] = incident.status
+            response["runbook_routed"] = True
         self.metrics.inc("aiops_incidents_received_total", source=data.source)
         self.session.commit()
         return response, 201
+
+    @staticmethod
+    def _window_to_dict(window: MaintenanceWindow) -> dict[str, Any]:
+        return {
+            "window_id": window.window_id,
+            "name": window.name,
+            "machine_id": window.machine_id,
+            "service": window.service,
+            "alert_name": window.alert_name,
+            "starts_at": isoformat_z(window.starts_at),
+            "ends_at": isoformat_z(window.ends_at),
+            "reason": window.reason,
+            "active": bool(window.active),
+        }
+
+    def _matching_maintenance_window(
+        self,
+        data: IncidentCreate,
+        *,
+        machine_id: str | None,
+        reference_time: datetime,
+    ) -> MaintenanceWindow | None:
+        alert = data.alert if isinstance(data.alert, dict) else {}
+        alert_name = alert.get("alert_name")
+        windows = self.session.scalars(
+            select(MaintenanceWindow).where(
+                MaintenanceWindow.active.is_(True),
+                MaintenanceWindow.starts_at <= reference_time,
+                MaintenanceWindow.ends_at >= reference_time,
+            )
+        ).all()
+        for window in windows:
+            if window.machine_id and window.machine_id != machine_id:
+                continue
+            if window.service and window.service != data.service:
+                continue
+            if window.alert_name and window.alert_name != alert_name:
+                continue
+            return window
+        return None
+
+    def _route_runbook(
+        self,
+        incident: Incident,
+        data: IncidentCreate,
+        *,
+        request_id: str | None,
+    ) -> dict[str, Any] | None:
+        if not self.settings.runbook_rules_path:
+            return None
+        try:
+            rules = load_runbook_rules(self.settings.runbook_rules_path)
+        except Exception as exc:  # noqa: BLE001 - bad rule files must not block intake
+            logger.warning("runbook_rules_load_failed error=%s", safe_rule_error(exc))
+            return None
+        alert = data.alert if isinstance(data.alert, dict) else {}
+        rule = match_runbook_rule(
+            rules,
+            source=data.source,
+            service=data.service,
+            target=data.target,
+            severity=data.severity,
+            machine_id=incident.machine_id,
+            alert=alert,
+        )
+        if rule is None:
+            return None
+        registry = self.registry or build_default_registry(self.settings)
+        definition = validate_runbook_action(rule, registry)
+        if definition is None:
+            logger.info(
+                "runbook_rule_skipped rule=%s action=%s reason=not_auto_executable",
+                rule.get("name"),
+                rule.get("action"),
+            )
+            return None
+        params = rule.get("params") if isinstance(rule.get("params"), dict) else {}
+        target = rule.get("target") or incident.machine_id or incident.target
+        try:
+            self._apply_transition(
+                incident,
+                REMEDIATING,
+                operator="system",
+                request_id=request_id,
+                details={
+                    "runbook_rule": rule.get("name"),
+                    "action": definition.name,
+                },
+                event_type="status_transition",
+            )
+        except ApiError:
+            return None
+        job_service = JobService(self.session, self.settings, metrics=self.metrics)
+        return job_service.create_job(
+            action=definition.name,
+            target=target,
+            params=params,
+            incident_id=incident.incident_id,
+            source="runbook",
+            requested_by="system",
+            risk_level=definition.risk_level,
+            idempotency_key=f"runbook:{incident.incident_id}",
+        )
+
+    def resolve_alert(
+        self,
+        data: IncidentCreate,
+        *,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
+        now = utcnow()
+        incident = self.session.scalar(
+            select(Incident)
+            .where(
+                Incident.source == data.source,
+                Incident.fingerprint == data.fingerprint,
+                Incident.status.in_(ACTIVE_INCIDENT_STATUSES),
+            )
+            .order_by(Incident.created_at.desc())
+        )
+        if incident is None:
+            self.metrics.inc("aiops_alert_resolved_total", outcome="ignored")
+            return {
+                "resolved": True,
+                "closed": False,
+                "source": data.source,
+                "fingerprint": data.fingerprint,
+                "incident": None,
+                "duplicate": False,
+                "deduplicated": False,
+                "idempotent": False,
+            }
+        resolution = {
+            "summary": "alert resolved by monitoring source",
+            "auto_recovered": True,
+            "source": data.source,
+            "resolved_at": isoformat_z(now),
+            "request_id": request_id,
+        }
+        incident.resolution = resolution
+        event = self._apply_transition(
+            incident,
+            CLOSED,
+            operator="system",
+            request_id=request_id,
+            details={"reason": "monitoring source resolved alert", "source": data.source},
+            output={"resolution": resolution},
+            event_type="incident_auto_resolved",
+        )
+        self.session.execute(
+            update(Job)
+            .where(
+                Job.incident_id == incident.incident_id,
+                Job.status.in_(("QUEUED", "CLAIMED", "RUNNING")),
+            )
+            .values(
+                status="CANCELED",
+                error={"reason": "alert resolved"},
+                lease_token_hash=None,
+                lease_expires_at=None,
+                finished_at=now,
+                updated_at=now,
+            )
+        )
+        response = self.incident_to_dict(incident)
+        response.update(
+            {
+                "resolved": True,
+                "closed": True,
+                "event": self.event_to_dict(event),
+                "duplicate": False,
+                "deduplicated": False,
+                "idempotent": False,
+            }
+        )
+        self.metrics.inc("aiops_alert_resolved_total", outcome="closed")
+        return response
 
     def _deduplicate(
         self, incident: Incident, data: IncidentCreate, *, request_id: str | None
@@ -1012,6 +1312,7 @@ class IncidentService:
         wait_seconds = max(0.0, (now - as_utc(approval.created_at)).total_seconds())
         self.metrics.inc("aiops_approval_wait_seconds_count")
         self.metrics.inc("aiops_approval_wait_seconds_sum", wait_seconds)
+        self.metrics.observe("aiops_approval_wait_seconds", wait_seconds)
         self.metrics.inc("aiops_approvals_total", decision="approved")
         workflow_payload = {
             "incident_id": incident.incident_id,
@@ -1024,6 +1325,18 @@ class IncidentService:
             "machine_id": incident.machine_id,
             "requested_at": isoformat_z(now),
         }
+        approval_job = JobService(
+            self.session, self.settings, metrics=self.metrics
+        ).create_job(
+            action=approval.approved_action,
+            target=incident.machine_id or incident.target,
+            params=approval.approved_params or {},
+            incident_id=incident.incident_id,
+            source="approval",
+            requested_by=request.actor or "operator",
+            risk_level="medium",
+            idempotency_key=f"approval:{approval.approval_id}",
+        )
         trigger = self._trigger_recovery_workflow(workflow_payload)
         workflow_event = self._add_event(
             incident,
@@ -1044,6 +1357,7 @@ class IncidentService:
                 "approval": self.approval_to_dict(approval),
                 "event": self.event_to_dict(event),
                 "recovery_workflow": trigger,
+                "job": approval_job,
                 "workflow_event": self.event_to_dict(workflow_event),
                 "idempotent": False,
             }
@@ -1557,7 +1871,12 @@ class IncidentService:
             created_at=now,
         )
         self.metrics.inc("aiops_ai_diagnoses_total", outcome="valid")
+        self.metrics.observe(
+            "aiops_ai_diagnosis_latency_seconds",
+            max(0.0, (now - as_utc(incident.created_at)).total_seconds()),
+        )
         approval: IncidentApproval | None = None
+        auto_job: dict[str, Any] | None = None
         if policy.auto_executable:
             transition_event = self._apply_transition(
                 incident,
@@ -1565,6 +1884,19 @@ class IncidentService:
                 operator="system",
                 details={"risk_level": policy.risk_level, "auto_executable": True},
                 event_type="status_transition",
+            )
+            proposed_params = policy.output.get("proposed_params")
+            auto_job = JobService(
+                self.session, self.settings, metrics=self.metrics
+            ).create_job(
+                action=policy.output["proposed_action"],
+                target=incident.machine_id or incident.target,
+                params=proposed_params if isinstance(proposed_params, dict) else {},
+                incident_id=incident.incident_id,
+                source="ai",
+                requested_by="system",
+                risk_level=policy.risk_level,
+                idempotency_key=f"ai:{incident.incident_id}:{transition_event.id}",
             )
             next_status = REMEDIATING
         else:
@@ -1601,6 +1933,7 @@ class IncidentService:
                 "event": self.event_to_dict(diagnosis_event),
                 "transition_event": self.event_to_dict(transition_event),
                 "approval": self.approval_to_dict(approval) if approval else None,
+                "job": auto_job,
                 "policy": policy.metadata(),
                 "next_status": next_status,
                 "idempotent": False,
@@ -1792,6 +2125,7 @@ class IncidentService:
                     approval.approved_params_hash = params_hash(approval.approved_params)
 
         workflow: dict[str, Any] | None = None
+        approval_job: dict[str, Any] | None = None
         event: IncidentEvent
         if envelope.decision == "approve":
             if incident.status != AWAITING_HUMAN:
@@ -1824,8 +2158,21 @@ class IncidentService:
                 "approved_params_hash": approval.approved_params_hash,
                 "operator": envelope.operator,
                 "target": incident.target,
+                "machine_id": incident.machine_id,
                 "requested_at": isoformat_z(now),
             }
+            approval_job = JobService(
+                self.session, self.settings, metrics=self.metrics
+            ).create_job(
+                action=approval.approved_action,
+                target=incident.machine_id or incident.target,
+                params=approval.approved_params or {},
+                incident_id=incident.incident_id,
+                source="approval",
+                requested_by=envelope.operator or "operator",
+                risk_level="medium",
+                idempotency_key=f"approval:{approval.approval_id}",
+            )
             workflow = self._trigger_recovery_workflow(workflow_payload)
             self._add_event(
                 incident,
@@ -1921,6 +2268,7 @@ class IncidentService:
             operator=envelope.operator,
             event=event,
             workflow=workflow,
+            job=approval_job,
         )
         self.session.add(
             CallbackDelivery(
@@ -1952,6 +2300,7 @@ class IncidentService:
         operator: str,
         event: IncidentEvent | None,
         workflow: dict[str, Any] | None,
+        job: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         response = self.incident_to_dict(incident)
         response.update(
@@ -1966,4 +2315,6 @@ class IncidentService:
             response["event"] = self.event_to_dict(event)
         if workflow is not None:
             response["recovery_workflow"] = workflow
+        if job is not None:
+            response["job"] = job
         return response

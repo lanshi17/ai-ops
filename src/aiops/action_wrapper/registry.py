@@ -70,6 +70,9 @@ class ActionDefinition:
     health_check: Callable[[ActionContext], dict[str, Any] | bool] | None = None
     category: str = "general"
     source_script: str | None = None
+    rollback_action: str | None = None
+    pre_check_action: str | None = None
+    post_check_action: str | None = None
 
     def metadata(self) -> dict[str, Any]:
         return {
@@ -87,6 +90,9 @@ class ActionDefinition:
             "targets": sorted(self.targets) if self.targets is not None else None,
             "category": self.category,
             "source_script": self.source_script,
+            "rollback_action": self.rollback_action,
+            "pre_check_action": self.pre_check_action,
+            "post_check_action": self.post_check_action,
             "schema": self.schema,
         }
 
@@ -315,6 +321,7 @@ def build_default_registry(
         allowed_hosts=config.linux_allowed_hosts,
         ssh_user=os.environ.get("AIOPS_SSH_USER") or None,
         ssh_key_path=os.environ.get("AIOPS_SSH_KEY_PATH") or None,
+        known_hosts_path=config.ssh_known_hosts,
     )
     docker = DockerRunner(allowed_containers=config.docker_allowed_containers)
     kubernetes = KubernetesRunner(
@@ -669,6 +676,13 @@ def build_default_registry(
             deduplicate = True
             category = "script"
             action_free_text = free_text.get(action_name, frozenset())
+            rollback_action = None
+            pre_check_action = None
+            post_check_action = None
+        if entry is not None:
+            rollback_action = entry.rollback_action
+            pre_check_action = entry.pre_check_action
+            post_check_action = entry.post_check_action
         registry.register(
             ActionDefinition(
                 name=action_name,
@@ -691,6 +705,9 @@ def build_default_registry(
                 free_text_fields=action_free_text,
                 category=category,
                 source_script=source_script,
+                rollback_action=rollback_action,
+                pre_check_action=pre_check_action,
+                post_check_action=post_check_action,
             )
         )
 
@@ -728,6 +745,9 @@ def build_default_registry(
                 free_text_fields=frozenset(entry.free_text_fields or ()),
                 category=entry.category or "script",
                 source_script=entry.reference,
+                rollback_action=entry.rollback_action,
+                pre_check_action=entry.pre_check_action,
+                post_check_action=entry.post_check_action,
             )
         )
 
