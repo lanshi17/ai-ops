@@ -687,6 +687,45 @@ def test_dsh_pi_sdk_client_raises_last_error_after_all_routes_fail():
         client.close()
 
 
+def test_dsh_pi_sdk_client_falls_back_when_route_start_fails():
+    output = _output("INC-2026-SDK-START-FALLBACK")
+    created: list[tuple[str, str]] = []
+
+    class Harness:
+        def run(self, _prompt: str) -> SimpleNamespace:
+            return SimpleNamespace(
+                final_response=json.dumps(output),
+                finish_reason="completed",
+            )
+
+        def close(self) -> None:
+            return None
+
+    def factory(client: DshPiSdkClient) -> Harness:
+        route = (client.provider, client.model)
+        created.append(route)
+        if route[0] == "broken-provider":
+            raise RuntimeError("provider has no configured model")
+        return Harness()
+
+    client = DshPiSdkClient(
+        dsh_home="/tmp/dsh-home",
+        provider="broken-provider",
+        model="missing-model",
+        fallback_routes=[("healthy", "good-model")],
+        harness_factory=factory,
+    )
+    try:
+        result = client.request_diagnosis({"incident_id": "INC-2026-SDK-START-FALLBACK"})
+        assert result["incident_id"] == "INC-2026-SDK-START-FALLBACK"
+        assert created == [
+            ("broken-provider", "missing-model"),
+            ("healthy", "good-model"),
+        ]
+    finally:
+        client.close()
+
+
 def test_parse_model_routes_and_env_config(monkeypatch):
     assert parse_model_routes(
         [

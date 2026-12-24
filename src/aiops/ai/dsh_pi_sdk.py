@@ -209,7 +209,19 @@ class DshPiSdkClient:
         self.close()
 
     def _run_harness(self, prompt: str) -> Any:
-        harness = self._ensure_harness()
+        try:
+            harness = self._ensure_harness()
+        except OpenClawError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - invalid route/model or SDK start failure
+            self._reset_harness()
+            detail = redact_text(str(exc), max_length=300)
+            raise OpenClawError(
+                "AI_UPSTREAM_ERROR",
+                f"dsh-pi SDK startup failed ({self.provider}/{self.model}): "
+                f"{type(exc).__name__}" + (f": {detail}" if detail else ""),
+                retryable=True,
+            ) from exc
         executor = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="aiops-dsh-sdk"
         )
