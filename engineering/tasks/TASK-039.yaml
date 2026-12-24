@@ -1,0 +1,23 @@
+schema_version: 1
+id: TASK-039
+type: feature
+objective: 将 feishu.py、passwords.py、triage_worker.py 登记到 engineering/epe.yaml module_roots，消除
+  EPE-ARCH-UNKNOWN 架构盲区。
+acceptance:
+- engineering/epe.yaml 的 module_roots 将 src/aiops/passwords.py 归入 MOD-CORE、src/aiops/feishu.py
+  归入 MOD-INCIDENT、src/aiops/triage_worker.py 归入 MOD-AI（避免 MOD-AI -> MOD-ORCHESTRATION
+  循环依赖）。
+- epe graph build 不再报告这三个文件的 EPE-AST-MODULE-UNASSIGNED 警告或未解析静态依赖。
+- epe check --task TASK-039 不再出现 EPE-ARCH-UNKNOWN / EPE-GATE-ARCH，architecture_ok=true
+  且检查通过。
+- epe verify TASK-039 通过；全量 pytest 通过；文档链接检查通过。
+- 记录脱敏证据并提交，仅包含任务声明文件；不修改运行时代码与主机配置。
+risk: low
+target_entities:
+- MOD-CORE
+- MOD-INCIDENT
+- MOD-AI
+- TASK-039
+changeset: CHANGE-039
+status: planned
+revision: 1

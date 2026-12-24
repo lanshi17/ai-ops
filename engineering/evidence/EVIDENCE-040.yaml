@@ -1,0 +1,56 @@
+schema_version: 1
+id: EVIDENCE-040
+run_id: RUN-20261224-task039
+task_id: TASK-039
+changeset_id: CHANGE-039
+target_entities:
+- MOD-CORE
+- MOD-INCIDENT
+- MOD-AI
+- TASK-039
+checker: epe-graph+verify+pytest
+checker_version: btae-epe-0.1.0
+command:
+- .venv/bin/pytest
+- -q
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-24T05:10:00Z'
+finished_at: '2026-12-24T05:16:00Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: engineering/epe.yaml
+    sha256: 175f9d62543a87656825b6763a3eea4c03d595a1592f9063337d7e7939790012
+  digest: 57e946f18bd7f372881ccfe5e798274462fa0b4d90d479b7f1ab55271db16320
+artifacts:
+- path: data/epe-graph-task039.log
+  sha256: b1b44446422cce1f26ff655d708f057c40553d86b52e3e1e2d25697ff44eb5a2
+  ephemeral: false
+- path: data/epe-verify-task039.txt
+  sha256: d7757fd107470f6adf23d994285880584eb3f63107b77b44db335c1f9e2ad4f1
+  ephemeral: false
+- path: data/epe-check-task039.txt
+  sha256: 59d5a3ce36dedf80a6411d26d889a62b3142015a718ca8e6eafeaa85a405f4b0
+  ephemeral: false
+- path: data/full-pytest-task039.log
+  sha256: 9b82d41885f13fd663f96c2b0f09d62bf91652efc2be0ffe489e215ee48f2a76
+  ephemeral: false
+- path: data/docs-check-task039.log
+  sha256: 0b2240dff95c3bfd6c74cb33c71a9ec5ae783c1b7974f652df58503af14cb608
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: registered passwords.py under MOD-CORE, feishu.py under MOD-INCIDENT, triage_worker.py
+    under MOD-AI; epe graph build clean; epe check passed (architecture_ok true);
+    full pytest 174 passed 3 skipped; no runtime code or host changes
+provenance:
+  commit: d22d580
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

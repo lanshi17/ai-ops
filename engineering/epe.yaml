@@ -21,6 +21,7 @@ managed:
     - src/aiops/metrics.py
     - src/aiops/migrate.py
     - src/aiops/models.py
+    - src/aiops/passwords.py
     - src/aiops/platform_audit.py
     - src/aiops/schemas.py
     - src/aiops/script_paths.py
@@ -29,6 +30,7 @@ managed:
     - src/aiops/validation_samples.py
     MOD-INCIDENT:
     - src/aiops/api.py
+    - src/aiops/feishu.py
     - src/aiops/main.py
     - src/aiops/service.py
     MOD-ORCHESTRATION:
@@ -43,6 +45,7 @@ managed:
     - src/aiops/script_inventory.py
     MOD-AI:
     - src/aiops/ai
+    - src/aiops/triage_worker.py
     MOD-APPROVAL:
     - src/aiops/approvals
     MOD-EXECUTION:

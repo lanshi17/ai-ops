@@ -1,0 +1,67 @@
+{
+  "affected_entities": [
+    "MOD-CORE",
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "TASK-039"
+  ],
+  "baseline_manifest": "9d3502dd88ed30ce44d3ff03f0ee6a29c5f6d9559d68a15eca0fef0166d5af1b",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-039",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**",
+    "data/railway-parent.env",
+    "data/railway-owner.env",
+    "data/aiops-agent-worker.env",
+    "data/railway-notification-hub-vars.json",
+    "data/agent.env",
+    "data/docker-config/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-039",
+  "write_scope": [
+    "engineering/epe.yaml",
+    "docs/plans/TASK-039-module-map-registration.md",
+    "engineering/tasks/TASK-039.yaml",
+    "engineering/tasks/TASK-039.json",
+    "engineering/changesets/CHANGE-039.yaml",
+    "engineering/changesets/CHANGE-039.json",
+    "engineering/changesets/CHANGE-039.baseline.json",
+    "engineering/evidence/EVIDENCE-040.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}
