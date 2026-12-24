@@ -1,0 +1,21 @@
+{
+  "acceptance": [
+    "01_btae 提交 56dcc3e 修复 src/epe/cli.py 与 src/epe/governance/gates.py：无 --task 时跳过 ChangeSet 范围校验，并按项目级最新有效 Evidence 校验必需检查；--task 行为不变。",
+    "01_btae 聚焦门禁测试 8 passed，全量测试 382 passed。",
+    "03_aiops 不带 --task 的全量 epe check 退出码 0（check: passed，architecture_ok/design_ok/mapping_ok 均为 true）； epe check --task TASK-041 通过；epe audit verify 通过。",
+    "文档链接检查通过，epe verify TASK-041 通过并保存脱敏证据。",
+    "提交仅包含任务声明文件；不修改 03_aiops 运行时代码与主机配置。"
+  ],
+  "changeset": "CHANGE-041",
+  "id": "TASK-041",
+  "objective": "在 01_btae 修复 EPE 不带 --task 全量 check 的 ChangeSet/Evidence 门禁，并在 03_aiops 记录任务、变更集与验证证据。",
+  "revision": 2,
+  "risk": "low",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-CORE",
+    "TASK-041"
+  ],
+  "type": "feature"
+}

@@ -1,0 +1,67 @@
+schema_version: 1
+id: EVIDENCE-042
+run_id: RUN-20261224-task041
+task_id: TASK-041
+changeset_id: CHANGE-041
+target_entities:
+- MOD-CORE
+- TASK-041
+checker: btae-pytest+epe-taskless-check
+checker_version: btae-epe-0.1.0
+command:
+- .venv/bin/pytest
+- -q
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-24T05:30:00Z'
+finished_at: '2026-12-24T05:40:00Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: engineering/epe.yaml
+    sha256: 175f9d62543a87656825b6763a3eea4c03d595a1592f9063337d7e7939790012
+  digest: 57e946f18bd7f372881ccfe5e798274462fa0b4d90d479b7f1ab55271db16320
+artifacts:
+- path: data/btae-focused-pytest-task041.log
+  sha256: ad42a2ab3afa6fc6ecbb7c0942cf2d35150abbe8069bddd5d9cf3e35e8f08d9f
+  ephemeral: false
+- path: data/btae-full-pytest-task041.log
+  sha256: 253bd985c86f35bcf53e05079ada2c206e8b7c70179b6d2e1d06fd15558a0426
+  ephemeral: false
+- path: data/btae-fix-commit-task041.txt
+  sha256: e23c83d1a37a4b77e35012f208d9dd9bd7c92d3d022c319b48ce7de1f5f88413
+  ephemeral: false
+- path: data/epe-audit-verify-task041.txt
+  sha256: edc3efb61067d0c5ec36ca26759b49319cc7ef3b1168298fc97a068cffe5f8fe
+  ephemeral: false
+- path: data/epe-check-all-task041.log
+  sha256: 31f2beda8e7683ee8e69cad09bcfc39de13b12b22cbbd7db447a0153b8cf3dca
+  ephemeral: false
+- path: data/epe-verify-task041.txt
+  sha256: dabc1dfab0aede6356f6a06b170d6493fe19c2e5ad44294f2f58b2e8f2d8ab9a
+  ephemeral: false
+- path: data/epe-check-task041.txt
+  sha256: 1d5cfe15e88e05d8fbb4a60f7477d540d7aedb391a4dd12aaa06b51f0b749e86
+  ephemeral: false
+- path: data/epe-graph-task041.log
+  sha256: 6d13969944c1bb3999b4521bc8942837fc4acf8c479921888c598138bfe3f6e4
+  ephemeral: false
+- path: data/docs-check-task041.log
+  sha256: a64d554dcf360ca346a767a1e131a86c4fbd20411738681e95fc0208676576ce
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: recorded external 01_btae commit 56dcc3e fixing taskless epe check; 01_btae
+    focused 8 passed, full 382 passed; 03_aiops full epe check without --task passed
+    exit 0; task TASK-041 check passed; audit verify valid; no 03_aiops runtime code
+    or host changes
+provenance:
+  commit: 24e82dd
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi
