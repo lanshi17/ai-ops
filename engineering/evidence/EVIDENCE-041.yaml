@@ -1,0 +1,78 @@
+schema_version: 1
+id: EVIDENCE-041
+run_id: RUN-20261224-task040
+task_id: TASK-040
+changeset_id: CHANGE-040
+target_entities:
+- MOD-CORE
+- TASK-026
+- TASK-040
+checker: evidence-hash-restore+audit-verify+epe-check
+checker_version: btae-epe-0.1.0
+command:
+- .venv/bin/pytest
+- -q
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-24T05:20:00Z'
+finished_at: '2026-12-24T05:26:00Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: engineering/evidence/RUN-43d18cbe7466424f9656c6599cbf87b8/evidence.json
+    sha256: 2efeb59b79fd6f315c2b4cc6cf69441c83eded58ca7a7e39d60cc665d784031b
+  - path: engineering/evidence/RUN-69a544e14e0444a0a091ae05299ca12f/evidence.json
+    sha256: 6e014bba51119c1d8d65ec8e6bf8703cc73259f6d83ec511cbdb2f4a21658e2d
+  - path: engineering/evidence/RUN-95bca1aa43dc4f2a96be7eaa474c17cf/evidence.json
+    sha256: 82a0b9f713b1748be3d18e4590aa8bce69796eb2ded259a1243d1b0a2bfede47
+  - path: engineering/evidence/RUN-ccddd199561544dc8d3fe7a5868adcf6/evidence.json
+    sha256: 4d526f8c3bd0a8ab25acf69b9e45c55ade944132f4eba4971dda568f8e23113e
+  - path: engineering/evidence/RUN-cfe055f1977047e2996b3dc6c363a82c/evidence.json
+    sha256: a086ddbfe8741a50bb256f903006a6cda293702a9f12eaa5795986d8f11e9226
+  - path: engineering/evidence/RUN-e1e0732f34324f4f9fdb918285433b7a/evidence.json
+    sha256: 0444aa501cec8ae7602129c20b5f76ad679bd7315374d6683c4695f9701181e4
+  digest: 0273e65b3ba88a4fd84cab1a6d8dffe498254e7af4ea68035b576d7122787cd2
+artifacts:
+- path: data/audit-evidence-restore-task040.json
+  sha256: 0b54407fa6d77253e3136081f234799ca917a052cbb145ffa3dcebc52846e4e5
+  ephemeral: false
+- path: data/epe-audit-verify-task040.txt
+  sha256: 5d148cda984bfe5ac2f9132457136759f8b865f6792c38af7d07cc122dcca659
+  ephemeral: false
+- path: data/epe-check-all-20261224-after-evidence-fix.txt
+  sha256: 7313c607940b9f269c89556453ed00afd3c16c68bd5d56819f144f1286212323
+  ephemeral: false
+- path: data/epe-check-task026-after-evidence-fix.txt
+  sha256: 7c3e1e659779617c4033348ebcd74f5381e7b1b498259b0888737b32efa034f7
+  ephemeral: false
+- path: data/full-pytest-task040.log
+  sha256: 241d81ffced08ba3e504a17d0e4df4dda97707ac5990e4d6bd2dc9db022beb8d
+  ephemeral: false
+- path: data/epe-verify-task040.txt
+  sha256: f92685b72b8710795c539e2708d2c57d3041190de27ae772175fe022543abfdf
+  ephemeral: false
+- path: data/epe-check-task040.txt
+  sha256: 1e9d8ec150f9d22d5590d34f83553216be58a38556a8764e74f3e20b5ed65d0f
+  ephemeral: false
+- path: data/epe-graph-task040.log
+  sha256: 57fbfe92bf533eb7a889e92a7111769767978cc799362bc64f06769bef4f74ca
+  ephemeral: false
+- path: data/docs-check-task040.log
+  sha256: db404b31e83fa352f10b906393e5db9e59508cbc2c66fe15301d6522e8cee2b4
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: restored 6 missing historical evidence bundles byte-identically (sha256 matches
+    audit record_sha256 and artifact hashes); audit verify passed; full epe check
+    no longer reports EPE-EVIDENCE-AUDIT; TASK-040 epe check passed; pytest 174 passed
+    3 skipped; no audit events rewritten
+provenance:
+  commit: d7c93d2
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

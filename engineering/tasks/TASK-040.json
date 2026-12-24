@@ -1,0 +1,21 @@
+{
+  "acceptance": [
+    "从保存的 epe check 输出与同哈希产物恢复全部缺失 RUN 的 evidence.json 与 output.log，每个 evidence.json 的 sha256 与对应审计事件 record_sha256 完全一致，output.log sha256 与 artifacts 完全一致。",
+    "epe audit verify 通过；全量 epe check（不带 --task）不再出现 EPE-EVIDENCE-AUDIT；epe check --task TASK-026 不再出现该证据审计错误。",
+    "epe verify TASK-040 通过；epe check --task TASK-040 通过（或仅保留既有审批/范围门禁）；全量 pytest 与文档链接检查通过。",
+    "记录重建来源、hash 校验与脱敏证据并提交；不改写历史审计事件、不修改运行时代码与主机配置。"
+  ],
+  "changeset": "CHANGE-040",
+  "id": "TASK-040",
+  "objective": "恢复全部历史审计事件引用但缺失的 5 个 evidence 运行记录（RUN-43d18cbe... 等），使 evidence.json 与 output.log 哈希与审计事件/记录完全一致，消除 EPE-EVIDENCE-AUDIT 阻塞。",
+  "revision": 2,
+  "risk": "low",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-CORE",
+    "TASK-026",
+    "TASK-040"
+  ],
+  "type": "feature"
+}

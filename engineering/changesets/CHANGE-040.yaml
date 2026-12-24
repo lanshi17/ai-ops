@@ -1,0 +1,49 @@
+schema_version: 1
+id: CHANGE-040
+task: TASK-040
+owner: dsh-pi
+affected_entities:
+- MOD-CORE
+- TASK-026
+- TASK-040
+write_scope:
+- engineering/evidence/RUN-43d18cbe7466424f9656c6599cbf87b8/**
+- docs/plans/TASK-040-audit-evidence-restore.md
+- engineering/tasks/TASK-040.yaml
+- engineering/tasks/TASK-040.json
+- engineering/changesets/CHANGE-040.yaml
+- engineering/changesets/CHANGE-040.json
+- engineering/changesets/CHANGE-040.baseline.json
+- engineering/evidence/EVIDENCE-041.yaml
+- engineering/evidence/RUN-*/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1
