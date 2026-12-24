@@ -27,7 +27,7 @@ from .action_wrapper.wrapper import ActionWrapper
 from .ai.adapter import OpenClawAdapter
 from .ai.client import OpenClawError
 from .ai.dsh_pi import DshPiClient, build_incident_context
-from .ai.dsh_pi_sdk import DshPiSdkClient
+from .ai.dsh_pi_sdk import DshPiSdkClient, parse_model_routes
 from .approvals.notification import (
     NotificationAdapter,
     NotificationError,
@@ -289,12 +289,14 @@ def _is_auto_remediation(definition: ActionDefinition | None) -> bool:
 def _build_dsh_client(settings: Settings, registry: ActionRegistry) -> Any:
     backend = (settings.dsh_pi_backend or "cli").strip().lower()
     if backend == "sdk":
+        fallback_routes = parse_model_routes(settings.dsh_pi_fallback_models)
         return DshPiSdkClient(
             dsh_home=settings.dsh_pi_sdk_home,
             profile=settings.dsh_pi_profile,
             patches=settings.dsh_pi_patches,
             provider=settings.dsh_pi_provider,
             model=settings.dsh_pi_model,
+            fallback_routes=fallback_routes,
             reasoning_effort=settings.dsh_pi_reasoning_effort,
             max_tokens=settings.dsh_pi_max_tokens,
             dsh_bin=settings.dsh_pi_sdk_bin or settings.dsh_pi_bin,

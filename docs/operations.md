@@ -84,6 +84,7 @@ evidence.
 | `AIOPS_DSH_PI_DSH_BIN` / `AIOPS_DSH_PI_PROFILE` | SDK auto-triage worker | Path to a dsh-pi build exposing `dsh-pi sdk` / `--profile sdk`; profile defaults to `sdk` |
 | `AIOPS_DSH_PI_DSH_HOME` | SDK auto-triage worker | Explicit writable home required by the Python SDK handshake; dsh-pi still owns its private data directory for sessions/credentials |
 | `AIOPS_DSH_PI_PROVIDER` / `AIOPS_DSH_PI_MODEL` | SDK auto-triage worker | Provider/model route, e.g. `opencode-go` / `deepseek-v4.1-flash` matching the configured dsh-pi profile |
+| `AIOPS_DSH_PI_FALLBACK_MODELS` | SDK auto-triage worker | Optional comma-separated `provider:model` fallback routes tried in order on model exhaustion/upstream error/timeout; each output still passes local schema, policy and approval |
 | `AIOPS_DSH_PI_PATCHES` | SDK auto-triage worker | Optional comma-separated caller patch overlays forwarded to the SDK launch |
 | `AIOPS_DSH_PI_REASONING_EFFORT` / `AIOPS_DSH_PI_MAX_TOKENS` | SDK auto-triage worker | Optional SDK route/output controls |
 | `AIOPS_TRIAGE_API_URL` | Host auto-triage worker | Incident API base URL (falls back to `AIOPS_API_URL` / `AIOPS_INCIDENT_API_URL`) |
@@ -817,6 +818,13 @@ dsh-pi runtime or credentials into the Railway control-plane container:
    dsh-pi as `operator_guidance`, while pending approvals from the previous
    diagnosis are marked `superseded` and the Incident returns to
    `AI_ANALYZING`.
+   Model routes are retried in order: primary
+   `AIOPS_DSH_PI_PROVIDER`/`AIOPS_DSH_PI_MODEL`, then each
+   `AIOPS_DSH_PI_FALLBACK_MODELS` `provider:model` entry. An upstream
+   error/quota exhaustion, invocation timeout, invalid output or invalid
+   response moves to the next route; if every route fails, the last error is
+   kept for escalation. Each attempt uses a fresh harness for its route, and
+   the final output still passes the same strict schema and local policy.
 3. If the local policy says `auto_executable` and the proposed action is a
    non-read-only remediation (not `notify.send`) with schema-valid parameters,
    execute it through the controlled Action Wrapper, report the result and

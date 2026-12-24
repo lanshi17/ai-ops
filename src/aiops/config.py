@@ -129,6 +129,7 @@ class Settings:
     dsh_pi_sdk_bin: str | None = None
     dsh_pi_provider: str = "deepseek-official"
     dsh_pi_model: str = "deepseek-v4-flash"
+    dsh_pi_fallback_models: tuple[str, ...] = ()
     dsh_pi_reasoning_effort: str | None = None
     dsh_pi_max_tokens: int | None = None
     dsh_pi_patches: tuple[str, ...] = ()
@@ -263,6 +264,9 @@ class Settings:
                 "AIOPS_DSH_PI_MODEL", "deepseek-v4-flash"
             )
             or "deepseek-v4-flash",
+            dsh_pi_fallback_models=_env_tuple(
+                "AIOPS_DSH_PI_FALLBACK_MODELS", ()
+            ),
             dsh_pi_reasoning_effort=(
                 os.environ.get("AIOPS_DSH_PI_REASONING_EFFORT") or None
             ),

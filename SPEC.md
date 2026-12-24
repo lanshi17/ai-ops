@@ -214,6 +214,11 @@ Status: draft — owner instruction 2026-12-23: 运维告警自动调用 dsh-pi 
   仅接受白名单群与发送者的群聊文本 @ 提及；按 `message_id` 持久化去重，创建
   `source=feishu` 的 Incident 交给现有自动分诊 Worker，并通过飞书应用机器人回复
   处理链接；未配置白名单时忽略事件，群成员提及不被视为用户认证。
+- REQ-023 自动分诊 Worker 支持模型路由耗尽兜底：`AIOPS_DSH_PI_FALLBACK_MODELS`
+  配置逗号分隔的 `provider:model` 备用路由，主路由或备用路由出现额度耗尽、
+  上游错误、调用超时或输出无效时依次尝试下一路由；全部失败保留最后错误并
+  升级人工；每个路由的输出仍必须通过相同 Schema、Action 白名单、风险策略与
+  人工审批。
 
 Contracts added by this draft:
 
@@ -223,6 +228,7 @@ Contracts added by this draft:
 | AI 输出扩展 | `proposed_params`（可选对象） | 需通过本地注册 Action 的 JSON Schema；用于可自动执行或绑定审批 |
 | 处理方向 | `POST /api/v1/incidents/{id}/guidance` + Incident `triage_guidance` | 脱敏保存、幂等 request_id、`operator_guidance` 事件、旧待审批 superseded |
 | 飞书群触发 | `POST /api/v1/feishu/events` + `feishu_message_receipts` | 飞书事件验证/解密、白名单、按 message_id 去重、创建 Incident、线程回复 |
+| 模型路由兜底 | `AIOPS_DSH_PI_FALLBACK_MODELS` + `DshPiSdkClient.fallback_routes` | provider/model 依次切换、失败原因记录、末次错误升级 |
 | 分诊配置 | `AIOPS_TRIAGE_*`, `AIOPS_DSH_PI_BACKEND`, `AIOPS_DSH_PI_DSH_BIN/PROFILE/DSH_HOME/PROVIDER/MODEL` | 见 `deploy/triage-worker.env.example` 与 operations 文档；SDK 服务端由 dsh-pi `sdk` profile 及其内置 SDK patch 提供 |
 
 Acceptance conditions added:
@@ -243,3 +249,6 @@ Acceptance conditions added:
   Worker 可拾取并调用 dsh-pi；非白名单群/用户、无 @、非文本和重复事件不重复
   创建 Incident/回复；回复链路失败不回滚已创建 Incident。— 验证：飞书事件 API、
   客户端与 Worker 测试。
+- AC-23: 主模型额度耗尽/上游错误/超时/无效输出时可自动切换备用 provider/model
+  完成诊断，全部路由失败才升级人工；备用模型输出仍受同一策略和审批约束。—
+  验证：SDK 路由 fallback、配置解析与 Worker 测试。

@@ -14,7 +14,11 @@ from fastapi.testclient import TestClient
 from aiops.action_wrapper.registry import ActionDefinition, ActionRegistry, build_default_registry
 from aiops.ai import dsh_pi
 from aiops.ai.client import OpenClawError
-from aiops.ai.dsh_pi_sdk import DshPiSdkClient, parse_diagnosis_json
+from aiops.ai.dsh_pi_sdk import (
+    DshPiSdkClient,
+    parse_diagnosis_json,
+    parse_model_routes,
+)
 from aiops.ai.policy import review_ai_output
 from aiops.api import create_app
 from aiops.approvals.notification import (
@@ -597,6 +601,116 @@ def test_dsh_pi_sdk_client_timeout_and_parse_errors():
     with pytest.raises(OpenClawError) as exc_info:
         parse_diagnosis_json("not json")
     assert exc_info.value.code == "AI_INVALID_OUTPUT"
+
+
+def test_dsh_pi_sdk_client_falls_back_when_model_route_is_exhausted():
+    output = _output("INC-2026-SDK-FALLBACK", proposed_action="service.status")
+    created: list[tuple[str, str]] = []
+    closed: list[tuple[str, str]] = []
+
+    class Harness:
+        def __init__(self, provider: str, model: str) -> None:
+            self.route = (provider, model)
+
+        def run(self, _prompt: str) -> SimpleNamespace:
+            if self.route[0] == "primary":
+                raise RuntimeError("provider quota exhausted")
+            return SimpleNamespace(
+                final_response=json.dumps(output),
+                finish_reason="completed",
+            )
+
+        def close(self) -> None:
+            closed.append(self.route)
+
+    def factory(client: DshPiSdkClient) -> Harness:
+        route = (client.provider, client.model)
+        created.append(route)
+        return Harness(*route)
+
+    client = DshPiSdkClient(
+        dsh_home="/tmp/dsh-home",
+        provider="primary",
+        model="exhausted-model",
+        fallback_routes=[
+            ("fallback", "available-model"),
+            ("unused", "unused-model"),
+        ],
+        harness_factory=factory,
+    )
+    result = client.request_diagnosis({"incident_id": "INC-2026-SDK-FALLBACK"})
+    assert result["incident_id"] == "INC-2026-SDK-FALLBACK"
+    assert created == [
+        ("primary", "exhausted-model"),
+        ("fallback", "available-model"),
+    ]
+    assert closed == [("primary", "exhausted-model")]
+    client.close()
+    assert closed == [
+        ("primary", "exhausted-model"),
+        ("fallback", "available-model"),
+    ]
+
+
+def test_dsh_pi_sdk_client_raises_last_error_after_all_routes_fail():
+    created: list[tuple[str, str]] = []
+
+    class FailingHarness:
+        def __init__(self, route: tuple[str, str]) -> None:
+            self.route = route
+
+        def run(self, _prompt: str) -> SimpleNamespace:
+            return SimpleNamespace(final_response="", finish_reason="error")
+
+        def close(self) -> None:
+            return None
+
+    def factory(client: DshPiSdkClient) -> FailingHarness:
+        route = (client.provider, client.model)
+        created.append(route)
+        return FailingHarness(route)
+
+    client = DshPiSdkClient(
+        dsh_home="/tmp/dsh-home",
+        provider="first",
+        model="m1",
+        fallback_routes=[("second", "m2")],
+        harness_factory=factory,
+    )
+    try:
+        with pytest.raises(OpenClawError) as exc_info:
+            client.request_diagnosis({"incident_id": "INC-2026-SDK-ALL-FAIL"})
+        assert exc_info.value.code == "AI_UPSTREAM_ERROR"
+        assert "second/m2" in exc_info.value.message
+        assert created == [("first", "m1"), ("second", "m2")]
+    finally:
+        client.close()
+
+
+def test_parse_model_routes_and_env_config(monkeypatch):
+    assert parse_model_routes(
+        [
+            "opencode-go:deepseek-v4.1-flash",
+            " antdigital:deepseek-v4.1-flash-1214 ",
+            "",
+        ]
+    ) == (
+        ("opencode-go", "deepseek-v4.1-flash"),
+        ("antdigital", "deepseek-v4.1-flash-1214"),
+    )
+    with pytest.raises(ValueError, match="provider:model"):
+        parse_model_routes(["missing-separator"])
+    monkeypatch.setenv(
+        "AIOPS_DSH_PI_FALLBACK_MODELS",
+        "opencode-go:deepseek-v4.1-flash,antdigital:deepseek-v4.1-flash-1214",
+    )
+    from aiops.config import Settings
+
+    settings = Settings.from_env()
+    assert settings.dsh_pi_fallback_models == (
+        "opencode-go:deepseek-v4.1-flash",
+        "antdigital:deepseek-v4.1-flash-1214",
+    )
 
 
 def test_proposed_params_validate_against_action_schema_and_bind_approval(client, auth_headers):

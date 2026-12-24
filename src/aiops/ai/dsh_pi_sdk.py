@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import threading
@@ -17,6 +18,26 @@ from .dsh_pi import _secret_env_key, build_dsh_pi_prompt
 
 _ENV_LOCK = threading.Lock()
 _FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
+logger = logging.getLogger("aiops.ai.dsh_pi_sdk")
+
+
+def parse_model_routes(values: Sequence[str] | None) -> tuple[tuple[str, str], ...]:
+    """Parse ``provider:model`` fallback route entries."""
+
+    routes: list[tuple[str, str]] = []
+    for raw in values or ():
+        item = str(raw).strip()
+        if not item:
+            continue
+        provider, separator, model = item.partition(":")
+        provider = provider.strip()
+        model = model.strip()
+        if not separator or not provider or not model:
+            raise ValueError(
+                "AIOPS_DSH_PI_FALLBACK_MODELS entries must be provider:model"
+            )
+        routes.append((provider, model))
+    return tuple(routes)
 
 
 @contextmanager
@@ -86,6 +107,7 @@ class DshPiSdkClient:
         patches: Sequence[str] | None = None,
         provider: str = "deepseek-official",
         model: str = "deepseek-v4-flash",
+        fallback_routes: Sequence[tuple[str, str]] | None = None,
         reasoning_effort: str | None = None,
         max_tokens: int | None = None,
         dsh_bin: str | None = None,
@@ -102,6 +124,14 @@ class DshPiSdkClient:
         self.patches = tuple(str(Path(path).expanduser()) for path in (patches or ()))
         self.provider = provider or "deepseek-official"
         self.model = model or "deepseek-v4-flash"
+        self.fallback_routes = tuple(
+            (str(item_provider).strip(), str(item_model).strip())
+            for item_provider, item_model in (fallback_routes or ())
+            if str(item_provider).strip() and str(item_model).strip()
+        )
+        self._routes = tuple(
+            dict.fromkeys(((self.provider, self.model),) + self.fallback_routes)
+        )
         self.reasoning_effort = reasoning_effort
         self.max_tokens = int(max_tokens) if max_tokens else None
         self.dsh_bin = dsh_bin
@@ -113,6 +143,7 @@ class DshPiSdkClient:
         self.action_catalog = list(action_catalog or ())
         self._harness_factory = harness_factory
         self._harness: Any | None = None
+        self._harness_route: tuple[str, str] | None = None
         self._lock = threading.Lock()
 
     def _build_harness(self) -> Any:
@@ -149,13 +180,18 @@ class DshPiSdkClient:
         return harness
 
     def _ensure_harness(self) -> Any:
+        route = (self.provider, self.model)
+        if self._harness is not None and self._harness_route != route:
+            self._reset_harness()
         if self._harness is None:
             self._harness = self._build_harness()
+            self._harness_route = route
         return self._harness
 
     def _reset_harness(self) -> None:
         harness = self._harness
         self._harness = None
+        self._harness_route = None
         if harness is not None:
             try:
                 harness.close()
@@ -172,42 +208,38 @@ class DshPiSdkClient:
     def __exit__(self, _exc_type, _exc, _tb) -> None:
         self.close()
 
-    def request_diagnosis(self, ai_input: dict[str, Any]) -> dict[str, Any]:
-        prompt = build_dsh_pi_prompt(
-            ai_input,
-            allowed_actions=self.allowed_actions,
-            action_catalog=self.action_catalog,
+    def _run_harness(self, prompt: str) -> Any:
+        harness = self._ensure_harness()
+        executor = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="aiops-dsh-sdk"
         )
-        with self._lock:
-            harness = self._ensure_harness()
-            executor = ThreadPoolExecutor(
-                max_workers=1, thread_name_prefix="aiops-dsh-sdk"
-            )
-            future = executor.submit(harness.run, prompt)
-            try:
-                result = future.result(timeout=self.timeout_seconds)
-            except FutureTimeout as exc:
-                self._reset_harness()
-                executor.shutdown(wait=False, cancel_futures=True)
-                raise OpenClawError(
-                    "AI_TIMEOUT", "dsh-pi SDK diagnosis timed out", retryable=True
-                ) from exc
-            except Exception as exc:  # noqa: BLE001 - normalize SDK failures
-                self._reset_harness()
-                detail = redact_text(str(exc), max_length=300)
-                raise OpenClawError(
-                    "AI_UPSTREAM_ERROR",
-                    f"dsh-pi SDK invocation failed: {type(exc).__name__}"
-                    + (f": {detail}" if detail else ""),
-                    retryable=True,
-                ) from exc
-            finally:
-                executor.shutdown(wait=False, cancel_futures=True)
+        future = executor.submit(harness.run, prompt)
+        try:
+            return future.result(timeout=self.timeout_seconds)
+        except FutureTimeout as exc:
+            self._reset_harness()
+            raise OpenClawError(
+                "AI_TIMEOUT", "dsh-pi SDK diagnosis timed out", retryable=True
+            ) from exc
+        except Exception as exc:  # noqa: BLE001 - normalize SDK failures
+            self._reset_harness()
+            detail = redact_text(str(exc), max_length=300)
+            raise OpenClawError(
+                "AI_UPSTREAM_ERROR",
+                f"dsh-pi SDK invocation failed: {type(exc).__name__}"
+                + (f": {detail}" if detail else ""),
+                retryable=True,
+            ) from exc
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
+
+    def _diagnosis_from_result(self, result: Any) -> dict[str, Any]:
         finish_reason = getattr(result, "finish_reason", None)
         if finish_reason not in (None, "completed"):
             raise OpenClawError(
                 "AI_UPSTREAM_ERROR",
-                f"dsh-pi SDK turn finished with reason {finish_reason}",
+                f"dsh-pi SDK turn finished with reason {finish_reason} "
+                f"({self.provider}/{self.model})",
             )
         text = getattr(result, "final_response", "")
         if len(str(text).encode("utf-8")) > self.max_output_bytes:
@@ -215,3 +247,31 @@ class DshPiSdkClient:
                 "AI_UPSTREAM_ERROR", "dsh-pi SDK output exceeded maximum size"
             )
         return parse_diagnosis_json(text)
+
+    def request_diagnosis(self, ai_input: dict[str, Any]) -> dict[str, Any]:
+        prompt = build_dsh_pi_prompt(
+            ai_input,
+            allowed_actions=self.allowed_actions,
+            action_catalog=self.action_catalog,
+        )
+        with self._lock:
+            for index, (provider, model) in enumerate(self._routes):
+                self.provider = provider
+                self.model = model
+                try:
+                    result = self._run_harness(prompt)
+                    return self._diagnosis_from_result(result)
+                except OpenClawError as exc:
+                    if index + 1 >= len(self._routes):
+                        raise
+                    next_provider, next_model = self._routes[index + 1]
+                    logger.warning(
+                        "dsh-pi model route failed provider=%s model=%s code=%s; "
+                        "falling back to provider=%s model=%s",
+                        provider,
+                        model,
+                        getattr(exc, "code", "unknown"),
+                        next_provider,
+                        next_model,
+                    )
+            raise OpenClawError("AI_UPSTREAM_ERROR", "No dsh-pi model route configured")
