@@ -118,7 +118,7 @@ def normalize_alertmanager(payload: Any) -> list[IncidentCreate]:
         status = _clean(
             item.get("status", payload.get("status", "firing")), limit=32
         ).lower()
-        if status in {"resolved", "suppressed"}:
+        if status == "suppressed":
             continue
         labels = item.get("labels") if isinstance(item.get("labels"), dict) else {}
         annotations = item.get("annotations") if isinstance(item.get("annotations"), dict) else {}
@@ -236,8 +236,7 @@ def _normalize_zabbix_one(payload: dict[str, Any]) -> IncidentCreate | None:
         if isinstance(payload.get("host"), dict) and not isinstance(merged.get("host"), dict):
             merged["host"] = payload["host"]
         payload = merged
-    if not _zabbix_problem_status(payload):
-        return None
+    is_problem = _zabbix_problem_status(payload)
     host_value = payload.get("host")
     host_name = ""
     if isinstance(host_value, dict):
@@ -284,7 +283,7 @@ def _normalize_zabbix_one(payload: dict[str, Any]) -> IncidentCreate | None:
         fingerprint = _clean(fingerprint_value, limit=256)
     else:
         fingerprint = _fingerprint(
-            "zabbix", event_id, host_name, trigger_name, target
+            "zabbix", host_name, trigger_name, target
         )
     occurred_at = _parse_occurred(
         payload.get("occurred_at")
@@ -294,7 +293,7 @@ def _normalize_zabbix_one(payload: dict[str, Any]) -> IncidentCreate | None:
     )
     alert_payload = {
         "alert_name": trigger_name,
-        "status": "problem",
+        "status": "problem" if is_problem else "resolved",
         "host": host_name,
         "event_id": event_id,
         "severity_raw": redact_data(payload.get("severity"), max_string=128),

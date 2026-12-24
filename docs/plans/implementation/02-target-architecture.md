@@ -16,7 +16,7 @@ Related: `SPEC-001`, `ARCH-001`, `MOD-INCIDENT`, `MOD-ORCHESTRATION`, `MOD-AI`, 
 
 ## 架构目标
 
-`ARCH-001` 的中心控制面由 StackStorm、Incident API、OpenClaw 和现有 notification-hub 组成。控制面保存状态和策略，执行域只暴露受控 Runner。AI 只能提供诊断和建议，动作权限由本地策略和人工审批共同决定。
+`ARCH-001` 的中心控制面由 Incident API、Job 派发器、dsh-pi Adapter 和现有 notification-hub 组成；StackStorm 作为可选兼容触发/适配层保留（见 `ADR-003`）。控制面保存状态、策略与 Job 租约，执行域由主机侧拉取 Worker 经 Action Wrapper 执行。AI 只能提供诊断和建议，动作权限由本地策略和人工审批共同决定。
 
 ## 逻辑拓扑
 
@@ -55,6 +55,11 @@ Alertmanager / Zabbix / 外部 Webhook
 | 执行域 | `MOD-EXECUTION` | 已验证 Action 和参数 | 结果、退出码、健康检查 | Runner 与 Incident 时间线 |
 | 管理视图 | `MOD-DASHBOARD` | Incident API 查询 | 故障中心、审批和审计视图 | 前端只读为主 |
 | 共享核心 | `MOD-CORE` | 配置、错误、安全、Schema、数据库基座 | 公共能力与状态机 | 各模块单向依赖 |
+
+执行闭环：控制面把审批通过、AI 低风险修复、Runbook 确定性路由与手动操作写入
+`jobs` 队列；主机侧 `triage_worker` 通过出向 HTTPS 认领本机 Job 并续约，经
+Action Wrapper 校验后执行并回传结果；租约过期由控制面回收。`machine_agent`
+容器保持只读上报与心跳，不执行运维脚本。
 
 ## 状态与控制流
 

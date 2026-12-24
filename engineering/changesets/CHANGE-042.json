@@ -1,0 +1,108 @@
+{
+  "affected_entities": [
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "MOD-EXECUTION",
+    "MOD-AI",
+    "MOD-CORE",
+    "ADR-003",
+    "TASK-042"
+  ],
+  "baseline_manifest": "63df63874ccbd6d9f3a4c9faf9b804e613e6156b633d78336c1c570aaf68a4e8",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ADR-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ADR-002",
+      "version": "draft"
+    },
+    {
+      "entity": "ADR-003",
+      "version": "draft"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-042",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**",
+    "data/railway-parent.env",
+    "data/railway-owner.env",
+    "data/aiops-agent-worker.env",
+    "data/railway-notification-hub-vars.json",
+    "data/agent.env",
+    "data/docker-config/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-042",
+  "write_scope": [
+    "AGENTS.md",
+    "SPEC.md",
+    "docs/operations.md",
+    "docs/plans/TASK-042-p0-closed-loop.md",
+    "docs/plans/implementation/02-target-architecture.md",
+    "docs/plans/implementation/08-decisions/ADR-003-job-dispatch-and-pull-execution.md",
+    "docs/plans/implementation/08-decisions/README.md",
+    "engineering/epe.yaml",
+    "engineering/tasks/TASK-042.yaml",
+    "engineering/tasks/TASK-042.json",
+    "engineering/changesets/CHANGE-042.yaml",
+    "engineering/changesets/CHANGE-042.json",
+    "engineering/changesets/CHANGE-042.baseline.json",
+    "engineering/evidence/**",
+    "engineering/audit/events.jsonl",
+    "data/**",
+    "src/aiops/api.py",
+    "src/aiops/config.py",
+    "src/aiops/db.py",
+    "src/aiops/errors.py",
+    "src/aiops/ingest.py",
+    "src/aiops/jobs.py",
+    "src/aiops/maintenance.py",
+    "src/aiops/models.py",
+    "src/aiops/runbook.py",
+    "src/aiops/schemas.py",
+    "src/aiops/service.py",
+    "src/aiops/triage_worker.py",
+    "src/aiops/watchdog.py",
+    "src/aiops/runners/linux.py",
+    "src/aiops/action_wrapper/machine_router.py",
+    "src/aiops/action_wrapper/registry.py",
+    "migrations/postgres/0008_p0_closed_loop.sql",
+    "deploy/docker-compose.yml",
+    "deploy/triage-worker.env.example",
+    "tests/test_ingest.py",
+    "tests/test_p0_closed_loop.py"
+  ]
+}

@@ -44,7 +44,7 @@ ALERTMANAGER_PAYLOAD = {
 
 def test_alertmanager_normalization_and_redaction():
     events = normalize_alertmanager(ALERTMANAGER_PAYLOAD)
-    assert len(events) == 1
+    assert len(events) == 2
     event = events[0]
     assert event.source == "alertmanager"
     assert event.service == "payments"
@@ -52,6 +52,9 @@ def test_alertmanager_normalization_and_redaction():
     assert event.severity == "medium"
     assert event.alert["alert_name"] == "HighErrorRate"
     assert "supersecretvalue" not in str(event.alert)
+    resolved_event = events[1]
+    assert resolved_event.alert["status"] == "resolved"
+    assert resolved_event.target == "payments-2:8080"
 
     again = normalize_alertmanager(ALERTMANAGER_PAYLOAD)
     assert again[0].fingerprint == event.fingerprint
@@ -126,25 +129,25 @@ def test_zabbix_normalization_variants():
     resolved = normalize_zabbix(
         {"host": "db-01", "trigger": "Old", "status": "RESOLVED", "event_id": "evt-old"}
     )
-    assert resolved == []
+    assert len(resolved) == 1
+    assert resolved[0].alert["status"] == "resolved"
 
-    assert (
-        normalize_alertmanager(
-            {
-                "status": "resolved",
-                "alerts": [
-                    {
-                        "labels": {
-                            "alertname": "OldAlert",
-                            "job": "payments",
-                            "instance": "payments-1",
-                        }
+    resolved_am = normalize_alertmanager(
+        {
+            "status": "resolved",
+            "alerts": [
+                {
+                    "labels": {
+                        "alertname": "OldAlert",
+                        "job": "payments",
+                        "instance": "payments-1",
                     }
-                ],
-            }
-        )
-        == []
+                }
+            ],
+        }
     )
+    assert len(resolved_am) == 1
+    assert resolved_am[0].alert["status"] == "resolved"
 
 
 def test_webhook_endpoints_create_and_dedup(tmp_path):
@@ -168,7 +171,8 @@ def test_webhook_endpoints_create_and_dedup(tmp_path):
             body = first.json()
             assert body["source"] == "alertmanager"
             assert body["created"] == 1
-            assert body["normalized"] == 1
+            assert body["normalized"] == 2
+            assert body["resolved"] == 1
             incident_id = body["incidents"][0]["incident_id"]
 
             second = client.post(

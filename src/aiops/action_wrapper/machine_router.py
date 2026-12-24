@@ -75,7 +75,22 @@ class RemoteScriptExecutor:
 
             def factory(host: str, *, username: str | None, key_path: str | None, port: int) -> Any:
                 client = paramiko.SSHClient()
-                client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+                known_hosts = (
+                    getattr(self.settings, "ssh_known_hosts", None)
+                    or os.environ.get("AIOPS_SSH_KNOWN_HOSTS")
+                    or os.environ.get("AIOPS_SSH_KNOWN_HOSTS_PATH")
+                )
+                if known_hosts:
+                    try:
+                        client.load_host_keys(known_hosts)
+                    except Exception as exc:
+                        raise ActionError(
+                            "EXECUTION_FAILED",
+                            "SSH known_hosts could not be loaded",
+                        ) from exc
+                else:
+                    client.load_system_host_keys()
+                client.set_missing_host_key_policy(paramiko.RejectPolicy())
                 kwargs: dict[str, Any] = {
                     "hostname": host,
                     "port": port,

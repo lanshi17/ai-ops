@@ -63,6 +63,15 @@ def ensure_sqlite_compatibility(engine: Engine) -> None:
                 connection.execute(
                     text("ALTER TABLE users ADD COLUMN password_hash VARCHAR(512)")
                 )
+    if "incident_approvals" in tables:
+        approval_columns = {
+            column["name"] for column in inspector.get_columns("incident_approvals")
+        }
+        if "reminded_at" not in approval_columns:
+            with engine.begin() as connection:
+                connection.execute(
+                    text("ALTER TABLE incident_approvals ADD COLUMN reminded_at DATETIME")
+                )
     if "incidents" not in tables:
         return
     columns = {column["name"] for column in inspector.get_columns("incidents")}

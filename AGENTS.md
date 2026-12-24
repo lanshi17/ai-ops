@@ -20,21 +20,23 @@ Scope: 本工作区用于把散落在各机器/项目中的运维脚本与配置
 | 计划与模板 | `docs/plans/` | 任务记录模板、ADR 模板 |
 | EPE 治理配置 | `engineering/` | `epe init` 生成的 `engineering/epe.yaml`、policies、workflows、templates 与任务/证据目录 |
 | 外部运维脚本与通知服务 | 部署环境提供（不在本仓库） | Action Wrapper 调用的脚本与 notification-hub 服务通过配置和 HTTP 接口接入 |
-| 平台代码 | 尚未创建 | StackStorm packs、OpenClaw adapter、Incident API 等待建；落地路径先在 ADR/任务记录中确定 |
+| 平台代码 | `src/aiops/`、`tests/`、`migrations/`、`dashboard/`、`stackstorm/packs/`、`deploy/` | Incident API、Action Wrapper、dsh-pi 分诊 Worker、机器上报 Agent、Dashboard、StackStorm packs 与迁移 |
 | 工作区密钥 | `linxi-chat-secrets.env`、`notification-callback-secret.txt` | 敏感文件，禁止读取内容入档、禁止提交、禁止外传 |
 
 ## Authoritative commands
 
-以下命令来自已检查的 manifest/脚本/README；未列出的命令视为不存在，不要编造。平台组件（StackStorm/OpenClaw/Incident API）当前未安装、无 manifest，相关命令待实现后补充。
+以下命令来自已检查的 manifest/脚本/README；未列出的命令视为不存在，不要编造。
 
 | 目的 | 命令 | 依据 |
 | --- | --- | --- |
+| 单元与集成测试 | `.venv/bin/python -m pytest` | `pyproject.toml` testpaths |
+| EPE 门禁 | `/home/lanshi/.local/bin/epe --root . check` / `verify TASK-ID` | EPE CLI 已安装 |
 | 文档链接/路径检查 | `python3 /home/lanshi/.agents/skills/btae-coding-agent/scripts/check-docs-links.py <md paths>` | BTAE skill §6.4（本机 local-only） |
 
 ## Boundaries
 
 - 禁止：提交密钥/Token/真实配置；破坏性 git 操作；生产数据访问；越权网络副作用；让 AI 直接获得任意生产 Shell。
-- AI 边界：AI 只做分析、建议与风险判断；执行必须经 StackStorm 白名单 Action；中高风险必须人工审批；AI 输出为非可信输入，须本地 Schema 与策略复核。
+- AI 边界：AI 只做分析、建议与风险判断；执行必须经 Job 派发与受控 Action Wrapper 白名单 Action（StackStorm 作为可选兼容适配器，见 `ADR-003`）；中高风险必须人工审批；AI 输出为非可信输入，须本地 Schema 与策略复核。
 - 受保护 CI：当前仓库无 CI 配置；如后续添加，不直接修改受保护工作流文件，改为在报告中给出补丁并标记 `local-only`。
 - EPE CLI：已安装 `btae-epe 0.1.0`（`/home/lanshi/.local/bin/epe`，指向 `/mnt/data/Projects/Systems/01_btae/.venv/bin/epe`）；`epe init` 已生成 `engineering/` 治理配置并跳过已有 `AGENTS.md`。任务声明使用 `CHANGE-` 记录并由 `epe changeset` 检查，完成时运行 `epe check` / `epe verify`。
 
@@ -53,4 +55,4 @@ Scope: 本工作区用于把散落在各机器/项目中的运维脚本与配置
 - 实体 ID：`REQ-`、`SPEC-`、`ARCH-`、`MOD-`、`COMP-`、`CLASS-`、`CONTRACT-`、`TASK-`、`CHANGE-`、`EVIDENCE-`、`ADR-`（稳定英文 ID，移动文件不改身份）。
 - 计划与模板放在 `docs/plans/`；复用已有文档，不新增一文件一文档。
 - 脚本纳管原则：不重写现有脚本；用统一 Wrapper 转成 Action，统一输入/输出 JSON、退出码、超时、日志、错误处理与幂等约定。
-- 平台原则：不重复建设 AI Agent / 人工通知服务 / 第二套工作流引擎；所有故障统一 Incident ID；所有自动化执行经过 StackStorm。
+- 平台原则：不重复建设 AI Agent / 人工通知服务；所有故障统一 Incident ID；所有自动化执行经过 Job 派发与受控 Action Wrapper（`ADR-003`），不重复建设第二套重工作流引擎。

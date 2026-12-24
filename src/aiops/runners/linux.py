@@ -29,6 +29,7 @@ class LinuxRunner:
         ssh_factory: Callable[..., Any] | None = None,
         ssh_user: str | None = None,
         ssh_key_path: str | None = None,
+        known_hosts_path: str | None = None,
     ) -> None:
         self.allowed_hosts = frozenset(allowed_hosts)
         self.local_hosts = frozenset(
@@ -40,6 +41,11 @@ class LinuxRunner:
         self.ssh_factory = ssh_factory
         self.ssh_user = ssh_user
         self.ssh_key_path = ssh_key_path
+        self.known_hosts_path = (
+            known_hosts_path
+            or os.environ.get("AIOPS_SSH_KNOWN_HOSTS")
+            or os.environ.get("AIOPS_SSH_KNOWN_HOSTS_PATH")
+        )
 
     def _check_host(self, target: str) -> str:
         validate_host(target)
@@ -81,7 +87,17 @@ class LinuxRunner:
 
             def factory(host: str, *, username: str | None, key_path: str | None) -> Any:
                 client = paramiko.SSHClient()
-                client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+                if self.known_hosts_path:
+                    try:
+                        client.load_host_keys(self.known_hosts_path)
+                    except Exception as exc:
+                        raise RunnerError(
+                            "RUNNER_UNAVAILABLE",
+                            "SSH known_hosts could not be loaded",
+                        ) from exc
+                else:
+                    client.load_system_host_keys()
+                client.set_missing_host_key_policy(paramiko.RejectPolicy())
                 kwargs: dict[str, Any] = {"hostname": host, "timeout": timeout}
                 if username:
                     kwargs["username"] = username
@@ -174,4 +190,3 @@ class LinuxRunner:
             "stderr": err,
             "exit_code": exit_code,
         }
-

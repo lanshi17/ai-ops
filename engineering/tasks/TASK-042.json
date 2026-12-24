@@ -1,0 +1,25 @@
+{
+  "acceptance": [
+    "AC-24: 审批通过或低风险自动修复产生的动作会进入 Job 队列并由本机 Worker 认领执行；执行结果回写 Incident 状态与时间线；租约过期可回收，多 Worker 不重复执行；未配置 StackStorm 时审批后仍可执行。",
+    "AC-25: 已关闭 Incident 后相同 fingerprint 再次告警会创建新 Incident；resolved 事件关闭活跃 Incident；维护窗口内告警被抑制；Runbook 规则命中时创建确定性 Job 并在失败后进入 AI。",
+    "AC-26: SSH Runner 与 Machine Router 使用 RejectPolicy 加载 known_hosts，主机密钥校验失败时拒绝连接，代码中不存在 AutoAddPolicy。",
+    "AC-27: Watchdog 对离线机器创建失联 Incident、对过期审批升级、对停滞 Incident 记录告警事件；重复运行幂等不刷重复事件/Incident。"
+  ],
+  "changeset": "CHANGE-042",
+  "id": "TASK-042",
+  "objective": "按 ADR-003 实现 P0 闭环：统一 Job 派发与主机侧拉取执行、告警生命周期与 Runbook 确定性路由、SSH 主机指纹严格校验、控制面 Watchdog 巡检。",
+  "revision": 2,
+  "risk": "high",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "MOD-EXECUTION",
+    "MOD-AI",
+    "MOD-CORE",
+    "ADR-003",
+    "TASK-042"
+  ],
+  "type": "feature"
+}
