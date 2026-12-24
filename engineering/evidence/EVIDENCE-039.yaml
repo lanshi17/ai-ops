@@ -1,0 +1,87 @@
+schema_version: 1
+id: EVIDENCE-039
+run_id: RUN-20261224-task038
+task_id: TASK-038
+changeset_id: CHANGE-038
+target_entities:
+- MOD-ORCHESTRATION
+- TASK-025
+- TASK-038
+checker: container-mount+runtime-audit
+checker_version: docker-v29.10.1
+command:
+- .venv/bin/pytest
+- -q
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-24T04:58:00Z'
+finished_at: '2026-12-24T05:02:30Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: deploy/agent/docker-compose.example.yml
+    sha256: 4e03b84c59c578b1a1f3af8a7c06317ac3ba7c47b7bf3b10de7cb2cb82493f10
+  - path: deploy/agent/entrypoint.sh
+    sha256: 9625d913df3c6f173b28c704510f6a3f5cec4587eea79be0ffd3f6f42fa73564
+  - path: src/aiops/machine_report.py
+    sha256: 919bf36d03a87b787710f967cdf1f3658d19f444ce245ecf02761470fbf41645
+  - path: src/aiops/runtime_binding.py
+    sha256: 6aa7ed0c601a33edb0f9821a56c23e93e37391981d7b534a8fa89737e95f4f2e
+  - path: src/aiops/script_inventory.py
+    sha256: e6f31f227b0ee887e5a46b047e9ab5dbb2210c6d9d768438f83b6649fe21e5be
+  digest: acb5b9915a77d1cfc67a6624c624fbf6cb4c85b66adaab8da0ee4c77d905dab8
+artifacts:
+- path: data/agent-config-task038-lab.log
+  sha256: 97e179534b01d564cb64ae3b3060f5ab0bd5898c8dd8d368050262f87f7d16bf
+  ephemeral: false
+- path: data/agent-deploy-task038-lab.log
+  sha256: 29976903ae9a9da0c70febeeb2c6406570874a1dac6e7b602b730892601c8439
+  ephemeral: false
+- path: data/lab-runner-mount-config-task038.txt
+  sha256: ca194557cc61b1de21d78f33676157c8360569be95a4d9eb99db780c16d772c8
+  ephemeral: false
+- path: data/railway-lab-daemon-task038.log
+  sha256: 7a42f2d78ee019999d1697b3388c1ebe16e62722ff6f2eaae7ec8e33a94dedb1
+  ephemeral: false
+- path: data/railway-api-lab-task038.json
+  sha256: 723dd622d7c3d8620086cec96baa6b75d8b183a8ecf72b47e06b477872519eda
+  ephemeral: false
+- path: data/lab-agent-inspect-task038.json
+  sha256: 328e35b20ea54c6a3e0d670cfd14e8b1b332be6485cd8407f10d5a7921b5f31a
+  ephemeral: false
+- path: data/lab-agent-isolation-task038.txt
+  sha256: c83e54076589661515fbe068a61cff67f662a1fd40b9bc093c0649a67ac0c482
+  ephemeral: false
+- path: data/lab-agent-token-scan-task038.txt
+  sha256: 29bb3bfb1974ad33c083834c1441f8c4c9f6d3f6690036134e53f8e5ba976911
+  ephemeral: false
+- path: data/lab-agent-deploy-check-task038.json
+  sha256: a12e5586d198ab61427b6ad88b0bd1741055ea87a2ba0cccdc721f0b430eacd1
+  ephemeral: false
+- path: data/epe-verify-task038.txt
+  sha256: 39e7423aa2442e623154928ee1212f74252b2752992a2c9b3202eb371f627ba7
+  ephemeral: false
+- path: data/epe-check-task038.txt
+  sha256: a5ca4f5f3fa47f7365f689df258d2b263ee77421267a8af773757dedf212f64e
+  ephemeral: false
+- path: data/epe-graph-task038.log
+  sha256: 848b55594b96dc69f254333febc733941801d1a77e92a93ca8c0043c0ef5f6df
+  ephemeral: false
+- path: data/docs-check-task038.log
+  sha256: 2907fda3b2b80288806fc2a482fe57fc12c984a83f8b0e23b085aa5c7ee6176c
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: lab child container mounts only actions-runner bin directory read-only; runsvc.sh
+    registered out_of_scope in local manifest/policy; runtime audit uncovered 0; runner
+    root credentials not mounted; snapshot 125, two heartbeats, no token in logs
+provenance:
+  commit: 8d08179
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi

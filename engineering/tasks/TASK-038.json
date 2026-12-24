@@ -1,0 +1,22 @@
+{
+  "acceptance": [
+    "lab Compose 增加 /home/yangzs/actions-runner/UltraPhenoCards_agent/bin 的只读挂载；不挂载包含 .credentials/.env 的 runner 根目录。",
+    "lab 本地 manifest roots 增加 /home/yangzs/actions-runner/UltraPhenoCards_agent/bin/runsvc.sh 单文件，inventory policy 将其登记为 out_of_scope；容器内 runsvc.sh 可读且只读挂载，.credentials/.env 不可见。",
+    "重建 lab 容器后首轮 report 成功：runtime_ok true、runtime_uncovered_count 0（ignored 与 scanned 各 +1），heartbeat online，无 *_error 事件，日志无 Token 值。",
+    "既有容器安全边界保持：running、restart=unless-stopped、read_only、cap_drop ALL、no-new-privileges、healthcheck disabled、json-file 10m×3、/config 仅 manifest/policy、无 Docker socket。",
+    "记录脱敏检查 JSON/日志，运行文档检查与 EPE verify/check 并提交；不修改主机脚本、不执行脚本或高风险 Action、不修改既有 Incidents。"
+  ],
+  "changeset": "CHANGE-038",
+  "id": "TASK-038",
+  "objective": "将 actions-runner-upc.service 引用的 lab runner bin 目录只读挂载到 lab 子容器，并消除 runtime audit 未覆盖项。",
+  "revision": 2,
+  "risk": "low",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-ORCHESTRATION",
+    "TASK-025",
+    "TASK-038"
+  ],
+  "type": "feature"
+}

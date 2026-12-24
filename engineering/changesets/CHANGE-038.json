@@ -1,0 +1,65 @@
+{
+  "affected_entities": [
+    "MOD-ORCHESTRATION",
+    "TASK-025",
+    "TASK-038"
+  ],
+  "baseline_manifest": "aa21ff9ea632cae048cc47613d275b21ff2771790bae2652a9fb388e6f4eebaa",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-038",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**",
+    "data/railway-parent.env",
+    "data/railway-owner.env",
+    "data/aiops-agent-worker.env",
+    "data/railway-notification-hub-vars.json",
+    "data/agent.env",
+    "data/docker-config/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-038",
+  "write_scope": [
+    "docs/plans/TASK-038-lab-runner-bin-mount.md",
+    "engineering/tasks/TASK-038.yaml",
+    "engineering/tasks/TASK-038.json",
+    "engineering/changesets/CHANGE-038.yaml",
+    "engineering/changesets/CHANGE-038.json",
+    "engineering/changesets/CHANGE-038.baseline.json",
+    "engineering/evidence/EVIDENCE-039.yaml",
+    "engineering/evidence/RUN-*/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}
