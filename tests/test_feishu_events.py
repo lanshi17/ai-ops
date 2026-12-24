@@ -238,6 +238,38 @@ def test_feishu_signature_and_decryption_rejections(tmp_path):
     app.state.engine.dispose()
 
 
+def test_encrypted_url_verification_without_signature_headers_succeeds(tmp_path):
+    """Feishu's initial encrypted URL challenge may omit X-Lark-Signature."""
+
+    app, _ = _app(tmp_path)
+    body = _encrypt_event(
+        {
+            "type": "url_verification",
+            "challenge": "challenge-without-signature",
+            "token": VERIFICATION_TOKEN,
+        }
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/feishu/events",
+            content=body,
+            headers={"Content-Type": "application/json"},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json() == {"challenge": "challenge-without-signature"}
+
+        # Real event pushes with Encrypt Key configured must still be signed.
+        event_body = _encrypt_event(_event_payload(message_id="om_unsigned"))
+        unsigned = client.post(
+            "/api/v1/feishu/events",
+            content=event_body,
+            headers={"Content-Type": "application/json"},
+        )
+        assert unsigned.status_code == 403
+        assert unsigned.json() == {"ok": False, "error": "FEISHU_EVENT_REJECTED"}
+    app.state.engine.dispose()
+
+
 @pytest.mark.parametrize(
     "overrides,expected",
     [

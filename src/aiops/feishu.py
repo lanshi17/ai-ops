@@ -111,11 +111,8 @@ def parse_feishu_event(
     if not token:
         raise FeishuNotConfigured("Feishu event verification token is not configured")
     encrypt_key = settings.feishu_event_encrypt_key
-    signature_headers = any(
-        _header(headers, name)
-        for name in ("X-Lark-Request-Timestamp", "X-Lark-Request-Nonce", "X-Lark-Signature")
-    )
-    if encrypt_key and signature_headers:
+    has_signature = bool(_header(headers, "X-Lark-Signature"))
+    if encrypt_key and has_signature:
         verify_feishu_signature(raw_body, headers, encrypt_key)
     try:
         payload = json.loads(raw_body.decode("utf-8"))
@@ -123,10 +120,12 @@ def parse_feishu_event(
         raise FeishuVerificationError("Feishu event body is not valid JSON") from exc
     if not isinstance(payload, dict):
         raise FeishuVerificationError("Feishu event body must be a JSON object")
+    encrypted_payload = "encrypt" in payload
     if "encrypt" in payload:
         if not encrypt_key:
             raise FeishuVerificationError("Encrypted Feishu event received without encrypt key")
-        verify_feishu_signature(raw_body, headers, encrypt_key)
+        if has_signature:
+            verify_feishu_signature(raw_body, headers, encrypt_key)
         encrypted = payload.get("encrypt")
         if not isinstance(encrypted, str) or not encrypted:
             raise FeishuVerificationError("Feishu encrypted payload is empty")
@@ -139,6 +138,12 @@ def parse_feishu_event(
         if not isinstance(challenge, str) or not challenge:
             raise FeishuVerificationError("Feishu challenge is missing")
         return {"kind": "challenge", "challenge": challenge}
+
+    # Feishu's initial encrypted URL-verification challenge has no signature
+    # header; the decryptable payload and inner Verification Token authenticate
+    # that handshake. Real event pushes still require the signature header.
+    if encrypted_payload and encrypt_key and not has_signature:
+        raise FeishuVerificationError("Missing Feishu signature headers")
 
     header = payload.get("header")
     if not isinstance(header, dict):

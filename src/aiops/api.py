@@ -1237,10 +1237,11 @@ def create_app(
                     "message": str(exc),
                 },
             )
-        except FeishuVerificationError:
+        except FeishuVerificationError as exc:
             logger.warning(
-                "feishu_event_rejected request_id=%s",
+                "feishu_event_rejected request_id=%s reason=%s",
                 _request_id(request),
+                str(exc),
             )
             return JSONResponse(
                 status_code=403,
