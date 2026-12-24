@@ -1,0 +1,18 @@
+schema_version: 1
+id: TASK-037
+type: feature
+objective: 从当前 HEAD 构建子容器镜像并重新部署到 lanshi-dev 与 lab，验证常驻上报、心跳与隔离配置。
+acceptance:
+- 从当前 HEAD 构建子容器镜像 unified-aiops-agent:local-task037，包含当前 machine_agent/runtime_binding 源码。
+- lanshi-dev 与 lab 的本地 Compose 更新到新镜像并成功重建常驻容器；running、restart=unless-stopped、read_only、cap_drop ALL、no-new-privileges、healthcheck disabled、json-file 日志轮转 10m×3。
+- 两台容器 /config 仅含 scripts-manifest.yaml 与 scripts-inventory-policy.yaml，不挂载父密钥/agent.env，不挂 Docker socket。
+- 两台主机首轮均上报 report + heartbeat online：lanshi-dev snapshot 123（120/18/0/102/1，catalog 21，masked 4，runtime uncovered 3，incidents created 0/dedup 7）；lab snapshot 124（39/5/0/34/0，catalog 7，masked 3，runtime uncovered 1，incidents created 0/dedup 3）；约 2 分钟后观察到第二周期心跳且日志无 *_error 事件、无 Token 值。
+- 记录脱敏检查 JSON/日志，运行文档检查与 EPE verify，提交仅包含任务声明文件；不修改主机脚本、不执行脚本或高风险 Action、不修改既有 Incidents。
+risk: low
+target_entities:
+- MOD-ORCHESTRATION
+- TASK-025
+- TASK-037
+changeset: CHANGE-037
+status: planned
+revision: 1

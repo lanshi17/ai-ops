@@ -1,0 +1,117 @@
+schema_version: 1
+id: EVIDENCE-038
+run_id: RUN-20261224-task037
+task_id: TASK-037
+changeset_id: CHANGE-037
+target_entities:
+- MOD-ORCHESTRATION
+- TASK-025
+- TASK-037
+checker: pytest+container-deploy+railway-api
+checker_version: docker-v29.10.1
+command:
+- .venv/bin/pytest
+- -q
+- -o
+- addopts=
+- --disable-warnings
+cwd: /mnt/data/Projects/Systems/03_aiops
+started_at: '2026-12-24T04:40:00Z'
+finished_at: '2026-12-24T04:51:44Z'
+exit_code: 0
+expected_exit_code: 0
+termination_reason: null
+result: passed
+validity: unknown
+input_manifest:
+  entries:
+  - path: deploy/Dockerfile
+    sha256: 21bbcf515a5936ff71b8ecca0fd244b85f853bb85d38ac6301c3b3f3a8bba8ff
+  - path: deploy/agent/README.md
+    sha256: d22ea8d808183d35083ea0c136bc78e75bce8e01589b839459ce8fd3083786d2
+  - path: deploy/agent/docker-compose.example.yml
+    sha256: 4e03b84c59c578b1a1f3af8a7c06317ac3ba7c47b7bf3b10de7cb2cb82493f10
+  - path: deploy/agent/entrypoint.sh
+    sha256: 9625d913df3c6f173b28c704510f6a3f5cec4587eea79be0ffd3f6f42fa73564
+  - path: src/aiops/machine_agent.py
+    sha256: 3f0c20312c444f865ca8c19d790c6e3007db49e4f2fcd8cb21b4cc568f3e13d4
+  - path: src/aiops/runtime_binding.py
+    sha256: 6aa7ed0c601a33edb0f9821a56c23e93e37391981d7b534a8fa89737e95f4f2e
+  digest: 5e301f9abce34b98b2e7d32af51758fdc248aec3d5c6b8fdc560d69e1e168498
+artifacts:
+- path: data/docker-build-task037.log
+  sha256: e7bd6d1a7b8232a920f54df39b79c47963816247e289b723e024ca54d3776647
+  ephemeral: false
+- path: data/agent-deploy-task037-local.log
+  sha256: 56c5a74efbdf822977c27447a27f352ad77b9b172be4f88ddb4790c1dc7ee755
+  ephemeral: false
+- path: data/agent-compose-task037-config.log
+  sha256: 08aa386ad74246ba6adad0241663d720aac29bbc2e287b0f3ff365d7f9634d45
+  ephemeral: false
+- path: data/agent-image-load-task037-lab.log
+  sha256: 497b94398723f5a875368f349df81ab4f1f69b37d9f8a8c74e7483606ae487bd
+  ephemeral: false
+- path: data/agent-deploy-task037-lab.log
+  sha256: 52e10dd618a17000c0212422ade6cd815d1961a640d5668e8fd49fe5f26cd26d
+  ephemeral: false
+- path: data/railway-lanshi-dev-daemon-task037.log
+  sha256: 705fafc0bcf20bd0d732ba039fefcc9f101d9b97ab1d7e50ad1723bb74eba4d6
+  ephemeral: false
+- path: data/railway-lab-daemon-task037.log
+  sha256: 7a468a7b1f0d37491a1d2283854c27b42a70197139e01601d55c5788c939ae74
+  ephemeral: false
+- path: data/railway-api-lanshi-dev-task037.json
+  sha256: 5a8106b84535c1e6a74e7d3fa2af97965a23b87f96128dad34a5ea64c86887c9
+  ephemeral: false
+- path: data/railway-api-lab-task037.json
+  sha256: c3a2d9013e8a2ecd8005efb920b842103f5b7574d99645fe4ffdc0d573e78feb
+  ephemeral: false
+- path: data/local-agent-inspect-task037.json
+  sha256: 9ee7e9d8853ee060361f6f89c0b295ea3bd8b4d92fecceac87bae6e8eb911edb
+  ephemeral: false
+- path: data/lab-agent-inspect-task037.json
+  sha256: a8a2e8d3bf34b7445db3a7c72bf4a5828abef7e865b980d28051bb68960cf419
+  ephemeral: false
+- path: data/local-agent-isolation-task037.txt
+  sha256: 100e4591176fe490f2c62f8e0093007f335c23c3502cc2142545f4712baa0f25
+  ephemeral: false
+- path: data/lab-agent-isolation-task037.txt
+  sha256: 100e4591176fe490f2c62f8e0093007f335c23c3502cc2142545f4712baa0f25
+  ephemeral: false
+- path: data/local-agent-token-scan-task037.txt
+  sha256: 29bb3bfb1974ad33c083834c1441f8c4c9f6d3f6690036134e53f8e5ba976911
+  ephemeral: false
+- path: data/lab-agent-token-scan-task037.txt
+  sha256: 29bb3bfb1974ad33c083834c1441f8c4c9f6d3f6690036134e53f8e5ba976911
+  ephemeral: false
+- path: data/agent-deploy-check-task037.json
+  sha256: edd8d423091531d1411c17799344856989485f248b425fe538ebb3eb94890cf9
+  ephemeral: false
+- path: data/full-pytest-task037.log
+  sha256: 9f2b9e155788f2bf79b1e3ce2273516f34c92f2391684e8de8d14ebb4ad5cfbc
+  ephemeral: false
+- path: data/docs-check-task037.log
+  sha256: 69774c133b3a4960efb4cb51302665a4271d3ad2cb83ea5a1631e1be93ab9cfa
+  ephemeral: false
+- path: data/epe-verify-task037.txt
+  sha256: 93efbe02c62accefcb2de6a12cda7d8d6b6d0dda2b16590cba608aa8e9c900a5
+  ephemeral: false
+- path: data/epe-check-task037.txt
+  sha256: 055d98df88d2ed171c2e9cce3344683f2218c284bb8cbf48bbe32d393271dcac
+  ephemeral: false
+- path: data/epe-graph-task037.log
+  sha256: 274a91598517769f5bd4af7a80337de1928ad22bdb2f93f7912ff1748d31d116
+  ephemeral: false
+environment:
+  os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+  python: 3.14.4
+  pytest: 9.2.0
+  note: child agent image rebuilt from HEAD 98ff0e6 and redeployed persistently on
+    lanshi-dev and lab; both report+heartbeat online with isolated /config and no
+    token in output; lab runtime uncovered 1 from host actions-runner unit; no secrets
+    in evidence
+provenance:
+  commit: 98ff0e6
+  worktree_digest: null
+  host: linux/x86_64
+  client: DeepSeek Harness dsh-pi
