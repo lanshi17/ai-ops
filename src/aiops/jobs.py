@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from .config import Settings
 from .errors import ApiError
 from .metrics import Metrics
+from .outbox import append_outbox
 from .models import Incident, IncidentEvent, Job, JobLog, Machine
 from .machines import MachineService
 from .schemas import (
@@ -203,6 +204,19 @@ class JobService:
                 "machine_id": resolved_machine_id,
             },
         )
+        append_outbox(
+            self.session,
+            event_type="JobQueued",
+            aggregate_type="Job",
+            aggregate_id=job.job_id,
+            payload={
+                "job_id": job.job_id,
+                "incident_id": job.incident_id,
+                "machine_id": job.machine_id,
+                "action": job.action,
+                "source": job.source,
+            },
+        )
         self.metrics.inc("aiops_jobs_created_total", source=source)
         return self.job_to_dict(job)
 
@@ -342,6 +356,17 @@ class JobService:
                 "info",
                 "job claimed",
                 {"worker_id": worker_id, "lease_seconds": lease_seconds, "attempts": job.attempts},
+            )
+            append_outbox(
+                self.session,
+                event_type="JobClaimed",
+                aggregate_type="Job",
+                aggregate_id=job.job_id,
+                payload={
+                    "job_id": job.job_id,
+                    "machine_id": machine_id,
+                    "worker_id": worker_id,
+                },
             )
             self.session.commit()
             self.metrics.inc("aiops_jobs_claimed_total")
@@ -612,6 +637,18 @@ class JobService:
             request.log_summary or "job succeeded",
             {"exit_code": request.exit_code, "duration_ms": request.duration_ms},
         )
+        append_outbox(
+            self.session,
+            event_type="JobCompleted",
+            aggregate_type="Job",
+            aggregate_id=job.job_id,
+            payload={
+                "job_id": job.job_id,
+                "incident_id": job.incident_id,
+                "action": job.action,
+                "exit_code": request.exit_code,
+            },
+        )
         self.session.commit()
         self._apply_incident_result(
             job,
@@ -661,6 +698,18 @@ class JobService:
             {
                 "exit_code": request.exit_code,
                 "duration_ms": request.duration_ms,
+                "error": error_payload,
+            },
+        )
+        append_outbox(
+            self.session,
+            event_type="JobFailed",
+            aggregate_type="Job",
+            aggregate_id=job.job_id,
+            payload={
+                "job_id": job.job_id,
+                "incident_id": job.incident_id,
+                "action": job.action,
                 "error": error_payload,
             },
         )

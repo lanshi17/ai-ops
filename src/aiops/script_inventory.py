@@ -48,50 +48,11 @@ EXCLUDED_DIR_NAMES = {
 }
 
 
-class InventoryPolicyError(ValueError):
-    """Raised when an inventory screening policy file is invalid."""
-
-
-def load_inventory_policy(policy_path: str | Path) -> tuple[str, list[dict[str, str]]]:
-    path = Path(policy_path).expanduser().resolve()
-    try:
-        raw = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise InventoryPolicyError(f"unable to read inventory policy {path}: {exc}") from exc
-    try:
-        document = yaml.safe_load(raw)
-    except yaml.YAMLError as exc:
-        raise InventoryPolicyError(f"inventory policy is not valid YAML: {exc}") from exc
-    if not isinstance(document, dict) or document.get("schema_version") != 1:
-        raise InventoryPolicyError("inventory policy schema_version must be 1")
-    entries = document.get("exclude", [])
-    if not isinstance(entries, list):
-        raise InventoryPolicyError("inventory policy exclude must be a list")
-    rules: list[dict[str, str]] = []
-    for index, entry in enumerate(entries):
-        if not isinstance(entry, dict):
-            raise InventoryPolicyError(f"inventory policy entry #{index} must be an object")
-        pattern = entry.get("pattern")
-        category = entry.get("category", "ignored")
-        reason = entry.get("reason", "")
-        if not isinstance(pattern, str) or not pattern.strip():
-            raise InventoryPolicyError(
-                f"inventory policy entry #{index} pattern must be a non-empty string"
-            )
-        if not isinstance(category, str) or not category.strip():
-            raise InventoryPolicyError(
-                f"inventory policy entry #{index} category must be a non-empty string"
-            )
-        if not isinstance(reason, str):
-            raise InventoryPolicyError(f"inventory policy entry #{index} reason must be a string")
-        rules.append(
-            {
-                "pattern": os.path.expanduser(pattern),
-                "category": category,
-                "reason": reason,
-            }
-        )
-    return str(path), rules
+from .script_policy import (
+    InventoryPolicyError,
+    load_inventory_policy,
+    parse_inventory_policy_entries,
+)
 
 
 def _match_policy(path: str, rules: list[dict[str, str]]) -> dict[str, str] | None:
@@ -145,18 +106,27 @@ def build_inventory(
     roots: Sequence[str | Path],
     manifest_path: str | Path | None = None,
     policy_path: str | Path | None = None,
+    catalog_path: str | Path | None = None,
     machine_id: str | None = None,
     max_depth: int = 3,
 ) -> dict[str, Any]:
     manifest_entries: dict[str, Any] = {}
     resolved_manifest_path: str | None = None
-    if manifest_path:
+    resolved_policy_path: str | None = None
+    policy_rules: list[dict[str, str]] = []
+    if catalog_path:
+        from .host_catalog import load_host_catalog
+
+        catalog = load_host_catalog(catalog_path=catalog_path)
+        resolved_manifest_path = str(catalog.source_path)
+        resolved_policy_path = str(catalog.source_path)
+        manifest_entries = catalog.actions
+        policy_rules = catalog.ignored
+    elif manifest_path:
         manifest_path_obj = Path(manifest_path).expanduser().resolve()
         resolved_manifest_path = str(manifest_path_obj)
         manifest_entries = load_script_manifest(manifest_path_obj)
-    resolved_policy_path: str | None = None
-    policy_rules: list[dict[str, str]] = []
-    if policy_path:
+    if policy_path and not catalog_path:
         resolved_policy_path, policy_rules = load_inventory_policy(policy_path)
 
     manifest_results: list[dict[str, Any]] = []
@@ -355,6 +325,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Optional inventory exclusion policy YAML (default: AIOPS_SCRIPT_INVENTORY_POLICY)",
     )
     parser.add_argument(
+        "--catalog",
+        default=os.environ.get("AIOPS_HOST_CATALOG") or None,
+        help="Optional unified host catalog YAML (roots/actions/ignored; overrides manifest/policy)",
+    )
+    parser.add_argument(
         "--machine-id",
         default=os.environ.get("AIOPS_MACHINE_ID") or None,
         help="Machine identifier included in the report for central upload",
@@ -377,9 +352,28 @@ def main(argv: Sequence[str] | None = None) -> int:
             if item.strip()
         ]
     if not roots and args.manifest:
+        if args.catalog:
+            try:
+                from .host_catalog import load_host_catalog
+
+                roots = load_host_catalog(catalog_path=args.catalog).roots
+            except Exception as exc:
+                sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False) + "\n")
+                return 2
+        else:
+            try:
+                roots = load_script_manifest_roots(args.manifest)
+            except ScriptManifestError as exc:
+                sys.stdout.write(
+                    json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False) + "\n"
+                )
+                return 2
+    elif not roots and args.catalog:
         try:
-            roots = load_script_manifest_roots(args.manifest)
-        except ScriptManifestError as exc:
+            from .host_catalog import load_host_catalog
+
+            roots = load_host_catalog(catalog_path=args.catalog).roots
+        except Exception as exc:
             sys.stdout.write(
                 json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False) + "\n"
             )
@@ -395,12 +389,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         inventory = build_inventory(
             roots=roots,
-            manifest_path=args.manifest,
-            policy_path=args.policy,
+            manifest_path=None if args.catalog else args.manifest,
+            policy_path=None if args.catalog else args.policy,
+            catalog_path=args.catalog,
             machine_id=args.machine_id,
             max_depth=args.max_depth,
         )
-    except (ScriptManifestError, InventoryPolicyError, FileNotFoundError, OSError) as exc:
+    except Exception as exc:
         sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False) + "\n")
         return 2
     rendered = json.dumps(inventory, ensure_ascii=False, indent=2, sort_keys=True) + "\n"

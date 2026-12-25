@@ -1,0 +1,21 @@
+schema_version: 1
+id: TASK-046
+type: refactor
+objective: 按 ADR-007 落实架构收敛初始切片：统一 host catalog 加载入口、将缺少 Job 接口兼容路径的 Worker 修复统一路由到 Job 管线，并拆分 operations/identity/machines API 路由；记录后续阶段边界。
+acceptance:
+- "AC-40: host_catalog.py 可加载统一 catalog YAML（roots/actions/ignored），也可组合加载旧 manifest/policy；inventory CLI --catalog/AIOPS_HOST_CATALOG 可扫描并正确分类 managed/ignored/unmanaged，非法 schema/字段被拒绝。"
+- "AC-41: TriageWorker.from_settings 缺少 AIOPS_TRIAGE_MACHINE_ID 时拒绝启动；当 API 客户端具备 Job 接口时，低风险修复诊断后通过 Job 创建/claim/complete 管线执行而不是直接调用 Wrapper；triage_worker.py 中旧直接执行代码路径已删除。"
+- "AC-42: operations、identity/users、machines/inventory、incidents/approval/transition、audit、webhooks/Feishu/callbacks 路由拆分到独立 *_api.py 模块；URL、鉴权、状态码与行为保持不变。"
+- "AC-43: ADR-007/ADR 索引、docs/operations.md、module map 和任务记录更新；文档链接检查通过，EPE verify 产出证据。"
+- "AC-44: Job 生命周期写入事务性 Outbox 事件（JobQueued/JobClaimed/JobCompleted/JobFailed），模型与迁移 0012_outbox_events.sql 同步。"
+risk: high
+target_entities:
+- MOD-INCIDENT
+- MOD-ORCHESTRATION
+- MOD-CORE
+- ADR-007
+- TASK-046
+changeset: CHANGE-046
+status: planned
+revision: 1
+baseline_manifest: "HEAD 4926010; docs/plans/TASK-046-architecture-convergence.md baseline section"

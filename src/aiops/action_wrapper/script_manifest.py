@@ -113,35 +113,40 @@ def _load_manifest_document(
     return path, document
 
 
+def parse_script_manifest_roots(raw_roots: Any, *, base_dir: Path, label: str = "script manifest") -> list[str]:
+    if raw_roots is None:
+        return []
+    if not isinstance(raw_roots, list):
+        raise ScriptManifestError(f"{label} roots must be a list of paths")
+    roots: list[str] = []
+    for raw_root in raw_roots:
+        if not isinstance(raw_root, str) or not raw_root.strip():
+            raise ScriptManifestError(f"{label} roots entries must be non-empty strings")
+        resolved = str(expand_script_path(raw_root, base_dir=base_dir))
+        if resolved not in roots:
+            roots.append(resolved)
+    if len(roots) > 256:
+        raise ScriptManifestError(f"{label} roots may contain at most 256 entries")
+    return roots
+
+
 def load_script_manifest_roots(manifest_path: str | Path) -> list[str]:
     """Return optional default inventory scan roots declared by a manifest."""
 
     path, document = _load_manifest_document(manifest_path)
-    raw_roots = document.get("roots")
-    if raw_roots is None:
-        return []
-    if not isinstance(raw_roots, list):
-        raise ScriptManifestError("script manifest roots must be a list of paths")
-    roots: list[str] = []
-    for raw_root in raw_roots:
-        if not isinstance(raw_root, str) or not raw_root.strip():
-            raise ScriptManifestError("script manifest roots entries must be non-empty strings")
-        resolved = str(expand_script_path(raw_root, base_dir=path.parent))
-        if resolved not in roots:
-            roots.append(resolved)
-    if len(roots) > 256:
-        raise ScriptManifestError("script manifest roots may contain at most 256 entries")
-    return roots
+    return parse_script_manifest_roots(document.get("roots"), base_dir=path.parent)
 
 
-def load_script_manifest(manifest_path: str | Path) -> dict[str, ManifestScript]:
-    path, document = _load_manifest_document(manifest_path)
+def parse_script_manifest_document(
+    document: dict[str, Any],
+    *,
+    base_dir: Path,
+) -> dict[str, ManifestScript]:
     entries = document.get("scripts")
     if not isinstance(entries, list):
         raise ScriptManifestError("script manifest scripts must be a list")
 
     manifest: dict[str, ManifestScript] = {}
-    base_dir = path.parent
     for index, entry in enumerate(entries):
         if not isinstance(entry, dict):
             raise ScriptManifestError(f"manifest entry #{index} must be an object")
@@ -228,3 +233,8 @@ def load_script_manifest(manifest_path: str | Path) -> dict[str, ManifestScript]
         )
         manifest[action] = script_entry
     return manifest
+
+
+def load_script_manifest(manifest_path: str | Path) -> dict[str, ManifestScript]:
+    path, document = _load_manifest_document(manifest_path)
+    return parse_script_manifest_document(document, base_dir=path.parent)

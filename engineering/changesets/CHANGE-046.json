@@ -1,0 +1,123 @@
+{
+  "affected_entities": [
+    "MOD-INCIDENT",
+    "MOD-ORCHESTRATION",
+    "MOD-CORE",
+    "ADR-007",
+    "TASK-046"
+  ],
+  "baseline_manifest": "344fd68fd5f95a10126a46af360fe062c0c518395d937486295ebd7fd9e9e8fe",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ADR-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ADR-003",
+      "version": "draft"
+    },
+    {
+      "entity": "ADR-004",
+      "version": "draft"
+    },
+    {
+      "entity": "ADR-006",
+      "version": "draft"
+    },
+    {
+      "entity": "ADR-007",
+      "version": "draft"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-046",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**",
+    "data/railway-parent.env",
+    "data/railway-owner.env",
+    "data/aiops-agent-worker.env",
+    "data/railway-notification-hub-vars.json",
+    "data/agent.env",
+    "data/docker-config/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-046",
+  "write_scope": [
+    "docs/plans/TASK-046-architecture-convergence.md",
+    "docs/plans/implementation/08-decisions/ADR-007-architecture-convergence.md",
+    "docs/plans/implementation/08-decisions/README.md",
+    "docs/operations.md",
+    "engineering/epe.yaml",
+    "engineering/tasks/TASK-046.yaml",
+    "engineering/tasks/TASK-046.json",
+    "engineering/changesets/CHANGE-046.yaml",
+    "engineering/changesets/CHANGE-046.json",
+    "engineering/changesets/CHANGE-046.baseline.json",
+    "engineering/evidence/**",
+    "engineering/audit/events.jsonl",
+    "data/**",
+    "src/aiops/action_wrapper/script_manifest.py",
+    "src/aiops/config.py",
+    "src/aiops/action_wrapper/registry.py",
+    "src/aiops/machine_report.py",
+    "src/aiops/machine_agent.py",
+    "tests/test_triage_worker.py",
+    "src/aiops/api.py",
+    "src/aiops/script_inventory.py",
+    "src/aiops/script_policy.py",
+    "src/aiops/triage_worker.py",
+    "src/aiops/host_catalog.py",
+    "src/aiops/ops_api.py",
+    "src/aiops/incidents_api.py",
+    "src/aiops/audit_api.py",
+    "src/aiops/integrations_api.py",
+    "src/aiops/identity_api.py",
+    "src/aiops/machines_api.py",
+    "tests/test_host_catalog.py",
+    "tests/test_architecture_convergence.py",
+    "src/aiops/models.py",
+    "src/aiops/jobs.py",
+    "src/aiops/outbox.py",
+    "migrations/postgres/0012_outbox_events.sql",
+    "src/aiops/service.py",
+    "src/aiops/service_common.py",
+    "src/aiops/service_base.py",
+    "src/aiops/service_intake.py",
+    "src/aiops/service_lifecycle.py",
+    "src/aiops/service_execution.py",
+    "src/aiops/service_callbacks.py",
+    "src/aiops/models_core.py",
+    "src/aiops/models_operations.py",
+    "src/aiops/models_governance.py"
+  ]
+}

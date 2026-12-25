@@ -48,6 +48,7 @@ class AgentConfig:
     report_interval: float
     heartbeat_interval: float
     request_timeout: float
+    host_catalog_path: str | None = None
 
 
 def _env_bool(name: str, default: bool = False) -> bool:
@@ -101,6 +102,11 @@ def load_config(args: argparse.Namespace) -> AgentConfig:
         if args.policy is not None
         else os.environ.get("AIOPS_SCRIPT_INVENTORY_POLICY")
     )
+    host_catalog_path = _clean_optional(
+        args.host_catalog
+        if args.host_catalog is not None
+        else os.environ.get("AIOPS_HOST_CATALOG")
+    )
     machine_registry = _clean_optional(
         args.machine_registry
         if args.machine_registry is not None
@@ -132,6 +138,7 @@ def load_config(args: argparse.Namespace) -> AgentConfig:
         token_env=token_env,
         manifest_path=manifest_path,
         policy_path=policy_path,
+        host_catalog_path=host_catalog_path,
         machine_registry=machine_registry,
         report_interval=report_interval,
         heartbeat_interval=heartbeat_interval,
@@ -191,6 +198,7 @@ def run_report_cycle(config: AgentConfig) -> int:
             roots=[],
             manifest_path=config.manifest_path,
             policy_path=config.policy_path,
+            host_catalog_path=config.host_catalog_path,
             machine_registry_path=config.machine_registry,
             secret_scan=True,
         )
@@ -364,6 +372,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--api-token-env", default="AIOPS_API_TOKEN")
     parser.add_argument("--manifest", default=None)
     parser.add_argument("--policy", default=None)
+    parser.add_argument("--host-catalog", default=None)
     parser.add_argument("--machine-registry", default=None)
     parser.add_argument("--report-interval", default=None)
     parser.add_argument("--heartbeat-interval", default=None)

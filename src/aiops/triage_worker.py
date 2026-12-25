@@ -190,6 +190,35 @@ class IncidentApiClient:
         job = data.get("job")
         return {"job": job if isinstance(job, dict) else None}
 
+    def create_job(
+        self,
+        *,
+        action: str,
+        target: str,
+        params: dict[str, Any] | None = None,
+        incident_id: str | None = None,
+        machine_id: str | None = None,
+        source: str | None = None,
+        requested_by: str = "system",
+        risk_level: str = "medium",
+        idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "action": action,
+            "target": target,
+            "params": params if isinstance(params, dict) else {},
+            "risk_level": risk_level,
+        }
+        if incident_id:
+            body["incident_id"] = incident_id
+        if machine_id:
+            body["machine_id"] = machine_id
+        if requested_by:
+            body["requested_by"] = requested_by
+        if idempotency_key:
+            body["idempotency_key"] = idempotency_key
+        return self._request("POST", "/api/v1/jobs", body=body)
+
     def heartbeat_job(
         self,
         job_id: str,
@@ -473,6 +502,10 @@ class TriageWorker:
     def from_settings(cls, settings: Settings) -> "TriageWorker":
         if not settings.api_token:
             raise ValueError("AIOPS_API_TOKEN is required for the triage worker")
+        if not settings.triage_machine_id:
+            raise ValueError(
+                "AIOPS_TRIAGE_MACHINE_ID (or AIOPS_MACHINE_ID) is required for job dispatch"
+            )
         registry = build_default_registry(settings)
         dsh_client = _build_dsh_client(settings, registry)
         api = IncidentApiClient(settings.api_base_url, settings.api_token)
@@ -927,17 +960,13 @@ class TriageWorker:
                 )
                 summary["jobs_queued"] = int(summary.get("jobs_queued", 0)) + 1
                 return
-            state = self._set_state(
+            self._enqueue_remediation_job(
                 incident_id,
-                stage="auto_execute",
                 action=output.get("proposed_action"),
                 target=target,
                 params=output.get("proposed_params"),
-                reason="dsh-pi 建议低风险自动修复",
-                attempts=0,
-                last_error=None,
+                summary=summary,
             )
-            self._execute_auto_remediation(state, summary)
             return
         self._escalate_incident(
             incident_id,
@@ -946,145 +975,68 @@ class TriageWorker:
         )
 
     def _execute_auto_remediation(self, state: dict[str, Any], summary: dict[str, Any]) -> None:
-        incident_id = state["incident_id"]
-        try:
-            incident = self.api.get_incident(incident_id)
-        except TriageApiError as exc:
-            self._record_cycle_error(summary, incident_id, exc)
-            return
-        status = str(incident.get("status") or "")
-        if status == "CLOSED":
-            self._set_state(incident_id, stage="done")
-            return
-        if status == "AWAITING_HUMAN":
-            pending = self._set_state(incident_id, stage="notify_approval")
-            self._notify_approval(pending, summary)
-            return
-        if status == "VERIFYING":
-            action = state.get("action")
-            if isinstance(action, str):
-                self._record_health_success(incident_id, action, {}, summary)
-            else:
-                self._set_state(incident_id, stage="done")
-            return
-        if status != "REMEDIATING":
-            self._set_state(incident_id, stage="done")
-            return
-        action = state.get("action")
-        params = state.get("params")
-        target = state.get("target") or str(incident.get("target") or "")
-        if not self.settings.triage_execute_actions:
-            self._escalate_incident(
-                incident_id,
-                reason="自动执行已禁用，dsh-pi 建议需要人工处理",
-                summary=summary,
-            )
-            return
-        definition = self.registry.get(action) if isinstance(action, str) else None
-        if not _is_auto_remediation(definition):
-            self._escalate_incident(
-                incident_id,
-                reason=f"建议动作 {action or 'unknown'} 不是可自动修复动作",
-                summary=summary,
-            )
-            return
-        if not isinstance(params, dict):
-            self._escalate_incident(
-                incident_id,
-                reason=f"建议动作 {action} 缺少有效参数",
-                summary=summary,
-            )
-            return
-        assert definition is not None
-        validator = Draft202012Validator(definition.schema)
-        if not validator.is_valid(params):
-            self._escalate_incident(
-                incident_id,
-                reason=f"建议动作 {action} 的参数未通过本地 Schema 校验",
-                summary=summary,
-            )
-            return
-        payload = {
-            "incident_id": incident_id,
-            "action": action,
-            "target": target,
-            "params": params,
-        }
-        try:
-            output, exit_code = self.action_wrapper.execute(payload)
-        except Exception as exc:  # noqa: BLE001 - wrapper should always return JSON
-            output = {
-                "success": False,
-                "result": {},
-                "error": {"code": "EXECUTION_FAILED", "message": type(exc).__name__},
-                "duration_ms": 0,
-            }
-            exit_code = 6
-        success = bool(isinstance(output, dict) and output.get("success"))
-        result_data = output.get("result") if isinstance(output, dict) else {}
-        if not isinstance(result_data, dict):
-            result_data = {}
-        try:
-            self.api.record_execution(
-                incident_id,
-                {
-                    "request_id": f"triage-exec-{incident_id}",
-                    "action": action,
-                    "target": target,
-                    "success": success,
-                    "exit_code": exit_code if isinstance(exit_code, int) else 0,
-                    "result": result_data,
-                    "error": None
-                    if success
-                    else (
-                        output.get("error")
-                        if isinstance(output, dict)
-                        else {"code": "EXECUTION_FAILED"}
-                    ),
-                    "duration_ms": int(output.get("duration_ms") or 0)
-                    if isinstance(output, dict)
-                    else 0,
-                    "operator": "system",
-                },
-            )
-        except TriageApiError as exc:
-            self._record_cycle_error(summary, incident_id, exc)
-            return
-        if not success:
-            error = output.get("error") if isinstance(output, dict) else None
-            reason = f"自动修复动作 {action} 执行失败"
-            if isinstance(error, dict) and error.get("message"):
-                reason += f": {redact_text(str(error['message']), max_length=300)}"
-            self._escalate_incident(incident_id, reason=reason, summary=summary)
-            return
-        self._record_health_success(incident_id, action, result_data, summary)
+        self._enqueue_remediation_job(
+            state["incident_id"],
+            action=state.get("action"),
+            target=state.get("target"),
+            params=state.get("params"),
+            summary=summary,
+        )
 
-    def _record_health_success(
+    def _enqueue_remediation_job(
         self,
         incident_id: str,
-        action: str,
-        result_data: dict[str, Any],
+        *,
+        action: Any,
+        target: Any,
+        params: Any,
         summary: dict[str, Any],
     ) -> None:
-        health = result_data.get("health_check") if isinstance(result_data, dict) else None
-        if not isinstance(health, dict):
-            health = {"healthy": True, "source": "action_wrapper"}
-        try:
-            self.api.record_health_check(
+        create_job = getattr(self.api, "create_job", None)
+        if not callable(create_job) or not isinstance(action, str) or not action:
+            self._escalate_incident(
                 incident_id,
-                {
-                    "request_id": f"triage-health-{incident_id}",
-                    "action": action,
-                    "success": True,
-                    "result": health,
-                    "operator": "system",
-                },
+                reason="诊断后的修复动作未能进入 Job 队列，需要人工处理",
+                summary=summary,
+            )
+            return
+        if not isinstance(target, str) or not target:
+            try:
+                incident = self.api.get_incident(incident_id)
+            except TriageApiError as exc:
+                self._record_cycle_error(summary, incident_id, exc)
+                return
+            target = str(incident.get("target") or "")
+        try:
+            create_job(
+                incident_id=incident_id,
+                action=action,
+                target=target,
+                params=params if isinstance(params, dict) else {},
+                source="ai",
+                requested_by="system",
             )
         except TriageApiError as exc:
             self._record_cycle_error(summary, incident_id, exc)
             return
-        self._set_state(incident_id, stage="done", attempts=0, last_error=None)
-        summary["executed"] = int(summary.get("executed", 0)) + 1
+        except (AttributeError, TypeError):
+            self._escalate_incident(
+                incident_id,
+                reason="Job API 不支持创建修复任务，需要人工处理",
+                summary=summary,
+            )
+            return
+        self._set_state(
+            incident_id,
+            stage="done",
+            action=action,
+            target=target,
+            params=params if isinstance(params, dict) else {},
+            reason="修复动作已入队 Job",
+            attempts=0,
+            last_error=None,
+        )
+        summary["jobs_queued"] = int(summary.get("jobs_queued", 0)) + 1
 
     def _jobs_enabled(self) -> bool:
         return bool(self.settings.triage_machine_id) and callable(
@@ -1271,6 +1223,7 @@ class TriageWorker:
                     log_summary=redact_text(f"action={action} success=true", max_length=500),
                 )
                 summary["jobs_completed"] = int(summary.get("jobs_completed", 0)) + 1
+                summary["executed"] = int(summary.get("executed", 0)) + 1
             except TriageApiError as exc:
                 self._record_cycle_error(summary, incident_id or job_id, exc)
             return

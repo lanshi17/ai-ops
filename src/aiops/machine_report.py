@@ -284,6 +284,7 @@ def build_machine_report(
     roots: Sequence[str | Path],
     manifest_path: str | Path | None = None,
     policy_path: str | Path | None = None,
+    host_catalog_path: str | Path | None = None,
     machine_registry_path: str | Path | None = None,
     max_depth: int = 3,
     runtime_audit: bool = True,
@@ -293,11 +294,23 @@ def build_machine_report(
 ) -> dict[str, Any]:
     if not MACHINE_ID_RE.fullmatch(machine_id or ""):
         raise MachineReportError("machine_id must match ^[a-z0-9][a-z0-9_.-]{0,63}$")
-    resolved_manifest = _resolve_manifest(
-        machine_id=machine_id,
-        manifest_path=manifest_path,
-        machine_registry_path=machine_registry_path,
-    )
+    if host_catalog_path:
+        from .host_catalog import load_host_catalog
+
+        catalog = load_host_catalog(catalog_path=host_catalog_path)
+        if not roots:
+            roots = catalog.roots
+        resolved_manifest = str(catalog.source_path)
+        resolved_catalog: str | None = str(catalog.source_path)
+        action_entries = catalog.actions
+    else:
+        resolved_catalog = None
+        action_entries = {}
+        resolved_manifest = _resolve_manifest(
+            machine_id=machine_id,
+            manifest_path=manifest_path,
+            machine_registry_path=machine_registry_path,
+        )
     if not roots and resolved_manifest:
         roots = _manifest_roots(resolved_manifest)
     if not roots:
@@ -306,8 +319,9 @@ def build_machine_report(
         )
     inventory = build_inventory(
         roots=roots,
-        manifest_path=resolved_manifest,
-        policy_path=policy_path,
+        manifest_path=None if resolved_catalog else resolved_manifest,
+        policy_path=None if resolved_catalog else policy_path,
+        catalog_path=resolved_catalog,
         machine_id=machine_id,
         max_depth=max_depth,
     )
@@ -340,11 +354,20 @@ def build_machine_report(
             from dataclasses import replace
 
             from .action_wrapper.registry import build_default_registry
-            from .action_wrapper.script_manifest import load_script_manifest
             from .config import Settings
 
-            manifest_entries = load_script_manifest(resolved_manifest)
-            settings = replace(Settings(), script_manifest=str(resolved_manifest))
+            if resolved_catalog:
+                manifest_entries = action_entries
+                settings = replace(
+                    Settings(),
+                    host_catalog=str(resolved_catalog),
+                    script_manifest=None,
+                )
+            else:
+                from .action_wrapper.script_manifest import load_script_manifest
+
+                manifest_entries = load_script_manifest(resolved_manifest)
+                settings = replace(Settings(), script_manifest=str(resolved_manifest))
             registry = build_default_registry(settings)
             for action_name in sorted(manifest_entries):
                 definition = registry.get(action_name)
@@ -544,6 +567,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Optional inventory exclusion policy YAML",
     )
     parser.add_argument(
+        "--host-catalog",
+        default=os.environ.get("AIOPS_HOST_CATALOG") or None,
+        help="Optional unified host catalog YAML (overrides --manifest/--policy)",
+    )
+    parser.add_argument(
         "--root",
         action="append",
         default=[],
@@ -630,8 +658,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         report = build_machine_report(
             machine_id=args.machine_id,
             roots=roots,
-            manifest_path=args.manifest,
-            policy_path=args.policy,
+            manifest_path=None if args.host_catalog else args.manifest,
+            policy_path=None if args.host_catalog else args.policy,
+            host_catalog_path=args.host_catalog,
             machine_registry_path=args.machine_registry,
             max_depth=args.max_depth,
             runtime_audit=not args.no_runtime_audit,

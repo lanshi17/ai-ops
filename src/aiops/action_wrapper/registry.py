@@ -315,7 +315,11 @@ def build_default_registry(
     repository_root = Path(config.repository_root).resolve()
     scripts_dir = repository_root / "scripts"
     manifest: dict[str, ManifestScript] = {}
-    if config.script_manifest:
+    if config.host_catalog:
+        from ..host_catalog import load_host_catalog
+
+        manifest = dict(load_host_catalog(catalog_path=config.host_catalog).actions)
+    elif config.script_manifest:
         manifest = load_script_manifest(config.script_manifest)
 
     linux = LinuxRunner(

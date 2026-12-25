@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -54,6 +55,7 @@ class FakeIncidentApi:
         self.diagnoses: list[dict[str, Any]] = []
         self.executions: list[dict[str, Any]] = []
         self.health_checks: list[dict[str, Any]] = []
+        self.jobs: list[dict[str, Any]] = []
 
     def list_incidents(self, *, status: str, limit: int = 50) -> list[dict[str, Any]]:
         if self.incident["status"] == status:
@@ -94,9 +96,16 @@ class FakeIncidentApi:
         self.diagnoses.append(policy.output)
         self.incident["ai_diagnosis"] = policy.output
         approval = None
+        job = None
         if policy.auto_executable:
             self.incident["status"] = "REMEDIATING"
             next_status = "REMEDIATING"
+            job = self.create_job(
+                incident_id=incident_id,
+                action=policy.output["proposed_action"],
+                target=self.incident["target"],
+                params=policy.output.get("proposed_params") or {},
+            )
         else:
             self.incident["status"] = "AWAITING_HUMAN"
             next_status = "AWAITING_HUMAN"
@@ -119,8 +128,120 @@ class FakeIncidentApi:
             "status": self.incident["status"],
             "next_status": next_status,
             "approval": approval,
+            "job": job,
             "policy": policy.metadata(),
         }
+
+    def create_job(
+        self,
+        *,
+        incident_id: str | None = None,
+        action: str,
+        target: str,
+        params: dict[str, Any] | None = None,
+        **_: Any,
+    ) -> dict[str, Any]:
+        job_id = f"JOB-TEST-{len(self.jobs) + 1}"
+        self.jobs.append(
+            {
+                "job_id": job_id,
+                "incident_id": incident_id or self.incident["incident_id"],
+                "machine_id": target,
+                "action": action,
+                "target": target,
+                "params": params if isinstance(params, dict) else {},
+                "lease_token": f"lease-token-{job_id}",
+                "attempts": 1,
+                "status": "QUEUED",
+            }
+        )
+        return {"job_id": job_id, "status": "QUEUED"}
+
+    def claim_job(self, machine_id: str, **_: Any) -> dict[str, Any]:
+        for job in self.jobs:
+            if job["status"] == "QUEUED" and job["target"] == machine_id:
+                job["status"] = "CLAIMED"
+                return {"job": dict(job)}
+        return {"job": None}
+
+    def heartbeat_job(
+        self, job_id: str, lease_token: str, **_: Any
+    ) -> dict[str, Any]:
+        job = self._job(job_id, lease_token)
+        job["status"] = "RUNNING"
+        return {"job_id": job_id, "status": "RUNNING"}
+
+    def complete_job(
+        self,
+        job_id: str,
+        lease_token: str,
+        *,
+        result: dict[str, Any],
+        exit_code: int,
+        duration_ms: int,
+        **_: Any,
+    ) -> dict[str, Any]:
+        job = self._job(job_id, lease_token)
+        job["status"] = "SUCCEEDED"
+        incident_id = job["incident_id"]
+        self.record_execution(
+            incident_id,
+            {
+                "success": True,
+                "action": job["action"],
+                "target": job["target"],
+                "exit_code": exit_code,
+                "duration_ms": duration_ms,
+                "result": result,
+            },
+        )
+        health = result.get("health_check") if isinstance(result, dict) else None
+        if not isinstance(health, dict):
+            health = {"healthy": True}
+        self.record_health_check(
+            incident_id,
+            {"success": bool(health.get("healthy", True)), "result": health},
+        )
+        return {"job_id": job_id, "status": "SUCCEEDED"}
+
+    def fail_job(
+        self,
+        job_id: str,
+        lease_token: str,
+        *,
+        error: dict[str, Any],
+        result: dict[str, Any],
+        exit_code: int,
+        duration_ms: int,
+        **_: Any,
+    ) -> dict[str, Any]:
+        job = self._job(job_id, lease_token)
+        job["status"] = "FAILED"
+        incident_id = job["incident_id"]
+        self.record_execution(
+            incident_id,
+            {
+                "success": False,
+                "action": job["action"],
+                "target": job["target"],
+                "exit_code": exit_code,
+                "duration_ms": duration_ms,
+                "result": result,
+                "error": error,
+            },
+        )
+        if isinstance(error, dict) and error.get("code") in {
+            "NOT_REMEDIATION_ACTION",
+            "INVALID_PARAMS",
+            "AUTO_EXECUTION_DISABLED",
+        }:
+            self.incident["status"] = "ESCALATED"
+        return {"job_id": job_id, "status": "FAILED"}
+
+    def _job(self, job_id: str, lease_token: str) -> dict[str, Any]:
+        job = next(item for item in self.jobs if item["job_id"] == job_id)
+        assert job["lease_token"] == lease_token
+        return job
 
     def record_execution(self, incident_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         assert incident_id == self.incident["incident_id"]
@@ -232,6 +353,10 @@ def _worker(
     hub: FakeHub,
     state_path: str | None = None,
 ) -> TriageWorker:
+    settings = replace(
+        settings,
+        triage_machine_id=settings.triage_machine_id or "lanshi-dev",
+    )
     store = TriageStateStore(state_path or str(tmp_path / "triage-state.db"))
     return TriageWorker(
         settings,
@@ -348,7 +473,7 @@ def test_worker_executes_allowed_low_risk_action_and_closes(tmp_path):
     assert stage == "done"
 
 
-def test_worker_escalates_on_action_failure_with_reason(tmp_path):
+def test_worker_routes_action_failure_back_to_ai_analysis(tmp_path):
     now = utcnow()
     registry = _custom_registry()
     settings = make_settings(tmp_path, triage_notification_channel="feishu")
@@ -371,14 +496,10 @@ def test_worker_escalates_on_action_failure_with_reason(tmp_path):
         stage = worker.state.get(incident["incident_id"])["stage"]
     finally:
         worker.close()
-    assert api.incident["status"] == "ESCALATED"
+    assert api.incident["status"] == "AI_ANALYZING"
     assert api.executions[0]["success"] is False
-    assert len(hub.sent) == 1
-    payload = hub.sent[0]
-    assert payload["channel"] == "feishu"
-    assert "自动修复动作 test.repair 执行失败" in payload["content"]
-    assert "boom" in payload["content"]
-    assert summary["escalated"] == 1 and summary["notified"] == 1
+    assert hub.sent == []
+    assert summary["jobs_failed"] == 1 and summary["notified"] == 0
     assert stage == "done"
 
 
