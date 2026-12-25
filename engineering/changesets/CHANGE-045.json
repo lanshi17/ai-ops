@@ -1,0 +1,99 @@
+{
+  "affected_entities": [
+    "MOD-INCIDENT",
+    "MOD-APPROVAL",
+    "MOD-AI",
+    "MOD-CORE",
+    "ADR-006",
+    "TASK-045"
+  ],
+  "baseline_manifest": "71bb78ac34d54b6f5081fe387c1c561506ccbae957481ba79a5d4fc253e954bc",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ADR-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ADR-003",
+      "version": "draft"
+    },
+    {
+      "entity": "ADR-004",
+      "version": "draft"
+    },
+    {
+      "entity": "ADR-005",
+      "version": "draft"
+    },
+    {
+      "entity": "ADR-006",
+      "version": "draft"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-045",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**",
+    "data/railway-parent.env",
+    "data/railway-owner.env",
+    "data/aiops-agent-worker.env",
+    "data/railway-notification-hub-vars.json",
+    "data/agent.env",
+    "data/docker-config/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-045",
+  "write_scope": [
+    "SPEC.md",
+    "data/**",
+    "deploy/triage-worker.env.example",
+    "docs/operations.md",
+    "docs/plans/TASK-045-feishu-approval-cards.md",
+    "docs/plans/implementation/08-decisions/ADR-006-feishu-approval-cards.md",
+    "docs/plans/implementation/08-decisions/README.md",
+    "engineering/audit/events.jsonl",
+    "engineering/changesets/CHANGE-045.baseline.json",
+    "engineering/changesets/CHANGE-045.json",
+    "engineering/changesets/CHANGE-045.yaml",
+    "engineering/evidence/**",
+    "engineering/tasks/TASK-045.json",
+    "engineering/tasks/TASK-045.yaml",
+    "src/aiops/api.py",
+    "src/aiops/approvals/feishu_card.py",
+    "src/aiops/approvals/feishu_client.py",
+    "src/aiops/config.py",
+    "src/aiops/feishu.py",
+    "src/aiops/triage_worker.py",
+    "tests/test_feishu_cards.py"
+  ]
+}

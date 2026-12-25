@@ -17,33 +17,29 @@ import httpx
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .approvals.feishu_card import build_approval_card
+from .approvals.feishu_client import (
+    FEISHU_REPLY_TIMEOUT_SECONDS,
+    FeishuApiError,
+    FeishuClient,
+    FeishuError,
+    FeishuNotConfigured,
+)
 from .approvals.notification import dashboard_incident_url
 from .config import Settings
+from .errors import ApiError
 from .models import FeishuMessageReceipt
-from .schemas import ALLOWED_SEVERITIES, IncidentCreate
+from .schemas import ALLOWED_SEVERITIES, ApproveRequest, IncidentCreate, RejectRequest
 from .security import constant_time_equal, isoformat_z, redact_text, utcnow
 from .service import IncidentService
 
 logger = logging.getLogger("aiops.feishu")
 
 MAX_MESSAGE_CHARS = 2000
-FEISHU_REPLY_TIMEOUT_SECONDS = 10.0
 _MENTION_KEY_RE = re.compile(r"@_user_\d+")
 
 
-class FeishuError(Exception):
-    pass
-
-
-class FeishuNotConfigured(FeishuError):
-    pass
-
-
 class FeishuVerificationError(FeishuError):
-    pass
-
-
-class FeishuApiError(FeishuError):
     pass
 
 
@@ -145,6 +141,21 @@ def parse_feishu_event(
     if encrypted_payload and encrypt_key and not has_signature:
         raise FeishuVerificationError("Missing Feishu signature headers")
 
+    # Legacy interactive-card callback payloads carry the verification token in
+    # the body and have no event header.
+    if isinstance(payload.get("action"), dict) and (
+        payload.get("open_id") or isinstance(payload.get("operator"), dict)
+    ):
+        received = payload.get("token")
+        if not isinstance(received, str) or not constant_time_equal(received, token):
+            raise FeishuVerificationError("Invalid Feishu verification token")
+        return {
+            "kind": "card_action",
+            "event_id": str(payload.get("event_id") or "")[:128] or None,
+            "event_type": "card.action.trigger",
+            "event": payload,
+        }
+
     header = payload.get("header")
     if not isinstance(header, dict):
         raise FeishuVerificationError("Feishu event header is missing")
@@ -235,87 +246,80 @@ def normalize_feishu_message(
     }, ""
 
 
-class FeishuClient:
-    """Minimal Feishu Open API client for bot replies in message threads."""
-
-    def __init__(
-        self,
-        app_id: str,
-        app_secret: str,
-        *,
-        api_base_url: str = "https://open.feishu.cn",
-        timeout_seconds: float = FEISHU_REPLY_TIMEOUT_SECONDS,
-        transport: httpx.BaseTransport | None = None,
-        http_client: httpx.Client | None = None,
-    ) -> None:
-        if not app_id or not app_secret:
-            raise FeishuNotConfigured("Feishu app credentials are not configured")
-        self.app_id = app_id
-        self.app_secret = app_secret
-        self.base_url = api_base_url.rstrip("/")
-        self._owns_client = http_client is None
-        self._client = http_client or httpx.Client(
-            timeout=httpx.Timeout(timeout_seconds),
-            transport=transport,
-            trust_env=False,
+def normalize_feishu_card_action(
+    envelope: Mapping[str, Any], settings: Settings
+) -> tuple[dict[str, Any] | None, str]:
+    if envelope.get("kind") == "card_action":
+        event = envelope.get("event")
+        if not isinstance(event, Mapping):
+            return None, "missing_event"
+        operator_open_id = event.get("open_id") or (
+            event.get("operator", {}).get("open_id")
+            if isinstance(event.get("operator"), Mapping)
+            else ""
         )
-        self._token: str | None = None
-        self._token_expires_at = 0.0
-        self._token_lock = threading.Lock()
-
-    def close(self) -> None:
-        if self._owns_client:
-            self._client.close()
-
-    def __enter__(self) -> "FeishuClient":
-        return self
-
-    def __exit__(self, *_args: Any) -> None:
-        self.close()
-
-    def _tenant_access_token(self) -> str:
-        with self._token_lock:
-            if self._token and time.monotonic() < self._token_expires_at:
-                return self._token
-            response = self._client.post(
-                self.base_url + "/open-apis/auth/v3/tenant_access_token/internal",
-                json={"app_id": self.app_id, "app_secret": self.app_secret},
-            )
-            data = response.json() if response.content else {}
-            if response.status_code != 200 or data.get("code", -1) != 0:
-                raise FeishuApiError(
-                    "Feishu tenant token request failed: "
-                    + redact_text(str(data.get("msg") or f"HTTP {response.status_code}"), max_length=200)
-                )
-            token = data.get("tenant_access_token")
-            if not isinstance(token, str) or not token:
-                raise FeishuApiError("Feishu tenant token response is empty")
-            expire = int(data.get("expire") or 7200)
-            self._token = token
-            self._token_expires_at = time.monotonic() + max(60, expire - 60)
-            return token
-
-    def reply_text(self, message_id: str, text: str) -> str | None:
-        token = self._tenant_access_token()
-        response = self._client.post(
-            self.base_url
-            + "/open-apis/im/v1/messages/"
-            + quote(message_id, safe="")
-            + "/reply",
-            headers={"Authorization": f"Bearer {token}"},
-            json={
-                "msg_type": "text",
-                "content": json.dumps({"text": text}, ensure_ascii=False),
-            },
+        context = event.get("context") if isinstance(event.get("context"), Mapping) else {}
+        chat_id = (
+            context.get("chat_id")
+            or event.get("open_chat_id")
+            or event.get("chat_id")
         )
-        data = response.json() if response.content else {}
-        if response.status_code != 200 or data.get("code", -1) != 0:
-            raise FeishuApiError(
-                "Feishu reply failed: "
-                + redact_text(str(data.get("msg") or f"HTTP {response.status_code}"), max_length=200)
-            )
-        result = data.get("data")
-        return str(result.get("message_id")) if isinstance(result, dict) and result.get("message_id") else None
+        action = event.get("action")
+        message_id = (
+            context.get("open_message_id")
+            or event.get("open_message_id")
+            or event.get("message_id")
+            or envelope.get("event_id")
+        )
+    elif envelope.get("kind") == "event" and str(envelope.get("event_type") or "").startswith(
+        "card.action.trigger"
+    ):
+        event = envelope.get("event")
+        if not isinstance(event, Mapping):
+            return None, "missing_event"
+        operator = event.get("operator") if isinstance(event.get("operator"), Mapping) else {}
+        operator_open_id = operator.get("open_id") or event.get("open_id")
+        context = event.get("context") if isinstance(event.get("context"), Mapping) else {}
+        chat_id = context.get("chat_id") or event.get("chat_id")
+        action = event.get("action")
+        message_id = context.get("open_message_id") or event.get("message_id")
+    else:
+        return None, "not_a_card_action"
+    if not isinstance(action, Mapping) or not isinstance(action.get("value"), Mapping):
+        return None, "missing_card_action_value"
+    value = action.get("value")
+    kind = str(value.get("kind") or "")
+    decision = str(value.get("decision") or "").lower()
+    if kind != "approval_card":
+        return None, "unsupported_card_action"
+    if decision not in {"approve", "reject"}:
+        return None, "unsupported_decision"
+    approval_id = str(value.get("approval_id") or "").strip()
+    incident_id = str(value.get("incident_id") or "").strip()
+    approved_action = str(value.get("approved_action") or "").strip()
+    approved_params_hash = str(value.get("approved_params_hash") or "").strip()
+    if not approval_id or not incident_id or not approved_action:
+        return None, "missing_binding_fields"
+    chat_allow = set(settings.feishu_allowed_chat_ids)
+    user_allow = set(settings.feishu_allowed_open_ids)
+    if not chat_allow and not user_allow:
+        return None, "allowlist_not_configured"
+    if chat_allow and str(chat_id or "") not in chat_allow:
+        return None, "chat_not_allowed"
+    if user_allow and str(operator_open_id or "") not in user_allow:
+        return None, "sender_not_allowed"
+    if not operator_open_id:
+        return None, "missing_operator"
+    return {
+        "incident_id": incident_id[:64],
+        "approval_id": approval_id[:80],
+        "approved_action": approved_action[:128],
+        "approved_params_hash": approved_params_hash[:100],
+        "decision": decision,
+        "operator_open_id": str(operator_open_id)[:100],
+        "chat_id": str(chat_id or "")[:128] or None,
+        "message_id": str(message_id or "")[:128] or None,
+    }, ""
 
 
 def build_reply_text(incident_id: str, dashboard_url: str) -> str:
@@ -434,3 +438,87 @@ def handle_feishu_message(
             )
             result["reply_error"] = error
     return result
+
+
+def handle_feishu_card_action(
+    envelope: Mapping[str, Any],
+    settings: Settings,
+    session: Session,
+    incident_service: IncidentService,
+) -> dict[str, Any]:
+    """Apply an approval/reject action from a verified Feishu card callback."""
+
+    action, reason = normalize_feishu_card_action(envelope, settings)
+    if action is None:
+        return {"ok": True, "ignored": reason}
+    actor = f"feishu:{action['operator_open_id']}"[:128]
+    approval_id = action["approval_id"]
+    incident_id = action["incident_id"]
+    concrete_hash = action["approved_params_hash"]
+    if not (
+        concrete_hash.startswith("sha256:")
+        and len(concrete_hash) == 71
+        and all(char in "0123456789abcdef" for char in concrete_hash[7:].lower())
+    ):
+        concrete_hash = None
+    try:
+        if action["decision"] == "approve":
+            service_result = incident_service.approve_incident(
+                incident_id,
+                ApproveRequest(
+                    approval_id=approval_id,
+                    approved_action=action["approved_action"],
+                    approved_params_hash=concrete_hash,
+                    approved_params=None,
+                    operator=actor,
+                    reason="approved via Feishu interactive card",
+                ),
+            )
+        else:
+            service_result = incident_service.reject_incident(
+                incident_id,
+                RejectRequest(
+                    approval_id=approval_id,
+                    approved_action=action["approved_action"],
+                    approved_params_hash=concrete_hash,
+                    operator=actor,
+                    reason="rejected via Feishu interactive card",
+                ),
+            )
+    except (ApiError, ValueError) as exc:
+        if isinstance(exc, ValueError):
+            error_code = "VALIDATION_ERROR"
+            error_message = str(exc)
+        else:
+            error_code = exc.code
+            error_message = exc.message
+        return {
+            "ok": True,
+            "accepted": False,
+            "error": {
+                "code": error_code,
+                "message": redact_text(error_message, max_length=200),
+            },
+            "toast": {
+                "type": "error",
+                "content": f"审批未完成: {error_code}",
+            },
+            "actor": actor,
+            "decision": action["decision"],
+        }
+    return {
+        "ok": True,
+        "accepted": True,
+        "incident_id": incident_id,
+        "approval_id": approval_id,
+        "decision": action["decision"],
+        "actor": actor,
+        "status": service_result.get("status"),
+        "idempotent": bool(service_result.get("idempotent")),
+        "toast": {
+            "type": "success",
+            "content": "已批准，执行任务已入队"
+            if action["decision"] == "approve"
+            else "已拒绝并升级人工处理",
+        },
+    }

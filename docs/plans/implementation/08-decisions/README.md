@@ -12,5 +12,6 @@ Related: `SPEC-001`, `01-scope-and-governance.md`
 | [ADR-003 Job 派发与主机侧拉取执行](ADR-003-job-dispatch-and-pull-execution.md) | 统一 Job/租约、告警生命周期、SSH 主机指纹与 Watchdog | draft | P0 |
 | [ADR-004 全生命周期运维与治理模块](ADR-004-lifecycle-ops-modules.md) | 诊断上下文、资产目录、定时/批量发布、变更回滚、知识复盘、密钥破窗、可观测性 | draft | P1、P2 |
 | [ADR-005 Dashboard 实时事件流与效能遥测](ADR-005-realtime-stream-telemetry.md) | Job 日志流、SSE 事件流、Dashboard 实时刷新、运维/AI 遥测指标 | draft | P2 |
+| [ADR-006 飞书交互式审批卡片](ADR-006-feishu-approval-cards.md) | 飞书卡片发送、绑定参数摘要的审批/拒绝按钮、卡片 action 回调与白名单校验 | draft | P2 |
 
 后续候选 ADR 包括首批脚本清单、OpenClaw API 版本、审批语义映射、备份恢复目标、指标命名和灰度回退阈值。

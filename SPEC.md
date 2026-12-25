@@ -395,3 +395,39 @@ Acceptance conditions added:
 - AC-37: `/metrics` 暴露告警检测延迟直方图、关闭结果计数与 AI 建议计数；
   SDK fallback 调用记录 `last_route`/`last_fallback_used`/`last_usage`，Worker
   摘要汇总 AI 调用与 token 用量。— 验证：指标、SDK 遥测与 Worker 测试。
+
+## Feishu interactive approval cards (draft, TASK-045)
+
+Status: draft — owner instruction 2026-12-24: 继续下一任务，补齐飞书交互式审批卡片
+与卡片回调闭环（ChatOps）。
+
+- REQ-038 支持飞书交互式审批卡片：`AIOPS_FEISHU_APPROVAL_CARDS_ENABLED=true` 时，
+  自动分诊 Worker 对 `AWAITING_HUMAN` 待审批通过飞书应用机器人向指定 Chat 发送
+  interactive card（不再走 notification-hub 文本通知）；卡片展示 Incident/告警/
+  目标/等级/动作/参数摘要/AI 摘要/过期时间与 Dashboard 链接，按钮 `value` 绑定
+  `kind=approval_card`、`decision=approve|reject`、`incident_id`、`approval_id`、
+  `approved_action`、`approved_params_hash`；发送失败写入 Worker 本地状态并重试。
+- REQ-039 支持飞书卡片 action 回调：`POST /api/v1/feishu/events` 接收
+  `card.action.trigger` v2 事件与旧版字段载荷，校验 Verification Token/Encrypt Key
+  签名/加密与 Chat/Sender 白名单；只接受 `kind=approval_card` 且带完整绑定字段的
+  approve/reject 动作，通过既有 Incident API 的审批状态机、参数哈希绑定与过期
+  校验完成审批/拒绝，操作者记为 `feishu:<open_id>`，不视为平台账号认证；不合法
+  动作返回 JSON toast 错误且不改变 Incident 状态。
+
+Contracts added by this draft:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 飞书审批卡片配置 | `AIOPS_FEISHU_APPROVAL_CARDS_ENABLED`, `AIOPS_FEISHU_APPROVAL_CHAT_ID` | 默认关闭；启用时 Worker 直接调用飞书 Open API 发送 interactive card |
+| 卡片结构 | `build_approval_card` / `FeishuClient.send_card` | buttons 绑定审批参数摘要、Incident/approval ID 与 Dashboard 多端链接 |
+| 卡片回调 | `POST /api/v1/feishu/events` 的 `card.action.trigger` / legacy payload | token/签名/白名单校验；`handle_feishu_card_action`；响应含 `accepted`/`toast` |
+
+Acceptance conditions added:
+
+- AC-38: 启用卡片后，待审批触发飞书 interactive card 发送，卡片按钮携带正确绑定值
+  与 Dashboard 链接；发送失败保持 `notify_approval` 状态重试且不退化发送 hub 文本。
+  — 验证：卡片构造、发送 HTTP 与 Worker 重试测试。
+- AC-39: v2 与旧版卡片回调均可批准/拒绝，审批记录操作者为 `feishu:<open_id>`，
+  Incident 状态按既有状态机推进/升级；非白名单发送者、非法 token、错误动作类别或
+  绑定不匹配被忽略/返回错误 toast 且不改变状态。— 验证：Feishu 卡片回调 API 与
+  既有 Feishu 事件/审批测试。

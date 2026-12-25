@@ -1,0 +1,22 @@
+{
+  "acceptance": [
+    "AC-38: 启用卡片后，待审批触发飞书 interactive card 发送，卡片按钮携带正确绑定值与 Dashboard 链接；发送失败保持 notify_approval 状态重试且不退化发送 hub 文本。",
+    "AC-39: v2 与旧版卡片回调均可批准/拒绝，审批记录操作者为 feishu:<open_id>，Incident 状态按既有状态机推进/升级；非白名单发送者、非法 token、错误动作类别或绑定不匹配被忽略/返回错误 toast 且不改变状态。"
+  ],
+  "changeset": "CHANGE-045",
+  "id": "TASK-045",
+  "objective": "实现飞书交互式审批卡片发送（绑定 Incident/审批/动作/参数摘要）与卡片 action 回调（v2/旧版载荷、白名单、token/签名校验、复用既有审批状态机）。",
+  "revision": 2,
+  "risk": "high",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-INCIDENT",
+    "MOD-APPROVAL",
+    "MOD-AI",
+    "MOD-CORE",
+    "ADR-006",
+    "TASK-045"
+  ],
+  "type": "feature"
+}

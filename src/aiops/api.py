@@ -41,6 +41,7 @@ from .feishu import (
     FeishuError,
     FeishuNotConfigured,
     FeishuVerificationError,
+    handle_feishu_card_action,
     handle_feishu_message,
     parse_feishu_event,
 )
@@ -2084,6 +2085,35 @@ def create_app(
             )
         if envelope["kind"] == "challenge":
             return JSONResponse(status_code=200, content={"challenge": envelope["challenge"]})
+        if envelope.get("kind") == "card_action" or str(
+            envelope.get("event_type") or ""
+        ).startswith("card.action.trigger"):
+            try:
+                card_result = handle_feishu_card_action(
+                    envelope,
+                    settings_obj,
+                    service.session,
+                    service,
+                )
+            except FeishuError as exc:
+                logger.error(
+                    "feishu_card_failed request_id=%s error_type=%s",
+                    _request_id(request),
+                    type(exc).__name__,
+                )
+                return JSONResponse(
+                    status_code=200,
+                    content={
+                        "ok": True,
+                        "accepted": False,
+                        "error": {"code": "FEISHU_CARD_PROCESSING_FAILED"},
+                        "toast": {
+                            "type": "error",
+                            "content": "审批卡片处理失败，请重试或打开 Dashboard",
+                        },
+                    },
+                )
+            return JSONResponse(status_code=200, content=card_result)
         client = getattr(request.app.state, "feishu_client", None)
         temporary_client: FeishuClient | None = None
         if client is None and settings_obj.feishu_app_id and settings_obj.feishu_app_secret:

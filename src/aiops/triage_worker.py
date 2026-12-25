@@ -37,6 +37,8 @@ from .approvals.notification import (
 )
 from .config import Settings
 from .errors import ApiError
+from .approvals.feishu_card import build_approval_card
+from .approvals.feishu_client import FeishuClient, FeishuError
 from .security import as_utc, isoformat_z, parse_datetime, redact_text, utcnow
 
 NON_REMEDIATION_ACTIONS = frozenset({"notify.send"})
@@ -437,6 +439,7 @@ class TriageWorker:
         state_store: TriageStateStore,
         notification_adapter: NotificationAdapter | None = None,
         context_collector: Any | None = None,
+        feishu_card_client: Any | None = None,
     ) -> None:
         self.settings = settings
         self.api = api
@@ -455,6 +458,7 @@ class TriageWorker:
             )
         else:
             self.context_collector = None
+        self.feishu_card_client = feishu_card_client
         self.adapter = OpenClawAdapter(
             dsh_client, registry=registry, settings=settings
         )
@@ -713,16 +717,19 @@ class TriageWorker:
             if approval is None:
                 self._set_state(incident_id, stage="done")
                 return True
-            self.notification_adapter.send_approval(
-                incident,
-                approval,
-                remediation_result={
-                    "diagnosis": (incident.get("ai_diagnosis") or {}).get("diagnosis")
-                    if isinstance(incident.get("ai_diagnosis"), dict)
-                    else None
-                },
-                channel=self._notification_channel(),
-            )
+            if self.settings.feishu_approval_cards_enabled:
+                self._send_feishu_approval_card(incident, approval)
+            else:
+                self.notification_adapter.send_approval(
+                    incident,
+                    approval,
+                    remediation_result={
+                        "diagnosis": (incident.get("ai_diagnosis") or {}).get("diagnosis")
+                        if isinstance(incident.get("ai_diagnosis"), dict)
+                        else None
+                    },
+                    channel=self._notification_channel(),
+                )
         except (TriageApiError, NotificationError) as exc:
             attempts = int(state.get("attempts") or 0) + 1
             self._set_state(
@@ -736,6 +743,57 @@ class TriageWorker:
         self._set_state(incident_id, stage="done", attempts=0, last_error=None)
         summary["notified"] = int(summary.get("notified", 0)) + 1
         return True
+
+    def _send_feishu_approval_card(
+        self,
+        incident: dict[str, Any],
+        approval: dict[str, Any],
+    ) -> None:
+        chat_id = (
+            self.settings.feishu_approval_chat_id
+            or (self.settings.feishu_allowed_chat_ids[0]
+                if self.settings.feishu_allowed_chat_ids
+                else None)
+        )
+        if not chat_id:
+            raise NotificationError(
+                "FEISHU_CARD_NOT_CONFIGURED",
+                "Feishu approval card chat id is not configured",
+                503,
+            )
+        client = self.feishu_card_client
+        owned = False
+        if client is None:
+            if not self.settings.feishu_app_id or not self.settings.feishu_app_secret:
+                raise NotificationError(
+                    "FEISHU_CARD_NOT_CONFIGURED",
+                    "Feishu app credentials are not configured for approval cards",
+                    503,
+                )
+            client = FeishuClient(
+                self.settings.feishu_app_id,
+                self.settings.feishu_app_secret,
+                api_base_url=self.settings.feishu_api_base_url,
+            )
+            owned = True
+        card = build_approval_card(
+            incident,
+            approval,
+            dashboard_url=self.settings.dashboard_url,
+        )
+        try:
+            client.send_card(chat_id, card)
+        except FeishuError as exc:
+            raise NotificationError(
+                "FEISHU_CARD_FAILED",
+                redact_text(str(exc), max_length=300),
+                502,
+            ) from exc
+        finally:
+            if owned:
+                close = getattr(client, "close", None)
+                if callable(close):
+                    close()
 
     def _diagnose_incident(self, incident: dict[str, Any], summary: dict[str, Any]) -> None:
         incident_id = incident["incident_id"]

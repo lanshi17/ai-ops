@@ -118,6 +118,8 @@ class Settings:
     feishu_default_target: str = "lanshi-dev"
     feishu_default_service: str = "feishu-ops"
     feishu_default_severity: str = "medium"
+    feishu_approval_cards_enabled: bool = False
+    feishu_approval_chat_id: str | None = None
     ai_provider: str = "openclaw"
     dsh_pi_bin: str = "dsh-pi"
     dsh_pi_home: str | None = None
@@ -250,6 +252,12 @@ class Settings:
             feishu_default_severity=(
                 os.environ.get("AIOPS_FEISHU_DEFAULT_SEVERITY", "medium")
                 or "medium"
+            ),
+            feishu_approval_cards_enabled=_env_bool(
+                "AIOPS_FEISHU_APPROVAL_CARDS_ENABLED", False
+            ),
+            feishu_approval_chat_id=(
+                os.environ.get("AIOPS_FEISHU_APPROVAL_CHAT_ID") or None
             ),
             ai_provider=os.environ.get("AIOPS_AI_PROVIDER", "openclaw") or "openclaw",
             dsh_pi_bin=os.environ.get("AIOPS_DSH_PI_BIN", "dsh-pi") or "dsh-pi",

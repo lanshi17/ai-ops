@@ -80,6 +80,7 @@ evidence.
 | `AIOPS_FEISHU_ALLOWED_CHAT_IDS` / `AIOPS_FEISHU_ALLOWED_OPEN_IDS` | Feishu bot event webhook | Comma-separated allowlists; at least one must be set, otherwise events are ignored; both are enforced when both are present |
 | `AIOPS_FEISHU_BOT_OPEN_ID` | Feishu bot event webhook | Optional bot open_id; when set, mentions must target this bot |
 | `AIOPS_FEISHU_DEFAULT_TARGET` / `AIOPS_FEISHU_DEFAULT_SERVICE` / `AIOPS_FEISHU_DEFAULT_SEVERITY` | Feishu bot event webhook | Incident defaults for @bot requests (default `lanshi-dev` / `feishu-ops` / `medium`) |
+| `AIOPS_FEISHU_APPROVAL_CARDS_ENABLED` / `AIOPS_FEISHU_APPROVAL_CHAT_ID` | Host auto-triage worker / Feishu bot | Optional interactive approval cards (default off); card action callbacks reuse `POST /api/v1/feishu/events` with token/signature/allowlist checks and bound approve/reject values |
 | `AIOPS_AI_PROVIDER` | Incident API diagnosis event metadata | `openclaw` (default) or `dsh-pi` |
 | `AIOPS_DSH_PI_BIN` / `AIOPS_DSH_PI_HOME` | Local dsh-pi AI agent | Binary path (default `dsh-pi`) and optional `HOME` for the dsh-pi profile/credentials service; never stores API keys |
 | `AIOPS_DSH_PI_TIMEOUT_SECONDS` / `AIOPS_DSH_PI_MAX_OUTPUT_BYTES` | Local dsh-pi AI agent | Bounded subprocess timeout (default 120s) and output size (65536) |
@@ -136,6 +137,12 @@ evidence.
   `GET /api/v1/events/stream` (`once`, `since`/`Last-Event-ID`, `lookback_seconds`,
   `max_seconds`, `incident_id`, `machine_id`). Dashboard connects after login and
   displays task execution logs on Incident detail.
+- Feishu approval cards: with `AIOPS_FEISHU_APPROVAL_CARDS_ENABLED=true`, the
+  auto-triage worker sends interactive cards instead of generic notification-hub
+  approval text. Card `card.action.trigger` callbacks (and legacy callback payloads)
+  are verified through the existing `/api/v1/feishu/events` endpoint, restricted by
+  chat/sender allowlists, and mapped to `approve_incident` / `reject_incident` with
+  the same approval binding and expiry checks.
 
 ## Local development and tests
 
