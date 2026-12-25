@@ -5,6 +5,8 @@ import os
 import subprocess
 from pathlib import Path
 
+import yaml
+
 from aiops.config import (
     Settings,
     normalize_database_url,
@@ -185,4 +187,76 @@ def test_entrypoint_postgres_migrate_and_port_shims(tmp_path):
     assert len(lines3) == 1
     assert lines3[0] == (
         "uvicorn aiops.main:app --host 0.0.0.0 --port 8080|skip=|db=sqlite:////app/data/aiops.db"
+    )
+
+
+def test_unified_entrypoint_agent_role_and_compose_images(tmp_path):
+    shim_dir = tmp_path / "bin"
+    _write_shims(shim_dir)
+    entrypoint = REPO / "deploy" / "entrypoint.sh"
+
+    log = tmp_path / "agent-arg.log"
+    env = {
+        "PATH": f"{shim_dir}:/usr/bin:/bin",
+        "SHIM_LOG": str(log),
+    }
+    completed = subprocess.run(
+        ["/bin/sh", str(entrypoint), "agent", "--once"],
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert log.read_text(encoding="utf-8").startswith(
+        "python -m aiops.machine_agent --once|"
+    )
+
+    log2 = tmp_path / "agent-env.log"
+    env2 = {
+        "PATH": f"{shim_dir}:/usr/bin:/bin",
+        "SHIM_LOG": str(log2),
+        "AIOPS_ROLE": "agent",
+    }
+    completed2 = subprocess.run(
+        ["/bin/sh", str(entrypoint), "--once"],
+        env=env2,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert completed2.returncode == 0, completed2.stderr
+    assert log2.read_text(encoding="utf-8").startswith(
+        "python -m aiops.machine_agent --once|"
+    )
+
+    invalid = subprocess.run(
+        ["/bin/sh", str(entrypoint)],
+        env={**env, "AIOPS_ROLE": "invalid"},
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert invalid.returncode == 2
+    assert "AIOPS_ROLE must be 'api' or 'agent'" in invalid.stderr
+
+    parent = yaml.safe_load(
+        (REPO / "deploy" / "docker-compose.yml").read_text(encoding="utf-8")
+    )
+    assert parent["services"]["incident-api"]["image"] == (
+        "${AIOPS_IMAGE:-lanshi47/unified-aiops:latest}"
+    )
+    agent = yaml.safe_load(
+        (REPO / "deploy" / "agent" / "docker-compose.example.yml").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert agent["services"]["aiops-agent"]["image"] == (
+        "${AIOPS_AGENT_IMAGE:-lanshi47/unified-aiops:latest}"
     )

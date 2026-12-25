@@ -77,6 +77,40 @@ over the image if it would shadow `/app`, `/usr/bin`, or `/usr/lib`.
 
 ## Run and verify
 
+### Published image (single image, dual role)
+
+The parent and child roles use the same Docker Hub image
+`lanshi47/unified-aiops` (default tag `latest`, release tag `0.1.0`). The
+parent API runs the default entrypoint; the child Agent selects the agent role
+with `agent` as the command (or `AIOPS_ROLE=agent`). Keep the Agent as its own
+read-only container with the mounts described above; do not mount the parent
+data directory or Docker socket.
+
+```bash
+# Run one Agent report + heartbeat cycle from Docker Hub; add the manifest
+# roots/systemd/cron mounts read-only exactly as in the Compose example.
+docker run --rm \
+  --user "${AIOPS_AGENT_UID:-1000}:${AIOPS_AGENT_GID:-1000}" \
+  --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
+  --cap-drop ALL --security-opt no-new-privileges:true --no-healthcheck \
+  --env-file /abs/path/to/data/agent.env \
+  -e AIOPS_SCRIPT_MANIFEST=/config/scripts-manifest.yaml \
+  -e AIOPS_SCRIPT_INVENTORY_POLICY=/config/scripts-inventory-policy.yaml \
+  -v /abs/path/to/data/agent-config:/config:ro \
+  -v /etc/systemd/system:/etc/systemd/system:ro \
+  -v /usr/lib/systemd/system:/usr/lib/systemd/system:ro \
+  -v /etc/cron.d:/etc/cron.d:ro \
+  lanshi47/unified-aiops:latest agent --once
+```
+
+For Compose, `AIOPS_AGENT_IMAGE` overrides the default Hub image; pull and run
+without building when deploying the published image:
+
+```bash
+docker compose -f deploy/agent/docker-compose.example.yml pull aiops-agent
+docker compose -f deploy/agent/docker-compose.example.yml up -d --no-build
+```
+
 ```bash
 # Validate rendered compose configuration (does not start a container).
 docker compose -f deploy/agent/docker-compose.example.yml config

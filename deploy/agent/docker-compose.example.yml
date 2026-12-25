@@ -9,10 +9,10 @@ name: unified-aiops-agent
 
 services:
   aiops-agent:
+    image: ${AIOPS_AGENT_IMAGE:-lanshi47/unified-aiops:latest}
     build:
       context: ../..
       dockerfile: deploy/Dockerfile
-    image: unified-aiops-agent:local
     restart: unless-stopped
     # Match the host user so local 0600/0700 script dirs stay readable and
     # root-owned 0600 files remain PermissionError.

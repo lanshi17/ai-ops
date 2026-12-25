@@ -1108,6 +1108,78 @@ built by `deploy/Dockerfile` with CMD overridden to
 The image contains no local scripts/manifests/SSH keys; `deploy/agent/`
 provides `docker-compose.example.yml`, `agent.env.example` and `README.md`.
 
+### Docker Hub single image, dual role (`lanshi47/unified-aiops`)
+
+The parent API and child Agent share one application image published to Docker
+Hub as `lanshi47/unified-aiops` (tags `0.1.0` and `latest`). The image keeps
+the default parent API entrypoint; selecting the child role uses the same
+image with `agent` as the command (or `AIOPS_ROLE=agent`), which execs
+`/app/deploy/agent/entrypoint.sh`. Keep the roles in separate containers:
+the parent API needs PostgreSQL/network/8080 and service tokens, while the
+child Agent needs host-specific read-only mounts, a machine-scoped token,
+`read_only: true`, `cap_drop: ALL`, and no healthcheck.
+
+Parent via `docker run` (SQLite demo; use PostgreSQL env in production):
+
+```bash
+docker volume create aiops-data
+docker run -d --name aiops-api \
+  --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  --env-file /abs/path/to/data/api.env \
+  -e AIOPS_DASHBOARD_URL='http://127.0.0.1:8080/dashboard/' \
+  -v aiops-data:/app/data \
+  --security-opt no-new-privileges:true \
+  lanshi47/unified-aiops:latest
+```
+
+`data/api.env` is an untracked mode-600 file containing the parent service
+`AIOPS_API_TOKEN`, admin username/password hash and callback secret; never commit
+it or pass values on the command line.
+
+For PostgreSQL set `AIOPS_DATABASE_URL=postgresql+psycopg://...` and run the
+image on the same network as the database; the parent entrypoint applies
+migrations before starting uvicorn. The parent Compose file supports both
+local build and Hub pull:
+
+```bash
+# local build/tag (AIOPS_IMAGE defaults to lanshi47/unified-aiops:latest)
+docker compose -f deploy/docker-compose.yml up -d --build
+# published image mode
+docker compose -f deploy/docker-compose.yml pull incident-api
+docker compose -f deploy/docker-compose.yml up -d --no-build
+```
+
+Child Agent via `docker run` (mounts mirror the Compose example; keep all
+mounts read-only and never mount the parent `data/` directory or Docker
+socket):
+
+```bash
+docker run -d --name aiops-agent \
+  --restart unless-stopped \
+  --user "${AIOPS_AGENT_UID:-1000}:${AIOPS_AGENT_GID:-1000}" \
+  --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
+  --cap-drop ALL --security-opt no-new-privileges:true --no-healthcheck \
+  --env-file /abs/path/to/data/agent.env \
+  -e AIOPS_SCRIPT_MANIFEST=/config/scripts-manifest.yaml \
+  -e AIOPS_SCRIPT_INVENTORY_POLICY=/config/scripts-inventory-policy.yaml \
+  -v /abs/path/to/data/agent-config:/config:ro \
+  -v /etc/systemd/system:/etc/systemd/system:ro \
+  -v /usr/lib/systemd/system:/usr/lib/systemd/system:ro \
+  -v /etc/cron.d:/etc/cron.d:ro \
+  -v /home/lanshi/scripts:/home/lanshi/scripts:ro \
+  --log-driver json-file --log-opt max-size=10m --log-opt max-file=3 \
+  lanshi47/unified-aiops:latest agent
+```
+
+Child Compose defaults to the same Hub image (`AIOPS_AGENT_IMAGE`), while
+`--build` remains available for local builds:
+
+```bash
+docker compose -f deploy/agent/docker-compose.example.yml pull aiops-agent
+docker compose -f deploy/agent/docker-compose.example.yml up -d --no-build
+```
+
 ```bash
 # On lanshi-dev/lab: create the untracked local env file (never commit it) and
 # an isolated config directory containing only manifest/policy (never mount

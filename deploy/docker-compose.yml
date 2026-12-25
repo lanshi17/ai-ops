@@ -23,6 +23,7 @@ services:
       - no-new-privileges:true
 
   incident-api:
+    image: ${AIOPS_IMAGE:-lanshi47/unified-aiops:latest}
     build:
       context: ..
       dockerfile: deploy/Dockerfile

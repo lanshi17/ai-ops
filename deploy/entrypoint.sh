@@ -1,6 +1,36 @@
 #!/bin/sh
 set -eu
 
+ROLE="${AIOPS_ROLE:-api}"
+if [ "${1:-}" = "agent" ]; then
+  ROLE=agent
+  shift
+elif [ "${1:-}" = "/app/deploy/agent/entrypoint.sh" ]; then
+  ROLE=agent
+  shift
+elif [ "${1:-}" = "api" ]; then
+  ROLE=api
+  shift
+elif [ "${1:-}" = "/app/deploy/entrypoint.sh" ]; then
+  ROLE=api
+  shift
+fi
+
+case "$ROLE" in
+  agent|AGENT)
+    if [ -x /app/deploy/agent/entrypoint.sh ]; then
+      exec /app/deploy/agent/entrypoint.sh "$@"
+    fi
+    exec python -m aiops.machine_agent "$@"
+    ;;
+  api|API)
+    ;;
+  *)
+    echo "AIOPS_ROLE must be 'api' or 'agent' (got: $ROLE)" >&2
+    exit 2
+    ;;
+esac
+
 if [ -z "${AIOPS_DATABASE_URL:-}" ]; then
   if [ -n "${DATABASE_URL:-}" ]; then
     export AIOPS_DATABASE_URL="$DATABASE_URL"
