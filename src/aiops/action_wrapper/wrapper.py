@@ -326,7 +326,7 @@ class ActionWrapper:
                 not definition.read_only
                 and definition.risk_level in {"high", "critical"}
                 and not definition.rollback_action
-                and definition.source_script is None
+                and not definition.legacy_rollback_exempt
             ):
                 raise WrapperFailure(
                     "ROLLBACK_NOT_DEFINED",

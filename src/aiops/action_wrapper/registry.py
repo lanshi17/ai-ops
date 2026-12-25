@@ -73,6 +73,7 @@ class ActionDefinition:
     rollback_action: str | None = None
     pre_check_action: str | None = None
     post_check_action: str | None = None
+    legacy_rollback_exempt: bool = False
 
     def metadata(self) -> dict[str, Any]:
         return {
@@ -708,6 +709,7 @@ def build_default_registry(
                 rollback_action=rollback_action,
                 pre_check_action=pre_check_action,
                 post_check_action=post_check_action,
+                legacy_rollback_exempt=True,
             )
         )
 

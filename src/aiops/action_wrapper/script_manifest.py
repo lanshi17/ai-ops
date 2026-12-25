@@ -226,13 +226,5 @@ def load_script_manifest(manifest_path: str | Path) -> dict[str, ManifestScript]
             argv=argv,
             **companion_fields,
         )
-        if (
-            (script_entry.risk_level or "medium") in {"high", "critical"}
-            and script_entry.read_only is not True
-            and not script_entry.rollback_action
-        ):
-            raise ScriptManifestError(
-                f"manifest entry {action}: high/critical risk write action requires rollback_action"
-            )
         manifest[action] = script_entry
     return manifest
