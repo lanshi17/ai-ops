@@ -13,7 +13,7 @@ Copy or symlink the two packs into the StackStorm packs directory:
 - `stackstorm/packs/ops_ai` — the isolated `ops_ai.openclaw_diagnose` action.
 
 The pack Python actions call the Incident API using `AIOPS_API_URL` and
-`AIOPS_API_TOKEN`. `execute_action` invokes `python -m aiops.action_wrapper`
+`AIOPS_API_TOKEN`. `execute_action` invokes `python -m aiops.infrastructure.execution.action_wrapper`
 with `AIOPS_WRAPPER_PYTHON`; the platform package and action state database
 must be available on the action worker host. Never place tokens in rule or
 workflow parameters.

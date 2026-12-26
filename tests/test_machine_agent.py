@@ -362,7 +362,7 @@ def test_agent_container_assets_and_dockerfile_are_read_only_safe():
     assert entrypoint.is_file()
     assert os.access(entrypoint, os.X_OK)
     text = entrypoint.read_text(encoding="utf-8")
-    assert 'exec python -m aiops.machine_agent "$@"' in text
+    assert 'exec python -m aiops.workers.machine_agent "$@"' in text
     syntax = subprocess.run(
         ["sh", "-n", str(entrypoint)],
         capture_output=True,

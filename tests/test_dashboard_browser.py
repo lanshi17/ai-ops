@@ -104,7 +104,7 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 sys.executable,
                 "-m",
                 "uvicorn",
-                "aiops.main:app",
+                "aiops.interfaces.http.main:app",
                 "--host",
                 "127.0.0.1",
                 "--port",

@@ -15,4 +15,4 @@ RUN pip install --no-cache-dir '.[triage]'
 
 ENV PYTHONUNBUFFERED=1
 
-CMD ["python", "-m", "aiops.triage_worker"]
+CMD ["python", "-m", "aiops.workers.triage_worker"]

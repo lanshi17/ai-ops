@@ -9,20 +9,20 @@
 - **多机器注册与作用域**：机器注册表（machine_id、地址、local/ssh、环境、标签、启停、心跳与最近盘点摘要），启动时从 `AIOPS_MACHINE_REGISTRY` 幂等同步；Incident 可关联并按 `machine_id` 过滤，审计与恢复工作流载荷携带机器标识；各机器只读盘点可通过 API 上报。
 - **事件接入**：Alertmanager 与 Zabbix Webhook 规范化、大小限制、脱敏和去重，支持 `/api/v1/webhooks/alertmanager` 与 `/api/v1/webhooks/zabbix`。
 - **执行域 Runner**：Linux（Local/SSH 可选）、Docker（SDK，可注入测试客户端）、Kubernetes（Python Client，可注入测试客户端），均只接受注册操作与校验参数。
-- **本机脚本纳管与盘点**：Action Wrapper 支持 `AIOPS_SCRIPT_MANIFEST` 外部清单纳管部署主机上散落的既有脚本（不复制、不重写；SHA-256 完整性校验；内置 Action 路径覆盖与自定义只读 Action）；`aiops.action_wrapper --validate-only` 提供无副作用预检（复用输入/路由/目标白名单/Schema/危险字符校验并返回风险/审批/只读/超时元数据，不执行 handler/health check、不读写幂等库、不创建 state DB，不替代审批）；清单可选顶层 `roots` 声明默认盘点根目录，`aiops-machine-report`/`aiops-scripts` 在未给出 `--root`/`AIOPS_SCRIPT_ROOTS` 时自动采用（显式参数优先）；`AIOPS_MACHINE_REGISTRY` 为每台机器路由独立清单并在 SSH 机器上用固定 argv + 远程 `sha256sum` 校验执行；`python -m aiops.script_inventory` 与 `aiops-runtime-audit` 只读盘点/核验 systemd/cron 绑定；真实本机测试见 `tests/test_machine_scripts_real.py`，说明见 [docs/operations.md](docs/operations.md)。
+- **本机脚本纳管与盘点**：Action Wrapper 支持 `AIOPS_SCRIPT_MANIFEST` 外部清单纳管部署主机上散落的既有脚本（不复制、不重写；SHA-256 完整性校验；内置 Action 路径覆盖与自定义只读 Action）；`aiops.action_wrapper --validate-only` 提供无副作用预检（复用输入/路由/目标白名单/Schema/危险字符校验并返回风险/审批/只读/超时元数据，不执行 handler/health check、不读写幂等库、不创建 state DB，不替代审批）；清单可选顶层 `roots` 声明默认盘点根目录，`aiops-machine-report`/`aiops-scripts` 在未给出 `--root`/`AIOPS_SCRIPT_ROOTS` 时自动采用（显式参数优先）；`AIOPS_MACHINE_REGISTRY` 为每台机器路由独立清单并在 SSH 机器上用固定 argv + 远程 `sha256sum` 校验执行；`python -m aiops.infrastructure.script_inventory` 与 `aiops-runtime-audit` 只读盘点/核验 systemd/cron 绑定；真实本机测试见 `tests/test_machine_scripts_real.py`，说明见 [docs/operations.md](docs/operations.md)。
 - **机器报告与上报**：`aiops-machine-report` 合并只读脚本盘点与 systemd/cron 运行时绑定审计，输出 `inventory_ok`/`runtime_ok`/`runtime_bindings`，可按机器清单解析并显式 `--upload` 上报到 `/api/v1/machines/{id}/inventory`；`--emit-incidents` 进一步把 runtime 未覆盖引用、manifest 完整性失败、`security_blocked` 与 `runtime_drift` 策略项写入统一 Incident（稳定 fingerprint 去重，不自动修复主机）；盘点中显式 policy disposition 优先于 duplicate 分类；Token 仅从环境变量读取，不上命令行/日志；机器中心显示 runtime 审计状态。
 - **机器脚本/Action 目录 API 与详情视图**：`GET /api/v1/machines/{id}/scripts` 支持按状态/策略类别/路径筛选与分页查看已上报盘点明细、runtime 未覆盖项、manifest 校验、不可读文件策略处置和重复组评审状态；`GET /api/v1/machines/{id}/inventory/history` 从平台审计事件分页返回该机器历次盘点上报的脱敏聚合摘要（含 `snapshot_id` 关联快照；盘点/runtime/脱敏扫描/Action/重复组，`masked_*` 字段避免被敏感词脱敏）；每次上传保存最近 20 份盘点快照（`/inventory/snapshots`、`/inventory/snapshots/{id}`）并计算脚本状态与元数据（policy/摘要/重复计数/可执行位）、manifest（状态/期望与实际摘要/reference/source/category/path）、Action 目录（新增/移除/风险/审批/Schema 等变化字段）和计数变更（`/inventory/diff`，上传响应/CLI 输出含 `snapshot_id` 与 `inventory_changes`；无既有盘点时为 `available:false, first_report:true`，升级后首次上传则以既有最新盘点为基线；审计历史仅记录聚合计数）；`aiops-machine-report` 将脱敏 Action 元数据（risk/审批/只读/超时/Schema/source reference）随盘点上报为 `action_catalog`，`GET /api/v1/machines/{id}/actions` 优先读取已上传目录（`catalog_source=inventory_report`，供 Railway 中央控制面使用），否则回退本机 manifest（`local_manifest`），不返回脚本原文/错误参数路径或密钥；Dashboard 点击机器行查看脚本表格、runtime findings、脱敏凭据、不可读/重复组、带变更摘要的盘点历史、点击“查看差异”调用 `/inventory/diff` 展示快照对比与 Action 目录。
-- **机器心跳 CLI**：`aiops-machine-heartbeat`（`python -m aiops.machine_heartbeat`）通过环境变量 Bearer Token 调用机器心跳端点，仅续期 `last_seen_at`/在线状态，不重扫脚本、不上传盘点、不创建 Incident；支持外部 cron/systemd timer 定期调度，Token 不出现在输出/错误中。
+- **机器心跳 CLI**：`aiops-machine-heartbeat`（`python -m aiops.workers.machine_heartbeat`）通过环境变量 Bearer Token 调用机器心跳端点，仅续期 `last_seen_at`/在线状态，不重扫脚本、不上传盘点、不创建 Incident；支持外部 cron/systemd timer 定期调度，Token 不出现在输出/错误中。
 - **脱敏内联凭据扫描**：`aiops-secret-scan` / `aiops-machine-report --secret-scan` 只读扫描纳管脚本中的敏感键赋值与常见 token 前缀，输出仅含 path/line/kind/key/severity/fingerprint 的脱敏结果（绝不输出/存储凭据值）；机器报告/API 严格拒绝额外字段，Dashboard 展示脱敏 findings；未被 `security_blocked` 策略覆盖的路径经 `--emit-incidents` 生成高风险 `ScriptSecretFinding` Incident。
-- **AI 诊断（OpenClaw / dsh-pi）**：上下文脱敏与大小限制、严格 JSON Schema 验证、Action 白名单与本地风险/人工审批重判；`OpenClawAdapter` 调用 `/v1/responses`，新增本地 `python -m aiops.ai.dsh_pi` 子进程适配器复用我们的 dsh-pi（支持 `--incident`、`--advance`、`--notify`，剥离 `AIOPS_*` 密钥环境变量、错误脱敏、无 shell 调用）。
-- **自动运维分诊 Worker**：`python -m aiops.triage_worker`（可选 `[triage]` 安装 `deepseek-harness-sdk`）轮询新告警，进入 `AI_ANALYZING` 后通过 DeepSeek Harness Python SDK 调用 `dsh-pi --profile sdk`（dsh-pi 内置 SDK patch 挂载其 persona/rules/skills、SQLite 会话与加密凭据、保存的 provider 目录）诊断；`AIOPS_DSH_PI_FALLBACK_MODELS=provider:model,...` 支持在模型额度耗尽/上游错误/超时时依次切换备用模型路由，且每次输出都继续经过同一 Schema、风险策略和人工审批。仅允许本地策略判定 `auto_executable` 的参数化非只读动作通过受控 Action Wrapper 执行并验证恢复。dsh-pi 失败、策略/参数拒绝、动作失败或只读/需审批建议会转 `ESCALATED`/`AWAITING_HUMAN`，通过 notification-hub 的指定渠道（可设 `feishu`）发送人工介入/审批通知；本地 SQLite 状态保证幂等与失败重试，不把 dsh-pi 凭据放入 Railway 控制面。
+- **AI 诊断（OpenClaw / dsh-pi）**：上下文脱敏与大小限制、严格 JSON Schema 验证、Action 白名单与本地风险/人工审批重判；`OpenClawAdapter` 调用 `/v1/responses`，新增本地 `python -m aiops.infrastructure.integrations.ai.dsh_pi` 子进程适配器复用我们的 dsh-pi（支持 `--incident`、`--advance`、`--notify`，剥离 `AIOPS_*` 密钥环境变量、错误脱敏、无 shell 调用）。
+- **自动运维分诊 Worker**：`python -m aiops.workers.triage_worker`（可选 `[triage]` 安装 `deepseek-harness-sdk`）轮询新告警，进入 `AI_ANALYZING` 后通过 DeepSeek Harness Python SDK 调用 `dsh-pi --profile sdk`（dsh-pi 内置 SDK patch 挂载其 persona/rules/skills、SQLite 会话与加密凭据、保存的 provider 目录）诊断；`AIOPS_DSH_PI_FALLBACK_MODELS=provider:model,...` 支持在模型额度耗尽/上游错误/超时时依次切换备用模型路由，且每次输出都继续经过同一 Schema、风险策略和人工审批。仅允许本地策略判定 `auto_executable` 的参数化非只读动作通过受控 Action Wrapper 执行并验证恢复。dsh-pi 失败、策略/参数拒绝、动作失败或只读/需审批建议会转 `ESCALATED`/`AWAITING_HUMAN`，通过 notification-hub 的指定渠道（可设 `feishu`）发送人工介入/审批通知；本地 SQLite 状态保证幂等与失败重试，不把 dsh-pi 凭据放入 Railway 控制面。
 - **飞书群 @运维机器人触发 dsh-pi**：`POST /api/v1/feishu/events` 接收飞书自建应用机器人的 `im.message.receive_v1` 事件（支持 Verification Token、Encrypt Key 签名校验与 AES-256-CBC 解密）；仅处理白名单群/发送者的群聊 @ 提及文本，按 `message_id` 持久化去重，创建 `source=feishu` 的 Incident 并进入现有自动分诊 Worker/dsh-pi 流程，同时通过飞书应用机器人回复处理链接。未配置白名单时默认忽略事件；需要飞书后台配置事件订阅/权限并设置 `AIOPS_FEISHU_*` 环境变量。
 - **人工审批回调与通知**：notification-hub 通知模板、可选 `actions + callback_url` 绑定、HMAC-SHA256 签名/时间窗/过期/幂等/绑定校验；confirm/cancel 映射 approve/reject，支持 takeover 与 close。Railway 现有 MagicPush 网关使用通用 `/notify` 契约（`AIOPS_NOTIFICATION_ACTIONS_ENABLED=false`，消息内 Dashboard 链接审批），已用真实诊断消息验证 `delivered=true`。
 - **StackStorm Pack**：`aiops`（Incident/动作/审批/Rules/Orquesta workflows）与 `ops_ai`（`ops_ai.openclaw_diagnose`），含契约 JSON Schema。
 - **Incident Dashboard**：管理员账号密码登录与 `HttpOnly` 会话 Cookie（无页面 API Token 输入、无 `sessionStorage`、无页面 Token 管理）；按页面拆分路由：`/dashboard/`（登录）、`/dashboard/incidents/`（故障列表）、`/dashboard/incidents/{id}`（Incident 日志/审批/人工处置表单）、`/dashboard/machines/`、`/dashboard/machines/{id}`、`/dashboard/users/`、`/dashboard/audit/`。通知链接直达 `/dashboard/incidents/{id}`，同时兼容旧的 `#incident/{id}` 登录后重定向；详情页展示告警载荷、时间线、审批卡片、AI 摘要/恢复记录、机器跳转，以及“给 dsh-pi 的处理方向”输入框、带说明输入的“确认告警”和“人工关闭（必填说明）”表单；处理方向通过 `/guidance` 写入 Incident 并触发 Worker 重新分析（旧待审批标记为 superseded）；终态隐藏表单；已拒绝/过期/非待审批动作不显示为可执行。
 - **部署与治理**：单镜像多角色 `lanshi47/unified-aiops`（Docker Hub tags `0.1.0`/`latest`，含 Node 与 `[triage]` 依赖；默认入口为 Incident API，`agent` 参数或 `AIOPS_ROLE=agent` 运行主机 Agent，`triage` 参数或 `AIOPS_ROLE=triage` 运行自动分诊 Worker）、`deploy/docker-compose.yml`（Incident API + PostgreSQL，可按 `AIOPS_IMAGE` 拉取 Hub 镜像或 `--build` 本地构建）、Dockerfile、`railway.json` + `deploy/entrypoint.sh`（Railway Docker 构建、自动迁移、`$PORT` 监听、`DATABASE_URL`/`AIOPS_DATABASE_URL` 兼容）、`lanshi-dev`/`lab` 机器示例、StackStorm/OpenClaw/notification-hub 集成说明与迁移脚本；`docker run` 与 `docker compose` 两种部署命令见 [docs/operations.md](docs/operations.md#docker-hub-single-image-dual-role-lanshi47unified-aiops)。
 
-- **子容器本地 agent**：`deploy/agent/` 提供本地子容器示例（复用应用镜像）：本地 env 文件提供机器 ID/API URL/Token，独立 `data/agent-config/` 目录只读挂载清单/策略（不挂载父容器密钥目录）、脚本 roots 与 systemd/cron；`python -m aiops.machine_agent` 循环执行盘点/脱敏扫描/快照上报与心跳，输出单行脱敏 JSON 事件、不打印 Token；常驻 Compose 示例使用 `restart: unless-stopped`、禁用父镜像 HTTP healthcheck、JSON 日志轮转（10m×3）；不执行脚本/高风险 Action、不挂载 Docker socket、不使用 privileged。
+- **子容器本地 agent**：`deploy/agent/` 提供本地子容器示例（复用应用镜像）：本地 env 文件提供机器 ID/API URL/Token，独立 `data/agent-config/` 目录只读挂载清单/策略（不挂载父容器密钥目录）、脚本 roots 与 systemd/cron；`python -m aiops.workers.machine_agent` 循环执行盘点/脱敏扫描/快照上报与心跳，输出单行脱敏 JSON 事件、不打印 Token；常驻 Compose 示例使用 `restart: unless-stopped`、禁用父镜像 HTTP healthcheck、JSON 日志轮转（10m×3）；不执行脚本/高风险 Action、不挂载 Docker socket、不使用 privileged。
 
 ## 代码分层
 
@@ -35,7 +35,7 @@
 - `src/aiops/infrastructure/`：持久化模型/迁移/Outbox、配置、安全、脚本盘点、执行适配器（Action Wrapper/Runners）、AI 与审批集成。
 - `src/aiops/workers/`：`triage_worker`、`machine_agent`、`machine_heartbeat` 等主机侧工作进程。
 
-旧顶层模块路径保留为兼容 shim，转发到分层后的实现，因此既有 `python -m aiops.*` 命令、console scripts 与测试导入保持可用。分层依赖方向由 `tests/test_layered_architecture.py` 约束。
+生产 Docker entrypoint 与 console scripts 已使用分层 canonical 模块路径；旧顶层模块路径保留为兼容 shim，转发到分层后的实现，因此既有外部 `python -m aiops.*` 与测试导入保持可用。分层依赖方向及 canonical 入口路径由 `tests/test_layered_architecture.py` 约束。
 
 ## 目录结构
 
@@ -78,17 +78,17 @@ uv pip install --python .venv/bin/python -e '.[dev]'
 AIOPS_DATABASE_URL=sqlite:///./data/aiops.db \
 AIOPS_API_TOKEN=local-dev-token \
 AIOPS_ADMIN_USERNAME=admin \
-AIOPS_ADMIN_PASSWORD_HASH='<python -m aiops.passwords hash 生成的 scrypt 哈希>' \
+AIOPS_ADMIN_PASSWORD_HASH='<python -m aiops.infrastructure.passwords hash 生成的 scrypt 哈希>' \
 AIOPS_CALLBACK_SECRET=local-test-callback-secret \
-.venv/bin/uvicorn aiops.main:app --host 127.0.0.1 --port 8080
+.venv/bin/uvicorn aiops.interfaces.http.main:app --host 127.0.0.1 --port 8080
 ```
 
 生成管理员密码哈希（交互式输入，不在命令行传明文）：
 
 ```bash
-.venv/bin/python -m aiops.passwords hash
+.venv/bin/python -m aiops.infrastructure.passwords hash
 ```
 
 打开 `http://127.0.0.1:8080/dashboard/` 后使用管理员账号与密码登录；浏览器只保存服务端签发的 `HttpOnly` 会话 Cookie，不保存 API Token。
 
-PostgreSQL 部署先执行迁移 `python -m aiops.migrate --database-url "$AIOPS_DATABASE_URL"`，再启动 API；`deploy/docker-compose.yml` 已包含该步骤。notification-hub 仍是独立既有服务，其完整 `npm test` 需要运行环境中的可选 `better-sqlite3` 依赖；依赖无关的基线测试与平台兼容性测试见 [docs/operations.md](docs/operations.md)。
+PostgreSQL 部署先执行迁移 `python -m aiops.infrastructure.persistence.migrate --database-url "$AIOPS_DATABASE_URL"`，再启动 API；`deploy/docker-compose.yml` 已包含该步骤。notification-hub 仍是独立既有服务，其完整 `npm test` 需要运行环境中的可选 `better-sqlite3` 依赖；依赖无关的基线测试与平台兼容性测试见 [docs/operations.md](docs/operations.md)。

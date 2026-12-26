@@ -163,6 +163,11 @@ only local repository code/docs/tests and EPE records.
   测试与 `migrations/postgres/down/0012_outbox_events.sql` 显式回滚脚本。
 - Outbox 事件覆盖 Job 生命周期、IncidentTransitioned 与 ApprovalRequested/ApprovalDecided 领域事件；可选 API 后台 Outbox 消费线程已接入（默认关闭），支持批量投递、失败隔离与已发布记录 retention 清理。
 
+## 兼容入口收口记录
+
+- 生产入口（Docker parent/agent/triage、pyproject console scripts、main/uvicorn）已迁到分层 canonical 模块路径；旧顶层模块仍通过兼容 shim 支持外部脚本与历史测试导入。
+- 当前 production entrypoint/doc 命令不再依赖旧顶层路径，由 `tests/test_layered_architecture.py` 校验。
+
 ## Risks / open questions
 
 - ADR-007 与 TASK-046 仍为 `draft`，尚未记录仓库所有者批准签名；EPE 审批门禁会

@@ -38,16 +38,16 @@ triage = [
 ]
 
 [project.scripts]
-aiops-incident-api = "aiops.main:run"
-aiops-action = "aiops.action_wrapper.__main__:main"
-aiops-scripts = "aiops.script_inventory:main"
-aiops-runtime-audit = "aiops.runtime_binding:main"
-aiops-machine-report = "aiops.machine_report:main"
-aiops-machine-heartbeat = "aiops.machine_heartbeat:heartbeat_main"
-aiops-secret-scan = "aiops.secret_scan:main"
-aiops-openclaw = "aiops.ai.adapter:main"
-aiops-admin-password = "aiops.passwords:main"
-aiops-triage-worker = "aiops.triage_worker:main"
+aiops-incident-api = "aiops.interfaces.http.main:run"
+aiops-action = "aiops.infrastructure.execution.action_wrapper.__main__:main"
+aiops-scripts = "aiops.infrastructure.script_inventory:main"
+aiops-runtime-audit = "aiops.infrastructure.runtime_binding:main"
+aiops-machine-report = "aiops.infrastructure.machine_report:main"
+aiops-machine-heartbeat = "aiops.workers.machine_heartbeat:heartbeat_main"
+aiops-secret-scan = "aiops.infrastructure.secret_scan:main"
+aiops-openclaw = "aiops.infrastructure.integrations.ai.adapter:main"
+aiops-admin-password = "aiops.infrastructure.passwords:main"
+aiops-triage-worker = "aiops.workers.triage_worker:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

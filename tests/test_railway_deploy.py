@@ -140,10 +140,10 @@ def test_entrypoint_postgres_migrate_and_port_shims(tmp_path):
     lines = log.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 2
     assert lines[0].startswith(
-        "python -m aiops.migrate --database-url postgres://aiops:synthetic@db.example.invalid:5432/aiops?sslmode=require|skip=|"
+        "python -m aiops.infrastructure.persistence.migrate --database-url postgres://aiops:synthetic@db.example.invalid:5432/aiops?sslmode=require|skip=|"
     )
     assert lines[1].startswith(
-        "uvicorn aiops.main:app --host 0.0.0.0 --port 9123|skip=1|db=postgres://aiops:synthetic@db.example.invalid:5432/aiops?sslmode=require"
+        "uvicorn aiops.interfaces.http.main:app --host 0.0.0.0 --port 9123|skip=1|db=postgres://aiops:synthetic@db.example.invalid:5432/aiops?sslmode=require"
     )
 
     log2 = tmp_path / "shim-database-url.log"
@@ -186,7 +186,7 @@ def test_entrypoint_postgres_migrate_and_port_shims(tmp_path):
     lines3 = log3.read_text(encoding="utf-8").splitlines()
     assert len(lines3) == 1
     assert lines3[0] == (
-        "uvicorn aiops.main:app --host 0.0.0.0 --port 8080|skip=|db=sqlite:////app/data/aiops.db"
+        "uvicorn aiops.interfaces.http.main:app --host 0.0.0.0 --port 8080|skip=|db=sqlite:////app/data/aiops.db"
     )
 
 
@@ -211,7 +211,7 @@ def test_unified_entrypoint_agent_role_and_compose_images(tmp_path):
     )
     assert completed.returncode == 0, completed.stderr
     assert log.read_text(encoding="utf-8").startswith(
-        "python -m aiops.machine_agent --once|"
+        "python -m aiops.workers.machine_agent --once|"
     )
 
     log2 = tmp_path / "agent-env.log"
@@ -231,7 +231,7 @@ def test_unified_entrypoint_agent_role_and_compose_images(tmp_path):
     )
     assert completed2.returncode == 0, completed2.stderr
     assert log2.read_text(encoding="utf-8").startswith(
-        "python -m aiops.machine_agent --once|"
+        "python -m aiops.workers.machine_agent --once|"
     )
 
     invalid = subprocess.run(
@@ -258,7 +258,7 @@ def test_unified_entrypoint_agent_role_and_compose_images(tmp_path):
     )
     assert triage.returncode == 0, triage.stderr
     assert triage_log.read_text(encoding="utf-8").startswith(
-        "python -m aiops.triage_worker --help|"
+        "python -m aiops.workers.triage_worker --help|"
     )
 
     parent = yaml.safe_load(

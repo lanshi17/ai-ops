@@ -291,6 +291,10 @@ src/aiops/
    状态迁移和 Approval 请求/决定；可选 API 后台 Outbox 消费线程已接入
    （`AIOPS_OUTBOX_DISPATCH_ENABLED`，默认关闭），默认记录脱敏事件元数据并按
    `AIOPS_OUTBOX_RETENTION_DAYS` 清理已发布记录。
+- 兼容入口收口：生产 `deploy/entrypoint.sh`、`deploy/agent/entrypoint.sh`、
+  `deploy/triage-worker.Dockerfile`、`pyproject.toml` console scripts 与
+  `docs/operations.md` 命令已迁到分层 canonical 模块路径；旧顶层路径仅作为
+  外部兼容 shim 保留，由 `tests/test_layered_architecture.py` 校验。
 - 阶段 5（所有者已批准收口）：在 ADR 入口记录完整状态审计表；按仓库所有者会话
   指令（2026-12-25）将 6 份 ADR、7 个 SPEC 章节和 43 份 TASK 文档标记为
   `design_status: approved`，并将 `ADR-002` 的实现状态修正为 `implemented`；

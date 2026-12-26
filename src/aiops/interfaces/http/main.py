@@ -1,4 +1,4 @@
-"""ASGI entry point for uvicorn: ``aiops.main:app``."""
+"""ASGI entry point for uvicorn: ``aiops.interfaces.http.main:app``."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ def run() -> None:
     import uvicorn
 
     uvicorn.run(
-        "aiops.main:app",
+        "aiops.interfaces.http.main:app",
         host=resolve_bind_host(),
         port=resolve_bind_port(),
         reload=False,

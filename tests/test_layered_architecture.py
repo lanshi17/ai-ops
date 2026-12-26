@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import importlib
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -74,3 +75,33 @@ def test_legacy_module_paths_are_compatibility_aliases():
     assert importlib.import_module("aiops.machine_agent") is importlib.import_module(
         "aiops.workers.machine_agent"
     )
+
+
+def test_production_entrypoints_and_console_scripts_use_canonical_layers():
+    pyproject = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
+    scripts = pyproject["project"]["scripts"]
+    canonical_prefixes = tuple(f"aiops.{layer}" for layer in LAYERS)
+    for name, target in scripts.items():
+        module = target.split(":", 1)[0]
+        assert module.startswith(canonical_prefixes), f"{name} -> {target}"
+
+    entrypoint = (REPO / "deploy" / "entrypoint.sh").read_text(encoding="utf-8")
+    assert "aiops.workers.machine_agent" in entrypoint
+    assert "aiops.workers.triage_worker" in entrypoint
+    assert "aiops.infrastructure.persistence.migrate" in entrypoint
+    assert "aiops.interfaces.http.main:app" in entrypoint
+    for legacy in (
+        "python -m aiops.migrate",
+        "python -m aiops.machine_agent",
+        "python -m aiops.triage_worker",
+        "uvicorn aiops.main:app",
+    ):
+        assert legacy not in entrypoint
+    agent_entrypoint = (REPO / "deploy" / "agent" / "entrypoint.sh").read_text(
+        encoding="utf-8"
+    )
+    assert "python -m aiops.workers.machine_agent" in agent_entrypoint
+    triage_dockerfile = (REPO / "deploy" / "triage-worker.Dockerfile").read_text(
+        encoding="utf-8"
+    )
+    assert "aiops.workers.triage_worker" in triage_dockerfile

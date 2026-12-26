@@ -24,10 +24,10 @@ case "$ROLE" in
     if [ -x /app/deploy/agent/entrypoint.sh ]; then
       exec /app/deploy/agent/entrypoint.sh "$@"
     fi
-    exec python -m aiops.machine_agent "$@"
+    exec python -m aiops.workers.machine_agent "$@"
     ;;
   triage|TRIAGE)
-    exec python -m aiops.triage_worker "$@"
+    exec python -m aiops.workers.triage_worker "$@"
     ;;
   api|API)
     ;;
@@ -47,9 +47,9 @@ fi
 
 case "$AIOPS_DATABASE_URL" in
   postgres://*|postgresql://*|postgresql+psycopg://*)
-    python -m aiops.migrate --database-url "$AIOPS_DATABASE_URL"
+    python -m aiops.infrastructure.persistence.migrate --database-url "$AIOPS_DATABASE_URL"
     export AIOPS_SKIP_CREATE_ALL=1
     ;;
 esac
 
-exec uvicorn aiops.main:app --host 0.0.0.0 --port "${PORT:-8080}"
+exec uvicorn aiops.interfaces.http.main:app --host 0.0.0.0 --port "${PORT:-8080}"

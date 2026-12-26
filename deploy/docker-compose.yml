@@ -78,7 +78,7 @@ services:
     command:
       - sh
       - -c
-      - python -m aiops.migrate --database-url "$$AIOPS_DATABASE_URL" && exec uvicorn aiops.main:app --host 0.0.0.0 --port 8080
+      - python -m aiops.infrastructure.persistence.migrate --database-url "$$AIOPS_DATABASE_URL" && exec uvicorn aiops.interfaces.http.main:app --host 0.0.0.0 --port 8080
     ports:
       - "127.0.0.1:8080:8080"
     security_opt:
