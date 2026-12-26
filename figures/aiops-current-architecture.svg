@@ -1,0 +1,369 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1044" viewBox="0 0 1200 1044">
+  <defs>
+    <symbol id="i-database-cog" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/database-cog.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>database-cog</title>
+      <path d="M4 6c0 1.657 3.582 3 8 3s8 -1.343 8 -3s-3.582 -3 -8 -3s-8 1.343 -8 3" />
+      <path d="M4 6v6c0 1.657 3.582 3 8 3c.21 0 .42 -.003 .626 -.01" />
+      <path d="M20 11.5v-5.5" />
+      <path d="M4 12v6c0 1.657 3.582 3 8 3" />
+      <path d="M17.001 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+      <path d="M19.001 15.5v1.5" />
+      <path d="M19.001 21v1.5" />
+      <path d="M22.032 17.25l-1.299 .75" />
+      <path d="M17.27 20l-1.3 .75" />
+      <path d="M15.97 17.25l1.3 .75" />
+      <path d="M20.733 20l1.3 .75" />
+    </symbol>
+    <symbol id="i-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/database.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>database</title>
+      <path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0" />
+      <path d="M4 6v6a8 3 0 0 0 16 0v-6" />
+      <path d="M4 12v6a8 3 0 0 0 16 0v-6" />
+    </symbol>
+    <symbol id="i-database-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/database-search.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>database-search</title>
+      <path d="M4 6c0 1.657 3.582 3 8 3s8 -1.343 8 -3s-3.582 -3 -8 -3s-8 1.343 -8 3" />
+      <path d="M4 6v6c0 1.657 3.582 3 8 3m8 -3.5v-5.5" />
+      <path d="M4 12v6c0 1.657 3.582 3 8 3" />
+      <path d="M15 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+      <path d="M20.2 20.2l1.8 1.8" />
+    </symbol>
+    <symbol id="i-terminal-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/terminal-2.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>terminal-2</title>
+      <path d="M8 9l3 3l-3 3" />
+      <path d="M13 15l3 0" />
+      <path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12" />
+    </symbol>
+    <symbol id="i-tools" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/tools.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>tools</title>
+      <path d="M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4" />
+      <path d="M14.5 5.5l4 4" />
+      <path d="M12 8l-5 -5l-4 4l5 5" />
+      <path d="M7 8l-1.5 1.5" />
+      <path d="M16 12l5 5l-4 4l-5 -5" />
+      <path d="M16 17l-1.5 1.5" />
+    </symbol>
+    <symbol id="i-robot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/robot.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>robot</title>
+      <path d="M6 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -4" />
+      <path d="M12 2v2" />
+      <path d="M9 12v9" />
+      <path d="M15 12v9" />
+      <path d="M5 16l4 -2" />
+      <path d="M15 14l4 2" />
+      <path d="M9 18h6" />
+      <path d="M10 8v.01" />
+      <path d="M14 8v.01" />
+    </symbol>
+    <symbol id="i-timeline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/timeline.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>timeline</title>
+      <path d="M4 16l6 -7l5 5l5 -6" />
+      <path d="M14 14a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+      <path d="M9 9a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+      <path d="M3 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+      <path d="M19 8a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+    </symbol>
+    <symbol id="i-folders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/folders.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>folders</title>
+      <path d="M9 3h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2" />
+      <path d="M17 16v2a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2h2" />
+    </symbol>
+    <symbol id="i-route" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/route.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>route</title>
+      <path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path d="M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4" />
+      <path d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5" />
+    </symbol>
+    <symbol id="i-clipboard-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/clipboard-text.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>clipboard-text</title>
+      <path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2" />
+      <path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2" />
+      <path d="M9 12h6" />
+      <path d="M9 16h6" />
+    </symbol>
+    <symbol id="i-shield-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/shield-check.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>shield-check</title>
+      <path d="M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06" />
+      <path d="M15 19l2 2l4 -4" />
+    </symbol>
+    <symbol id="i-api" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/api.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>api</title>
+      <path d="M4 13h5" />
+      <path d="M12 16v-8h3a2 2 0 0 1 2 2v1a2 2 0 0 1 -2 2h-3" />
+      <path d="M20 8v8" />
+      <path d="M9 16v-5.5a2.5 2.5 0 0 0 -5 0v5.5" />
+    </symbol>
+    <symbol id="i-device-desktop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/device-desktop.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>device-desktop</title>
+      <path d="M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10" />
+      <path d="M7 20h10" />
+      <path d="M9 16v4" />
+      <path d="M15 16v4" />
+    </symbol>
+    <symbol id="i-arrows-right-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/arrows-right-left.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>arrows-right-left</title>
+      <path d="M21 7l-18 0" />
+      <path d="M18 10l3 -3l-3 -3" />
+      <path d="M6 20l-3 -3l3 -3" />
+      <path d="M3 17l18 0" />
+    </symbol>
+    <symbol id="i-alert-triangle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/alert-triangle.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>alert-triangle</title>
+      <path d="M12 9v4" />
+      <path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0" />
+      <path d="M12 16h.01" />
+    </symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Icons: Tabler Icons bundled (MIT License), source: assets/icons/tabler/outline/cloud.svg, license: https://github.com/tabler/tabler-icons/blob/main/LICENSE -->
+      <title>cloud</title>
+      <path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878" />
+    </symbol>
+    <!-- Icon pass: bundled Tabler icons injected below via fetch_icon.py; one family, MIT license. -->
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b" />
+    </marker>
+    <marker id="arrowBack" markerWidth="10" markerHeight="10" refX="1" refY="3" orient="auto">
+      <path d="M9,0 L9,6 L0,3 z" fill="#64748b" />
+    </marker>
+    <marker id="arrowAccent" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#2563eb" />
+    </marker>
+    <marker id="arrowAccentBack" markerWidth="10" markerHeight="10" refX="1" refY="3" orient="auto">
+      <path d="M9,0 L9,6 L0,3 z" fill="#2563eb" />
+    </marker>
+  </defs>
+  <style>
+    text { font-family: Inter, "Noto Sans CJK SC", "Noto Sans CJK HK", Arial, sans-serif; fill: #1e293b; }
+    .title { font-size: 27px; font-weight: 700; }
+    .subtitle { font-size: 14px; fill: #64748b; }
+    .legend { font-size: 13px; fill: #475569; }
+    .layer-title { font-size: 20px; font-weight: 700; }
+    .layer-sub { font-size: 13px; fill: #64748b; }
+    .panel { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 2; }
+    .node { fill: #ffffff; stroke: #94a3b8; stroke-width: 2; }
+    .accent { fill: #eff6ff; stroke: #3b82f6; stroke-width: 2.5; }
+    .soft { fill: #f0fdf4; stroke: #86b99a; stroke-width: 2; }
+    .label { font-size: 16px; font-weight: 600; }
+    .small { font-size: 12px; fill: #475569; }
+    .arrow { stroke: #64748b; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .accentArrow { stroke: #2563eb; stroke-width: 2.8; fill: none; marker-end: url(#arrowAccent); }
+    .dash { stroke-dasharray: 8 7; }
+    .halo { stroke: #ffffff; stroke-width: 8; fill: none; }
+  </style>
+  <rect x="0" y="0" width="1200" height="1044" fill="#ffffff" id="canvas" />
+
+  <g id="header">
+    <text x="50" y="48" class="title">Unified AIOps Platform — 当前架构</text>
+    <text x="50" y="76" class="subtitle">模块化单体控制面 · 统一 Job 执行管线 · 主机侧出向拉取执行</text>
+    <g id="legend">
+      <path d="M50 104 H84" class="arrow" />
+      <text x="94" y="108" class="legend">主流程 / 请求</text>
+      <path d="M212 104 H246" class="accentArrow" />
+      <text x="256" y="108" class="legend">单一 Job 执行管线</text>
+      <path d="M424 104 H458" class="arrow dash" />
+      <text x="468" y="108" class="legend">异步 / 可选 / 外部调用</text>
+    </g>
+  </g>
+
+  <g id="layer-access">
+    <rect x="100" y="130" width="1000" height="200" rx="15" class="panel" />
+    <text x="600" y="160" text-anchor="middle" class="layer-title">接入、人工协作与外部服务</text>
+    <text x="600" y="180" text-anchor="middle" class="layer-sub">监控事件 · 飞书群/审批卡片 · 运维控制台 · API 客户端 · 外部模型与通知/兼容服务</text>
+
+    <g id="node-external-services">
+      <rect x="120" y="188" width="176" height="130" rx="12" class="node" />
+      <use href="#i-cloud" x="196" y="202" width="24" height="24" color="#1e293b" />
+      <text x="208" y="250" text-anchor="middle" class="label">外部服务</text>
+      <text x="208" y="270" text-anchor="middle" class="small">模型供应商 · 飞书 API</text>
+      <text x="208" y="287" text-anchor="middle" class="small">notification-hub</text>
+      <text x="208" y="304" text-anchor="middle" class="small">StackStorm 可选</text>
+    </g>
+    <g id="node-monitoring">
+      <rect x="310" y="188" width="176" height="130" rx="12" class="node" />
+      <use href="#i-alert-triangle" x="386" y="202" width="24" height="24" color="#1e293b" />
+      <text x="398" y="250" text-anchor="middle" class="label">监控告警源</text>
+      <text x="398" y="270" text-anchor="middle" class="small">Alertmanager · Zabbix</text>
+      <text x="398" y="287" text-anchor="middle" class="small">Webhook 规范化接入</text>
+    </g>
+    <g id="node-feishu">
+      <rect x="500" y="188" width="176" height="130" rx="12" class="node" />
+      <use href="#i-arrows-right-left" x="576" y="202" width="24" height="24" color="#1e293b" />
+      <text x="588" y="250" text-anchor="middle" class="label">飞书协作入口</text>
+      <text x="588" y="270" text-anchor="middle" class="small">群 @ 事件 · 审批卡片</text>
+      <text x="588" y="287" text-anchor="middle" class="small">卡片动作回调</text>
+    </g>
+    <g id="node-dashboard">
+      <rect x="690" y="188" width="176" height="130" rx="12" class="node" />
+      <use href="#i-device-desktop" x="766" y="202" width="24" height="24" color="#1e293b" />
+      <text x="778" y="250" text-anchor="middle" class="label">运维管理控制台</text>
+      <text x="778" y="270" text-anchor="middle" class="small">登录 · 故障处置 · 审批</text>
+      <text x="778" y="287" text-anchor="middle" class="small">机器/审计 · SSE 视图</text>
+    </g>
+    <g id="node-clients">
+      <rect x="880" y="188" width="176" height="130" rx="12" class="node" />
+      <use href="#i-api" x="956" y="202" width="24" height="24" color="#1e293b" />
+      <text x="968" y="250" text-anchor="middle" class="label">API / CLI 客户端</text>
+      <text x="968" y="270" text-anchor="middle" class="small">Bearer 身份 · 机器作用域</text>
+      <text x="968" y="287" text-anchor="middle" class="small">机器/Worker · 运维 CLI</text>
+    </g>
+  </g>
+
+  <g id="layer-control-plane">
+    <rect x="100" y="374" width="1000" height="220" rx="15" class="accent" />
+    <text x="600" y="402" text-anchor="middle" class="layer-title">控制面 — Incident API（模块化单体）</text>
+    <text x="600" y="422" text-anchor="middle" class="layer-sub">状态与策略的唯一权威 · 请求校验/鉴权 · 事务/幂等 · Outbox 事件</text>
+
+    <g id="node-api-identity">
+      <rect x="120" y="434" width="176" height="142" rx="12" class="node" />
+      <use href="#i-shield-check" x="196" y="450" width="24" height="24" color="#1e293b" />
+      <text x="208" y="496" text-anchor="middle" class="label">API 与身份</text>
+      <text x="208" y="516" text-anchor="middle" class="small">认证 · RBAC · 会话</text>
+      <text x="208" y="534" text-anchor="middle" class="small">路由校验 · 机器作用域</text>
+    </g>
+    <g id="node-incident-core">
+      <rect x="310" y="434" width="176" height="142" rx="12" class="node" />
+      <use href="#i-clipboard-text" x="386" y="450" width="24" height="24" color="#1e293b" />
+      <text x="398" y="496" text-anchor="middle" class="label">Incident 核心</text>
+      <text x="398" y="516" text-anchor="middle" class="small">状态机 · 去重 · 时间线</text>
+      <text x="398" y="534" text-anchor="middle" class="small">审批绑定 · 参数摘要</text>
+    </g>
+    <g id="node-orchestration">
+      <rect x="500" y="434" width="176" height="142" rx="12" class="node" />
+      <use href="#i-route" x="576" y="450" width="24" height="24" color="#1e293b" />
+      <text x="588" y="496" text-anchor="middle" class="label">执行编排</text>
+      <text x="588" y="516" text-anchor="middle" class="small">Job 队列/租约 · Runbook</text>
+      <text x="588" y="534" text-anchor="middle" class="small">Watchdog · 调度/发布</text>
+    </g>
+    <g id="node-governance">
+      <rect x="690" y="434" width="176" height="142" rx="12" class="node" />
+      <use href="#i-folders" x="766" y="450" width="24" height="24" color="#1e293b" />
+      <text x="778" y="496" text-anchor="middle" class="label">治理与知识</text>
+      <text x="778" y="516" text-anchor="middle" class="small">目录/资产 · 变更关联</text>
+      <text x="778" y="534" text-anchor="middle" class="small">复盘知识 · 密钥引用</text>
+    </g>
+    <g id="node-events-integrations">
+      <rect x="880" y="434" width="176" height="142" rx="12" class="node" />
+      <use href="#i-timeline" x="956" y="450" width="24" height="24" color="#1e293b" />
+      <text x="968" y="496" text-anchor="middle" class="label">事件与集成</text>
+      <text x="968" y="516" text-anchor="middle" class="small">Outbox · SSE 事件流</text>
+      <text x="968" y="534" text-anchor="middle" class="small">飞书/通知/回调适配</text>
+    </g>
+  </g>
+
+  <g id="layer-execution">
+    <rect x="100" y="640" width="1000" height="196" rx="15" class="panel" />
+    <text x="600" y="668" text-anchor="middle" class="layer-title">执行面 — 主机侧</text>
+    <text x="600" y="688" text-anchor="middle" class="layer-sub">控制面不持有生产主机 Shell · Worker 经出向 HTTPS 认领本机 Job</text>
+
+    <g id="node-triage-worker">
+      <rect x="135" y="700" width="210" height="98" rx="12" class="node" />
+      <use href="#i-robot" x="228" y="708" width="24" height="24" color="#1e293b" />
+      <text x="240" y="752" text-anchor="middle" class="label">自动分诊 Worker</text>
+      <text x="240" y="770" text-anchor="middle" class="small">dsh-pi 诊断 · 主/备模型</text>
+      <text x="240" y="786" text-anchor="middle" class="small">Job 认领 · 租约续约</text>
+    </g>
+    <g id="node-action-wrapper">
+      <rect x="375" y="700" width="210" height="98" rx="12" class="node" />
+      <use href="#i-tools" x="468" y="708" width="24" height="24" color="#1e293b" />
+      <text x="480" y="752" text-anchor="middle" class="label">Action Wrapper</text>
+      <text x="480" y="770" text-anchor="middle" class="small">Runners: Linux · Docker · K8s</text>
+      <text x="480" y="786" text-anchor="middle" class="small">白名单 · 参数校验 · 幂等</text>
+    </g>
+    <g id="node-scripts-runtime">
+      <rect x="615" y="700" width="210" height="98" rx="12" class="node" />
+      <use href="#i-terminal-2" x="708" y="708" width="24" height="24" color="#1e293b" />
+      <text x="720" y="752" text-anchor="middle" class="label">主机脚本与运行时</text>
+      <text x="720" y="770" text-anchor="middle" class="small">既有脚本 · systemd · cron</text>
+      <text x="720" y="786" text-anchor="middle" class="small">只读盘点对象 · 不重写</text>
+    </g>
+    <g id="node-machine-agent">
+      <rect x="855" y="700" width="210" height="98" rx="12" class="node" />
+      <use href="#i-database-search" x="948" y="708" width="24" height="24" color="#1e293b" />
+      <text x="960" y="752" text-anchor="middle" class="label">只读机器 Agent</text>
+      <text x="960" y="770" text-anchor="middle" class="small">盘点 · 脱敏扫描 · 快照</text>
+      <text x="960" y="786" text-anchor="middle" class="small">心跳上报 · 不执行动作</text>
+    </g>
+  </g>
+
+  <g id="layer-data">
+    <rect x="100" y="880" width="1000" height="140" rx="15" class="soft" />
+    <text x="600" y="908" text-anchor="middle" class="layer-title">数据与状态</text>
+    <text x="600" y="926" text-anchor="middle" class="layer-sub">控制面权威状态与执行面短期状态分离</text>
+
+    <g id="node-postgres">
+      <rect x="620" y="936" width="400" height="64" rx="12" class="node" />
+      <use href="#i-database" x="638" y="956" width="24" height="24" color="#1e293b" />
+      <text x="672" y="962" class="label">控制面权威状态</text>
+      <text x="672" y="982" class="small">PostgreSQL：Incident · 审批 · Job · 审计 · Outbox</text>
+    </g>
+    <g id="node-local-sqlite">
+      <rect x="170" y="936" width="400" height="64" rx="12" class="node" />
+      <use href="#i-database-cog" x="188" y="956" width="24" height="24" color="#1e293b" />
+      <text x="222" y="962" class="label">执行面本地状态</text>
+      <text x="222" y="982" class="small">SQLite：幂等 · 分诊 · 通知重试</text>
+    </g>
+  </g>
+
+  <g id="connectors">
+    <g id="connectors-access-control">
+      <path d="M208 374 V318" class="arrow dash" />
+      <text x="216" y="352" class="small">通知 / 兼容</text>
+      <path d="M398 318 V374" class="arrow" />
+      <text x="406" y="352" class="small">告警事件</text>
+      <path d="M588 318 V374" class="arrow" marker-start="url(#arrowBack)" />
+      <text x="596" y="352" class="small">事件 / 卡片</text>
+      <path d="M778 318 V374" class="arrow" marker-start="url(#arrowBack)" />
+      <text x="786" y="352" class="small">操作 / 实时流</text>
+      <path d="M968 318 V374" class="arrow" />
+      <text x="976" y="352" class="small">API 请求</text>
+    </g>
+
+    <g id="connectors-control-execution">
+      <path d="M240 594 V700" class="halo" />
+      <path d="M240 594 V700" class="accentArrow" marker-start="url(#arrowAccentBack)" />
+      <text x="248" y="616" class="small">Job 管线</text>
+      <text x="248" y="632" class="small">拉取/租约/回传</text>
+      <path d="M960 700 V594" class="halo" />
+      <path d="M960 700 V594" class="arrow" />
+      <text x="968" y="620" class="small">盘点 / 心跳上报</text>
+    </g>
+
+    <g id="connectors-execution-internal">
+      <path d="M345 749 H375" class="arrow" />
+      <text x="360" y="820" text-anchor="middle" class="small">受控执行</text>
+      <path d="M585 749 H615" class="arrow" />
+      <text x="600" y="820" text-anchor="middle" class="small">校验/执行</text>
+      <path d="M825 749 H855" class="arrow" />
+      <text x="840" y="820" text-anchor="middle" class="small">只读盘点</text>
+    </g>
+
+    <g id="connectors-data">
+      <path d="M1100 560 H1140 V966 H1020" class="arrow" marker-start="url(#arrowBack)" />
+      <text x="1160" y="760" text-anchor="middle" class="small" transform="rotate(-90 1160 760)">状态 / 审计 / Outbox</text>
+      <path d="M240 798 V936" class="halo" />
+      <path d="M240 798 V936" class="arrow" marker-start="url(#arrowBack)" />
+      <text x="248" y="864" class="small">本地状态</text>
+    </g>
+
+    <g id="connectors-worker-external">
+      <path d="M135 749 H70 V252 H120" class="halo" />
+      <path d="M135 749 H70 V252 H120" class="arrow dash" />
+      <text x="58" y="500" text-anchor="middle" class="small" transform="rotate(-90 58 500)">模型 / 通知</text>
+    </g>
+  </g>
+</svg>
