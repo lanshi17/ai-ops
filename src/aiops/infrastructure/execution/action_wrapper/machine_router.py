@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from aiops.infrastructure.config import Settings
+from aiops.infrastructure.host_catalog import load_host_catalog
 from aiops.infrastructure.machine_config import MachineDefinition, MachineRegistry, load_machine_registry
 from aiops.infrastructure.execution.runners.base import clean_output
 from aiops.infrastructure.execution.action_wrapper.registry import ActionError, ActionRegistry, LocalScriptExecutor, ScriptExecutor, build_default_registry
@@ -261,16 +262,29 @@ class MachineActionRouter:
             if not machine.enabled:
                 continue
             manifest_path = machine.manifest_path
-            if (
-                manifest_path is None
-                and machine.transport == "local"
-                and settings.script_manifest
-            ):
-                manifest_path = Path(settings.script_manifest).expanduser().resolve()
-            if manifest_path is None:
+            catalog_path = machine.catalog_path
+            if manifest_path is None and catalog_path is None and machine.transport == "local":
+                if settings.host_catalog:
+                    catalog_path = Path(settings.host_catalog).expanduser().resolve()
+                elif settings.script_manifest:
+                    manifest_path = Path(settings.script_manifest).expanduser().resolve()
+            if manifest_path is None and catalog_path is None:
                 continue
-            entries = load_script_manifest(manifest_path)
-            machine_settings = replace(settings, script_manifest=str(manifest_path))
+            if catalog_path is not None:
+                catalog = load_host_catalog(catalog_path=catalog_path)
+                entries = catalog.actions
+                machine_settings = replace(
+                    settings,
+                    host_catalog=str(catalog_path),
+                    script_manifest=None,
+                )
+            else:
+                entries = load_script_manifest(manifest_path)
+                machine_settings = replace(
+                    settings,
+                    host_catalog=None,
+                    script_manifest=str(manifest_path),
+                )
             executor: ScriptExecutor
             if machine.transport == "local":
                 executor = LocalScriptExecutor()
@@ -307,6 +321,7 @@ class MachineActionRouter:
                     "aliases": list(machine.aliases),
                     "enabled": machine.enabled,
                     "manifest": str(machine.manifest_path) if machine.manifest_path else None,
+                    "catalog": str(machine.catalog_path) if machine.catalog_path else None,
                     "actions": sorted(routing.actions) if routing else [],
                 }
             )

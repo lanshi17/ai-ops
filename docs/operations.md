@@ -718,6 +718,11 @@ declare a closed JSON Schema and an argv mapping (`param`, optional `flag`, or
 lists without a shell, and verifies the manifest SHA-256 before running.
 `AIOPS_PROD_SCRIPTS_ENABLED=false` disables all script execution.
 
+A machine registry entry may declare `catalog: /abs/path/catalog.yaml` instead of
+`manifest:` to use the unified schema (`schema_version: 1`, `roots`, `actions`,
+`ignored`); declaring both is rejected. Local machines without an explicit path
+fall back to `AIOPS_HOST_CATALOG` then `AIOPS_SCRIPT_MANIFEST`.
+
 The manifest may also declare optional top-level `roots` (a list of paths)
 used by `aiops-machine-report`/`aiops-scripts` as default scan roots when
 neither `--root` nor `AIOPS_SCRIPT_ROOTS` is provided. Root entries expand

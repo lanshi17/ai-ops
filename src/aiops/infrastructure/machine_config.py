@@ -30,6 +30,7 @@ ALLOWED_FIELDS = {
     "ssh_port",
     "ssh_key_env",
     "manifest",
+    "catalog",
 }
 
 
@@ -52,6 +53,7 @@ class MachineDefinition:
     ssh_port: int = 22
     ssh_key_env: str | None = None
     manifest_path: Path | None = None
+    catalog_path: Path | None = None
 
     @property
     def identifiers(self) -> tuple[str, ...]:
@@ -105,6 +107,7 @@ class MachineRegistry:
                 "aliases": list(machine.aliases),
                 "enabled": machine.enabled,
                 "manifest": str(machine.manifest_path) if machine.manifest_path else None,
+                "catalog": str(machine.catalog_path) if machine.catalog_path else None,
             }
             for machine in self.machines
         ]
@@ -211,9 +214,19 @@ def load_machine_registry(registry_path: str | Path) -> MachineRegistry:
                     f"machine {machine_id}: ssh_key_env must be an environment variable name"
                 )
         manifest_path: Path | None = None
+        catalog_path: Path | None = None
         if entry.get("manifest") is not None:
             try:
                 manifest_path = expand_script_path(entry["manifest"], base_dir=path.parent)
+            except ScriptManifestError as exc:
+                raise MachineConfigError(f"machine {machine_id}: {exc}") from exc
+        if entry.get("catalog") is not None:
+            if manifest_path is not None:
+                raise MachineConfigError(
+                    f"machine {machine_id}: declare either manifest or catalog, not both"
+                )
+            try:
+                catalog_path = expand_script_path(entry["catalog"], base_dir=path.parent)
             except ScriptManifestError as exc:
                 raise MachineConfigError(f"machine {machine_id}: {exc}") from exc
         definitions.append(
@@ -231,6 +244,7 @@ def load_machine_registry(registry_path: str | Path) -> MachineRegistry:
                 ssh_port=ssh_port,
                 ssh_key_env=ssh_key_env,
                 manifest_path=manifest_path,
+                catalog_path=catalog_path,
             )
         )
     return MachineRegistry(tuple(definitions))

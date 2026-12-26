@@ -168,8 +168,9 @@ only local repository code/docs/tests and EPE records.
 - ADR-007 与 TASK-046 仍为 `draft`，尚未记录仓库所有者批准签名；EPE 审批门禁会
   保持 blocked。
 - `service.py` 与 `models.py` 已拆为领域 mixin/模型模块并保留原导入路径兼容。
-- `machine_report` / `machine_agent` 已支持统一 catalog；机器级 `machine_router`
-  仍按旧 manifest 格式加载清单，统一 catalog 的远程脚本路由后续接入。
+- `machine_report` / `machine_agent` / `machine_router` 已支持统一 catalog；机器
+  注册条目可用 `catalog` 指向统一 catalog YAML（与旧 `manifest` 互斥），本地机器
+  未声明时按 `host_catalog` > `script_manifest` 回退。
 - 阶段 4 的状态收敛（本地 SQLite 与 PostgreSQL 边界、迁移基线与维护）和阶段 5 的
   历史草稿文档状态审计尚未完成，需单独任务推进；本轮仅落地 Outbox 模型与 Job 事件。
 

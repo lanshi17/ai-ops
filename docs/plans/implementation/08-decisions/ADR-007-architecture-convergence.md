@@ -265,9 +265,12 @@ src/aiops/
 - 阶段 1（完成）：真实 Worker 的 `from_settings` 要求 `AIOPS_TRIAGE_MACHINE_ID`；
    低风险修复统一走 `POST /api/v1/jobs` / claim 管线，不再在 Worker 内直接调用
    Action Wrapper；无 Job 接口的旧直接执行代码路径已删除。
-- 阶段 2（初步完成）：新增 `src/aiops/infrastructure/host_catalog.py` 与 inventory CLI `--catalog`，
-   统一加载 `roots` / `actions` / `ignored` 并复用旧 manifest/policy 校验；旧
-   manifest/policy 双文件输入继续兼容，机器上报路径后续迁移。
+- 阶段 2（完成）：新增 `src/aiops/infrastructure/host_catalog.py` 与 inventory CLI
+   `--catalog`，统一加载 `roots` / `actions` / `ignored` 并复用旧 manifest/policy
+   校验；旧 manifest/policy 双文件输入继续兼容；`build_default_registry`、
+   `machine_report`、`machine_agent` 与机器级 `machine_router` 均支持统一 catalog
+   （机器注册条目 `catalog` 与 `manifest` 互斥，本地回退优先级 `host_catalog` >
+   `script_manifest`）。
 - 阶段 3（路由层、service/models 与目录分层完成）：operations、identity/users、
    machines/inventory、incidents/approval/transition、audit、webhooks/Feishu/callbacks
    路由已拆到 `src/aiops/interfaces/http/*_api.py`；`service.py` 按用例拆成
