@@ -161,7 +161,7 @@ only local repository code/docs/tests and EPE records.
   新增 retention 配置与终态记录清理，stale `in_progress` 保留供人工排查。
 - 迁移基线：`migrations/postgres/README.md`、连续编号/事务/表覆盖/Outbox schema
   测试与 `migrations/postgres/down/0012_outbox_events.sql` 显式回滚脚本。
-- 后台 Outbox 消费守护进程不在本轮接入。
+- 可选 API 后台 Outbox 消费线程已接入（默认关闭），支持批量投递、失败隔离与已发布记录 retention 清理。
 
 ## Risks / open questions
 

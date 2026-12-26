@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from sqlalchemy import select
+from datetime import datetime, timedelta, timezone
 
-from aiops.application.outbox import OutboxDispatcher
+from sqlalchemy import select, update
+
+from aiops.application.outbox import OutboxDispatcher, OutboxWorker
 from aiops.infrastructure.persistence.models import OutboxEvent
 from aiops.infrastructure.persistence.outbox import append_outbox
 
@@ -104,3 +106,59 @@ def test_outbox_dispatch_isolates_failures_and_retries_pending_rows(app):
         assert seen == ["TestFailed", "TestOk", "TestFailed"]
     finally:
         session.close()
+
+
+def test_outbox_worker_dispatches_pending_and_prunes_old_published(app):
+    session = app.state.session_factory()
+    try:
+        old = append_outbox(
+            session,
+            event_type="TestOld",
+            aggregate_type="Test",
+            aggregate_id="outbox-worker-old",
+            payload={},
+        )
+        pending = append_outbox(
+            session,
+            event_type="TestPending",
+            aggregate_type="Test",
+            aggregate_id="outbox-worker-pending",
+            payload={},
+        )
+        session.flush()
+        session.execute(
+            update(OutboxEvent)
+            .where(OutboxEvent.event_id == old.event_id)
+            .values(published_at=datetime.now(timezone.utc) - timedelta(days=90))
+        )
+        session.commit()
+        old_id = old.event_id
+        pending_id = pending.event_id
+    finally:
+        session.close()
+
+    seen: list[str] = []
+    worker = OutboxWorker(
+        app.state.session_factory,
+        lambda event: seen.append(event.event_type),
+        limit=10,
+        retention_days=30,
+    )
+    result = worker.run_once()
+    assert result["pending"] == 1
+    assert result["published"] == 1
+    assert result["failed"] == 0
+    assert result["pruned"] == 1
+    assert seen == ["TestPending"]
+
+    check = app.state.session_factory()
+    try:
+        rows = check.scalars(
+            select(OutboxEvent).where(
+                OutboxEvent.event_id.in_([old_id, pending_id])
+            )
+        ).all()
+        assert [row.event_id for row in rows] == [pending_id]
+        assert rows[0].published_at is not None
+    finally:
+        check.close()

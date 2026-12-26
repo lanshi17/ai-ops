@@ -662,7 +662,12 @@ PostgreSQL is the authoritative control-plane store: incidents, events,
 approvals, users/sessions/tokens, machines/inventory, jobs/logs, maintenance
 windows, automation/governance records, platform audit, and `outbox_events`
 (Job lifecycle events delivered by `OutboxDispatcher` with per-event
-`published_at` acknowledgement).
+`published_at` acknowledgement). Optional API background dispatch is controlled
+by `AIOPS_OUTBOX_DISPATCH_ENABLED` (default false), interval
+`AIOPS_OUTBOX_DISPATCH_INTERVAL_SECONDS` (default 5), batch
+`AIOPS_OUTBOX_DISPATCH_BATCH_SIZE` (default 100), and published-row retention
+`AIOPS_OUTBOX_RETENTION_DAYS` (default 30); the default handler emits sanitized
+event metadata, never payload secrets.
 
 Local SQLite files are execution-plane short-lived state only:
 

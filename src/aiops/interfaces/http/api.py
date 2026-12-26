@@ -37,6 +37,7 @@ from aiops.infrastructure.machine_config import load_machine_registry
 from aiops.application.machines import MachineService
 from aiops.application.maintenance import MaintenanceWindowService
 from aiops.application.metrics import Metrics
+from aiops.application.outbox import OutboxWorker
 from aiops.application.platform_audit import list_platform_events
 from aiops.infrastructure.passwords import PasswordHashError, validate_password_hash
 from aiops.contracts.schemas import AdminLoginRequest, AckRequest, ApprovalCreateRequest, ApproveRequest, BatchRolloutCreate, BindNotificationActionRequest, BreakGlassCreate, ChangeRecordCreate, ExecutionReport, HealthCheckReport, IncidentCreate, JobCancelRequest, JobClaimRequest, JobCompleteRequest, JobCreate, JobFailRequest, JobHeartbeatRequest, JobLogCreate, KnowledgeEntryCreate, MachineCreate, MachineUpdate, MaintenanceWindowCreate, ScheduledOpCreate, SecretReferenceCreate, RejectRequest, ResolveRequest, TokenCreate, TriageGuidanceRequest, TransitionRequest, UserCreate, UserUpdate
@@ -578,12 +579,18 @@ def create_app(
             )
 
     watchdog_stop = threading.Event()
-    if config.watchdog_enabled or config.scheduler_enabled:
+    if (
+        config.watchdog_enabled
+        or config.scheduler_enabled
+        or config.outbox_dispatch_enabled
+    ):
         enabled_intervals = []
         if config.watchdog_enabled:
             enabled_intervals.append(config.watchdog_interval_seconds)
         if config.scheduler_enabled:
             enabled_intervals.append(config.scheduler_interval_seconds)
+        if config.outbox_dispatch_enabled:
+            enabled_intervals.append(config.outbox_dispatch_interval_seconds)
         loop_interval = min(enabled_intervals) if enabled_intervals else 60.0
 
         def _watchdog_loop() -> None:  # pragma: no cover - background thread
@@ -607,6 +614,12 @@ def create_app(
                             metrics=metrics,
                             registry=getattr(app.state, "registry", None),
                         ).advance_active()
+                    if config.outbox_dispatch_enabled:
+                        OutboxWorker(
+                            session_factory,
+                            limit=config.outbox_dispatch_batch_size,
+                            retention_days=config.outbox_retention_days,
+                        ).run_once()
                 except Exception:
                     logger.exception("watchdog_cycle_failed")
                 finally:

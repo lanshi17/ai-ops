@@ -284,7 +284,9 @@ src/aiops/
    （默认 7）清理终态记录，stale `in_progress` 保留待人工检查；新增连续编号、
    事务包装、ORM 表覆盖、Outbox schema/索引和显式回滚脚本测试
    （`tests/test_migration_baseline.py`、`tests/test_state_boundary.py`、
-   `tests/test_outbox_dispatch.py`）。后台 Outbox 消费守护进程后续按需接入。
+   `tests/test_outbox_dispatch.py`）。可选 API 后台 Outbox 消费线程已接入
+   （`AIOPS_OUTBOX_DISPATCH_ENABLED`，默认关闭），默认记录脱敏事件元数据并按
+   `AIOPS_OUTBOX_RETENTION_DAYS` 清理已发布记录。
 - 阶段 5（审计完成，待所有者决策）：在 ADR 入口记录完整状态审计表、6 份 draft
   ADR、7 个 SPEC draft 章节和 43 份 draft TASK 文档的事实状态与所有者建议动作；
   新增 `tests/test_governance_status.py` 校验索引与 frontmatter 同步；未修改设计

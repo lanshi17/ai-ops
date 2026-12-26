@@ -99,6 +99,10 @@ class Settings:
     k8s_allowed_namespaces: tuple[str, ...] = ()
     action_state_db_path: str = "data/action_state.db"
     action_state_retention_days: int = 30
+    outbox_dispatch_enabled: bool = False
+    outbox_dispatch_interval_seconds: float = 5.0
+    outbox_dispatch_batch_size: int = 100
+    outbox_retention_days: int = 30
     prod_scripts_enabled: bool = True
     repository_root: str = str(REPO_ROOT)
     script_manifest: str | None = None
@@ -217,6 +221,18 @@ class Settings:
             ),
             action_state_retention_days=max(
                 1, _env_int("AIOPS_ACTION_STATE_RETENTION_DAYS", 30)
+            ),
+            outbox_dispatch_enabled=_env_bool(
+                "AIOPS_OUTBOX_DISPATCH_ENABLED", False
+            ),
+            outbox_dispatch_interval_seconds=max(
+                0.5, _env_float("AIOPS_OUTBOX_DISPATCH_INTERVAL_SECONDS", 5.0)
+            ),
+            outbox_dispatch_batch_size=max(
+                1, _env_int("AIOPS_OUTBOX_DISPATCH_BATCH_SIZE", 100)
+            ),
+            outbox_retention_days=max(
+                1, _env_int("AIOPS_OUTBOX_RETENTION_DAYS", 30)
             ),
             prod_scripts_enabled=_env_bool("AIOPS_PROD_SCRIPTS_ENABLED", True),
             repository_root=os.environ.get("AIOPS_REPOSITORY_ROOT", str(REPO_ROOT)),
