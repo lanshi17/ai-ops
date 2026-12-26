@@ -161,7 +161,7 @@ only local repository code/docs/tests and EPE records.
   新增 retention 配置与终态记录清理，stale `in_progress` 保留供人工排查。
 - 迁移基线：`migrations/postgres/README.md`、连续编号/事务/表覆盖/Outbox schema
   测试与 `migrations/postgres/down/0012_outbox_events.sql` 显式回滚脚本。
-- 可选 API 后台 Outbox 消费线程已接入（默认关闭），支持批量投递、失败隔离与已发布记录 retention 清理。
+- Outbox 事件覆盖 Job 生命周期、IncidentTransitioned 与 ApprovalRequested/ApprovalDecided 领域事件；可选 API 后台 Outbox 消费线程已接入（默认关闭），支持批量投递、失败隔离与已发布记录 retention 清理。
 
 ## Risks / open questions
 
@@ -171,8 +171,9 @@ only local repository code/docs/tests and EPE records.
 - `machine_report` / `machine_agent` / `machine_router` 已支持统一 catalog；机器
   注册条目可用 `catalog` 指向统一 catalog YAML（与旧 `manifest` 互斥），本地机器
   未声明时按 `host_catalog` > `script_manifest` 回退。
-- 阶段 4 的状态收敛（本地 SQLite 与 PostgreSQL 边界、迁移基线与维护）和阶段 5 的
-  历史草稿文档状态审计尚未完成，需单独任务推进；本轮仅落地 Outbox 模型与 Job 事件。
+- 阶段 4 的状态收敛与迁移基线已落地（本地 SQLite 边界/retention、Outbox 投递与
+  API 后台消费、迁移/回滚测试）；阶段 5 状态审计已形成记录，历史草稿的批准与
+  归档仍待仓库所有者决策。
 
 ## 文档状态审计清单（阶段 5）
 

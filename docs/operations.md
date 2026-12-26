@@ -661,8 +661,9 @@ by `aiops.migrate`. The outbox rollback is
 PostgreSQL is the authoritative control-plane store: incidents, events,
 approvals, users/sessions/tokens, machines/inventory, jobs/logs, maintenance
 windows, automation/governance records, platform audit, and `outbox_events`
-(Job lifecycle events delivered by `OutboxDispatcher` with per-event
-`published_at` acknowledgement). Optional API background dispatch is controlled
+(Job lifecycle `JobQueued`/`JobClaimed`/`JobCompleted`/`JobFailed`, Incident
+`IncidentTransitioned`, and Approval `ApprovalRequested`/`ApprovalDecided` events
+delivered by `OutboxDispatcher` with per-event `published_at` acknowledgement). Optional API background dispatch is controlled
 by `AIOPS_OUTBOX_DISPATCH_ENABLED` (default false), interval
 `AIOPS_OUTBOX_DISPATCH_INTERVAL_SECONDS` (default 5), batch
 `AIOPS_OUTBOX_DISPATCH_BATCH_SIZE` (default 100), and published-row retention

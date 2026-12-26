@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from aiops.application.services.common import hashlib, logging, secrets, uuid, datetime, timedelta, Any, httpx, func, select, update, IntegrityError, Session, ActionRegistry, build_default_registry, PolicyResult, review_ai_output, CallbackEnvelope, Settings, ApiError, JobService, MachineService, Metrics, CallbackDelivery, IdempotencyRecord, Incident, IncidentApproval, IncidentEvent, Job, Machine, MaintenanceWindow, match_runbook_rule, load_runbook_rules, safe_rule_error, validate_runbook_action, AckRequest, ApprovalCreateRequest, ApproveRequest, BindNotificationActionRequest, ExecutionReport, HealthCheckReport, IncidentCreate, RejectRequest, ResolveRequest, TriageGuidanceRequest, TransitionRequest, as_utc, canonical_json, isoformat_z, normalize_params_hash, params_hash, redact_data, redact_text, utcnow, AI_ANALYZING, AWAITING_HUMAN, CLOSED, ESCALATED, FAILED, RECEIVED, REMEDIATING, SUPPRESSED, VERIFYING, is_terminal, validate_transition, UNBOUND_PARAMS_HASH, DEFAULT_APPROVAL_TTL, ACTIVE_INCIDENT_STATUSES, logger, STAGE_BY_STATUS, _json_safe
+from aiops.infrastructure.persistence.outbox import append_outbox
 
 
 class IncidentServiceBase:
@@ -20,6 +21,45 @@ class IncidentServiceBase:
         self.metrics = metrics or Metrics()
         self.registry = registry
         self.stackstorm_transport = stackstorm_transport
+
+    def _emit_outbox(
+        self,
+        event_type: str,
+        *,
+        aggregate_type: str,
+        aggregate_id: str,
+        payload: dict[str, Any] | None = None,
+    ) -> Any:
+        return append_outbox(
+            self.session,
+            event_type=event_type,
+            aggregate_type=aggregate_type,
+            aggregate_id=aggregate_id,
+            payload=payload or {},
+        )
+
+    def _emit_approval_decision(
+        self,
+        approval: IncidentApproval,
+        *,
+        decision: str,
+        operator: str | None = None,
+        request_id: str | None = None,
+        reason: str | None = None,
+    ) -> Any:
+        return self._emit_outbox(
+            "ApprovalDecided",
+            aggregate_type="IncidentApproval",
+            aggregate_id=approval.approval_id,
+            payload={
+                "incident_id": approval.incident_id,
+                "approval_id": approval.approval_id,
+                "decision": decision,
+                "operator": operator,
+                "request_id": request_id,
+                "reason": reason,
+            },
+        )
 
     @staticmethod
     def incident_to_dict(incident: Incident) -> dict[str, Any]:
@@ -149,6 +189,21 @@ class IncidentServiceBase:
         self.metrics.inc(
             "aiops_incident_transitions_total",
             **{"from": previous, "to": target},
+        )
+        self._emit_outbox(
+            "IncidentTransitioned",
+            aggregate_type="Incident",
+            aggregate_id=incident.incident_id,
+            payload={
+                "incident_id": incident.incident_id,
+                "from_status": previous,
+                "to_status": target,
+                "event_type": event_type,
+                "operator": operator,
+                "request_id": request_id,
+                "details": details or {},
+                "output": output or {},
+            },
         )
         return event
 
@@ -285,4 +340,3 @@ class IncidentServiceBase:
                 details={"machine_id": resolved_machine_id},
             )
         return resolved_machine_id
-

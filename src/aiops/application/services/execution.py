@@ -277,6 +277,13 @@ class IncidentExecutionMixin:
             approval.decision = "superseded"
             approval.decided_at = now
             approval.reason = "superseded by operator triage guidance"
+            self._emit_approval_decision(
+                approval,
+                decision="superseded",
+                operator=operator,
+                request_id=request.request_id,
+                reason=approval.reason,
+            )
             self.metrics.inc("aiops_ai_suggestions_total", outcome="superseded")
 
         incident.triage_guidance = {
@@ -328,4 +335,3 @@ class IncidentExecutionMixin:
         )
         self.session.commit()
         return response
-

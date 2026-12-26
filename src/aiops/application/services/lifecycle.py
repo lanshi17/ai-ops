@@ -109,6 +109,18 @@ class IncidentLifecycleMixin:
         )
         self.session.add(approval)
         self.session.flush()
+        self._emit_outbox(
+            "ApprovalRequested",
+            aggregate_type="IncidentApproval",
+            aggregate_id=approval.approval_id,
+            payload={
+                "incident_id": incident.incident_id,
+                "approval_id": approval.approval_id,
+                "approved_action": approval.approved_action,
+                "approved_params_hash": approval.approved_params_hash,
+                "action_kind": approval.action_kind,
+            },
+        )
         return approval
 
     def create_approval_request(
@@ -365,6 +377,13 @@ class IncidentLifecycleMixin:
             approval.approved_params = supplied_params
         if not approval.approved_params_hash or approval.approved_params_hash == UNBOUND_PARAMS_HASH:
             approval.approved_params_hash = final_hash
+        self._emit_approval_decision(
+            approval,
+            decision="approved",
+            operator=request.actor,
+            request_id=request.approval_id,
+            reason=request.reason,
+        )
         event = self._apply_transition(
             incident,
             REMEDIATING,
@@ -488,6 +507,13 @@ class IncidentLifecycleMixin:
         approval.approved_by = request.actor
         approval.decided_at = now
         approval.reason = request.reason
+        self._emit_approval_decision(
+            approval,
+            decision="rejected",
+            operator=request.actor,
+            request_id=request.approval_id,
+            reason=request.reason,
+        )
         event = self._apply_transition(
             incident,
             ESCALATED,

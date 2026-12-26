@@ -121,6 +121,12 @@ class IncidentCallbackMixin:
             approval.decision = "approved"
             approval.approved_by = envelope.operator
             approval.decided_at = now
+            self._emit_approval_decision(
+                approval,
+                decision="approved",
+                operator=envelope.operator,
+                request_id=envelope.action_id,
+            )
             event = self._apply_transition(
                 incident,
                 REMEDIATING,
@@ -183,6 +189,12 @@ class IncidentCallbackMixin:
             approval.decision = "rejected"
             approval.approved_by = envelope.operator
             approval.decided_at = now
+            self._emit_approval_decision(
+                approval,
+                decision="rejected",
+                operator=envelope.operator,
+                request_id=envelope.action_id,
+            )
             event = self._apply_transition(
                 incident,
                 ESCALATED,
@@ -203,6 +215,12 @@ class IncidentCallbackMixin:
             approval.decision = "takeover"
             approval.approved_by = envelope.operator
             approval.decided_at = now
+            self._emit_approval_decision(
+                approval,
+                decision="takeover",
+                operator=envelope.operator,
+                request_id=envelope.action_id,
+            )
             event = self._add_event(
                 incident,
                 "human_takeover",
@@ -225,6 +243,12 @@ class IncidentCallbackMixin:
             approval.decision = "closed"
             approval.approved_by = envelope.operator
             approval.decided_at = now
+            self._emit_approval_decision(
+                approval,
+                decision="closed",
+                operator=envelope.operator,
+                request_id=envelope.action_id,
+            )
             resolution = {
                 "summary": "manual close via signed callback",
                 "manual_close": True,
@@ -306,4 +330,3 @@ class IncidentCallbackMixin:
         if job is not None:
             response["job"] = job
         return response
-
