@@ -3,7 +3,7 @@ schema_version: 1
 id: TASK-046
 type: refactor
 name: "Architecture convergence initial slice: catalog, Job routing, API router split"
-design_status: draft
+design_status: approved
 implementation_status: implemented
 verification_status: passed
 ---
@@ -16,7 +16,7 @@ Type: refactor
 Tier: T3
 Tooling: repo-native (client=DeepSeek Harness dsh-pi, date=2026-12-24)
 Risk: high
-Design status: draft (repository owner instruction; ADR-007 not yet approved)
+Design status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Implementation: implemented
 Verification: passed (pytest suite + docs checker + EPE verify)
 Evidence: unknown
@@ -180,11 +180,12 @@ only local repository code/docs/tests and EPE records.
 已形成完整审计表与所有者决策建议，见
 `docs/plans/implementation/08-decisions/README.md` 的「状态审计（ADR-007 阶段 5）」。
 
-- 6 份 draft ADR：`ADR-002` … `ADR-007`（未修改设计状态，未代写批准签名）。
-- 7 个 SPEC draft 章节：TASK-005 多用户/多机器、TASK-037 Admin 登录、
+- 6 份原 draft ADR：`ADR-002` … `ADR-007` 已按所有者会话指令（2026-12-25）
+  标记 `approved`；`ADR-002` 的实现状态同步修正为 `implemented`。
+- 7 个原 SPEC draft 章节：TASK-005 多用户/多机器、TASK-037 Admin 登录、
   TASK-038 dsh-pi 自动分诊、TASK-042 P0 闭环/Job、TASK-043 生命周期模块、
-  TASK-044 实时流/遥测、TASK-045 飞书审批卡片。
-- 历史 TASK：`TASK-002` 无 frontmatter；`TASK-004` … `TASK-046` 共 43 份为
-  `draft/implemented/passed`，待所有者批量批准、标记 superseded 或归档。
+  TASK-044 实时流/遥测、TASK-045 飞书审批卡片，均已标记 `approved`。
+- 历史 TASK：`TASK-002` 无 frontmatter；`TASK-004` … `TASK-046` 共 43 份均已
+  按所有者会话指令（2026-12-25）标记 `design_status: approved`。
 - 自动化护栏：`tests/test_governance_status.py` 校验 ADR 索引与 frontmatter
-  同步及状态枚举合法性；审计不改变批准状态。
+  同步及状态枚举合法性。未生成 EPE 签名审批记录，批准依据为所有者会话指令。

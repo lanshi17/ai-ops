@@ -3,14 +3,14 @@ schema_version: 1
 id: ADR-004
 type: ADR
 name: "Full-lifecycle operations and governance modules"
-design_status: draft
+design_status: approved
 implementation_status: in_progress
 verification_status: pending
 ---
 
 # ADR-004 — 全生命周期运维与治理模块
 
-Status: draft (owner 2026-12-24 指示按修订路线图继续实现 P1/P2；未记录批准签名)
+Status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Decision owner: platform owner
 Related: `SPEC-001`, `ARCH-001`, `ADR-003`, `TASK-043`
 

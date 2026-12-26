@@ -3,7 +3,7 @@ schema_version: 1
 id: TASK-034
 type: feature
 name: "Bootstrap Railway owner admin account and verify Dashboard access"
-design_status: draft
+design_status: approved
 implementation_status: implemented
 verification_status: passed
 ---
@@ -16,7 +16,7 @@ Type: feature
 Tier: T2
 Tooling: repo-native (client=DeepSeek Harness dsh-pi, date=2026-12-23)
 Risk: medium
-Design status: draft (repository owner requested continuing next task)
+Design status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Implementation: implemented
 Verification: passed (Railway API + production Dashboard browser checks; EPE design gate expected blocked)
 Evidence: unknown

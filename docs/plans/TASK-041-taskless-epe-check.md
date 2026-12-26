@@ -3,7 +3,7 @@ schema_version: 1
 id: TASK-041
 type: feature
 name: "Record taskless EPE check fix and project-wide gate behavior"
-design_status: draft
+design_status: approved
 implementation_status: implemented
 verification_status: passed
 ---
@@ -16,7 +16,7 @@ Type: feature
 Tier: T2
 Tooling: repo-native (client=DeepSeek Harness dsh-pi, date=2026-12-24)
 Risk: low
-Design status: draft (repository owner direct request)
+Design status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Implementation: implemented
 Verification: passed (01_btae tests + 03_aiops full/task check + audit verify)
 Evidence: unknown

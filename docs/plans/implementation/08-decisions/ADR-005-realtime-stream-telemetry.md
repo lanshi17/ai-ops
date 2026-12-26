@@ -3,14 +3,14 @@ schema_version: 1
 id: ADR-005
 type: ADR
 name: "Realtime Dashboard event stream, job execution logs, and operational telemetry"
-design_status: draft
+design_status: approved
 implementation_status: in_progress
 verification_status: pending
 ---
 
 # ADR-005 — Dashboard 实时事件流、任务日志与效能遥测
 
-Status: draft (owner 2026-12-24 指示继续下一任务；未记录批准签名)
+Status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Decision owner: platform owner
 Related: `SPEC-001`, `ARCH-001`, `ADR-003`, `ADR-004`, `TASK-044`
 

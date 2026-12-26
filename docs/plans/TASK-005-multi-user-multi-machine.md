@@ -3,7 +3,7 @@ schema_version: 1
 id: TASK-005
 type: Task
 name: "Multi-user access and multi-machine platform management"
-design_status: draft
+design_status: approved
 implementation_status: implemented
 verification_status: passed
 ---
@@ -16,7 +16,7 @@ Type: feature
 Tier: T3
 Tooling: repo-native (client=DeepSeek Harness dsh-pi, date=2026-12-22)
 Risk: medium
-Design status: draft (ADR-002 approval pending; repository owner instruction requested implementation)
+Design status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Implementation: implemented
 Verification: passed (local checks recorded below; EPE design approval gate may block)
 Evidence: unknown (recorded; validity not self-certified)

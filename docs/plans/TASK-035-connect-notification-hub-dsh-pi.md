@@ -3,7 +3,7 @@ schema_version: 1
 id: TASK-035
 type: feature
 name: "Connect Railway notification-hub and add our local dsh-pi diagnosis agent"
-design_status: draft
+design_status: approved
 implementation_status: implemented
 verification_status: passed
 ---
@@ -16,7 +16,7 @@ Type: feature
 Tier: T2
 Tooling: repo-native (client=DeepSeek Harness dsh-pi, date=2026-12-23)
 Risk: medium
-Design status: draft (repository owner requested exploring same Railway and using our dsh-pi)
+Design status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Implementation: implemented
 Verification: passed (local tests + Railway API restore + live dsh-pi + live notify; EPE design gate expected blocked)
 Evidence: unknown

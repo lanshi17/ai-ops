@@ -46,6 +46,7 @@ def test_adr_frontmatter_enums_and_index_status_match():
 
 def test_task_status_metadata_uses_allowed_values():
     draft_count = 0
+    approved_count = 0
     for path in sorted((REPO / "docs" / "plans").glob("TASK-*.md")):
         frontmatter = _frontmatter(path)
         if "design_status" not in frontmatter:
@@ -55,16 +56,23 @@ def test_task_status_metadata_uses_allowed_values():
         assert frontmatter["verification_status"] in ALLOWED_VERIFICATION
         if frontmatter["design_status"] == "draft":
             draft_count += 1
-    assert draft_count == 43
+        if frontmatter["design_status"] == "approved":
+            approved_count += 1
+    assert draft_count == 0
+    assert approved_count == 44
 
 
-def test_stage5_audit_register_lists_all_draft_records():
+def test_stage5_audit_register_records_owner_approval():
     audit = (DECISIONS / "README.md").read_text(encoding="utf-8")
     register = audit.split("## 状态审计（ADR-007 阶段 5）", 1)[1]
     for path in sorted(DECISIONS.glob("ADR-*.md")):
         frontmatter = _frontmatter(path)
-        if frontmatter["design_status"] == "draft":
+        if path.name.startswith(("ADR-002", "ADR-003", "ADR-004", "ADR-005", "ADR-006", "ADR-007")):
+            assert frontmatter["design_status"] == "approved"
             assert path.name[:7] in register
+    assert _frontmatter(DECISIONS / "ADR-002-multi-user-multi-machine.md")[
+        "implementation_status"
+    ] == "implemented"
     draft_spec_headings = [
         "Multi-user and multi-machine expansion",
         "Admin session login for Dashboard",
@@ -75,7 +83,7 @@ def test_stage5_audit_register_lists_all_draft_records():
         "Feishu interactive approval cards",
     ]
     spec = (REPO / "SPEC.md").read_text(encoding="utf-8")
-    assert spec.count("Status: draft") == len(draft_spec_headings)
+    assert spec.count("Status: draft") == 0
     for heading in draft_spec_headings:
         assert heading in spec
     for task_id in (
@@ -90,6 +98,8 @@ def test_stage5_audit_register_lists_all_draft_records():
         assert task_id in register
     assert "43 份" in register
     assert "TASK-004" in register and "TASK-046" in register
+    assert "2026-12-25" in register
+    assert "EPE" in register
 
 
 def test_implementation_baseline_points_to_layered_paths():

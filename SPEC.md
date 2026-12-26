@@ -124,7 +124,7 @@ Design approval: approved by repository owner instruction (2026-12-21)
 
 ## Multi-user and multi-machine expansion (draft, TASK-005)
 
-Status: draft — owner approval pending. This section adds scope for the
+Status: approved — repository owner explicit instruction in session (2026-12-25). Original note: — owner approval pending. This section adds scope for the
 single-owner/multiple-host deployment without changing the approved baseline
 above.
 
@@ -149,7 +149,7 @@ Acceptance conditions added:
 
 ## Admin session login for Dashboard (draft, TASK-037)
 
-Status: draft — owner instruction 2026-12-23: Dashboard 改用管理员账号密码登录，
+Status: approved — repository owner explicit instruction in session (2026-12-25). Original note: — owner instruction 2026-12-23: Dashboard 改用管理员账号密码登录，
 删除页面 API Token 输入/会话存储与页面 Token 管理；外部 API/机器/StackStorm
 的 Bearer Token 认证保留。
 
@@ -189,7 +189,7 @@ Acceptance conditions added:
 
 ## Automated dsh-pi triage and human escalation (draft, TASK-038)
 
-Status: draft — owner instruction 2026-12-23: 运维告警自动调用 dsh-pi SDK 处置，
+Status: approved — repository owner explicit instruction in session (2026-12-25). Original note: — owner instruction 2026-12-23: 运维告警自动调用 dsh-pi SDK 处置，
 无法安全解决时通知通讯渠道（如飞书）人工介入。
 
 - REQ-018 支持自动分诊 Worker 轮询新告警（`RECEIVED`/`AI_ANALYZING`），按最大
@@ -255,7 +255,7 @@ Acceptance conditions added:
 
 ## Reliable execution closure: jobs, alert lifecycle, SSH pinning, watchdog (draft, TASK-042)
 
-Status: draft — owner instruction 2026-12-24: 按评审修订稿优先级顺序实现 P0
+Status: approved — repository owner explicit instruction in session (2026-12-25). Original note: — owner instruction 2026-12-24: 按评审修订稿优先级顺序实现 P0
 闭环能力（Job 派发、告警生命周期、SSH 主机指纹、Watchdog）。自选执行通道
 以 Job 派发与主机侧拉取为主路径，StackStorm 保留可选兼容回调。
 
@@ -302,7 +302,7 @@ Acceptance conditions added:
 
 ## Full-lifecycle operations and governance modules (draft, TASK-043)
 
-Status: draft — owner instruction 2026-12-24: 按修订路线图继续实现 P1 全生命周期
+Status: approved — repository owner explicit instruction in session (2026-12-25). Original note: — owner instruction 2026-12-24: 按修订路线图继续实现 P1 全生命周期
 运维模块与 P2 规模化治理能力，保持既有零信任边界与人工审批规则。
 
 - REQ-028 支持诊断上下文自动采集：主机侧 Worker 在调用 AI 前按目标类型使用固定
@@ -359,7 +359,7 @@ Acceptance conditions added:
 
 ## Realtime Dashboard stream and operational telemetry (draft, TASK-044)
 
-Status: draft — owner instruction 2026-12-24: 继续补齐 Dashboard 实时刷新、任务
+Status: approved — repository owner explicit instruction in session (2026-12-25). Original note: — owner instruction 2026-12-24: 继续补齐 Dashboard 实时刷新、任务
 执行日志流与运维效能/LLM 遥测指标。
 
 - REQ-035 支持 Job 执行日志流：Job 创建、认领、租约回收、完成、失败与取消时
@@ -398,7 +398,7 @@ Acceptance conditions added:
 
 ## Feishu interactive approval cards (draft, TASK-045)
 
-Status: draft — owner instruction 2026-12-24: 继续下一任务，补齐飞书交互式审批卡片
+Status: approved — repository owner explicit instruction in session (2026-12-25). Original note: — owner instruction 2026-12-24: 继续下一任务，补齐飞书交互式审批卡片
 与卡片回调闭环（ChatOps）。
 
 - REQ-038 支持飞书交互式审批卡片：`AIOPS_FEISHU_APPROVAL_CARDS_ENABLED=true` 时，

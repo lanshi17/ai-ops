@@ -3,14 +3,14 @@ schema_version: 1
 id: ADR-006
 type: ADR
 name: "Feishu interactive approval cards and card action callbacks"
-design_status: draft
+design_status: approved
 implementation_status: in_progress
 verification_status: pending
 ---
 
 # ADR-006 — 飞书交互式审批卡片与卡片回调
 
-Status: draft (owner 2026-12-24 指示继续下一任务；未记录批准签名)
+Status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Decision owner: platform owner
 Related: `SPEC-001`, `ARCH-001`, `ADR-004`, `ADR-005`, `TASK-045`
 

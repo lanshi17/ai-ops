@@ -3,14 +3,14 @@ schema_version: 1
 id: ADR-002
 type: ADR
 name: "Multi-user access and multi-machine execution model"
-design_status: draft
-implementation_status: not_started
+design_status: approved
+implementation_status: implemented
 verification_status: pending
 ---
 
 # ADR-002 — 多用户访问与多机器执行模型
 
-Status: draft (approval pending; no approval signature recorded)
+Status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Decision owner: platform owner
 Related: `SPEC-001`, `ARCH-001`, `TASK-005`, `ADR-001`
 

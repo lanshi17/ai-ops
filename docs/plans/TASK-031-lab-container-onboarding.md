@@ -3,7 +3,7 @@ schema_version: 1
 id: TASK-031
 type: feature
 name: "Lab-frp child container onboarding and executable symlink classification"
-design_status: draft
+design_status: approved
 implementation_status: implemented
 verification_status: passed
 ---
@@ -16,7 +16,7 @@ Type: feature
 Tier: T2
 Tooling: repo-native (client=DeepSeek Harness dsh-pi, date=2026-12-22)
 Risk: medium
-Design status: draft (repository owner request to implement TASK-025 with lab access)
+Design status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Implementation: implemented
 Verification: passed (lab/Railway/local checks; EPE design gate expected blocked)
 Evidence: unknown

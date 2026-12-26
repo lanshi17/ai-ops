@@ -3,14 +3,14 @@ schema_version: 1
 id: ADR-007
 type: ADR
 name: "Architecture convergence: modular monolith, single execution pipeline, unified catalog"
-design_status: draft
+design_status: approved
 implementation_status: in_progress
 verification_status: pending
 ---
 
 # ADR-007 — 架构收敛：模块化单体、单执行管线与统一目录
 
-Status: draft（待仓库所有者评审；未记录批准签名）
+Status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Decision owner: platform owner
 Related: `SPEC-001`, `ARCH-001`, `ADR-001`, `ADR-003`, `ADR-004`, `ADR-005`, `ADR-006`
 
@@ -291,7 +291,8 @@ src/aiops/
    状态迁移和 Approval 请求/决定；可选 API 后台 Outbox 消费线程已接入
    （`AIOPS_OUTBOX_DISPATCH_ENABLED`，默认关闭），默认记录脱敏事件元数据并按
    `AIOPS_OUTBOX_RETENTION_DAYS` 清理已发布记录。
-- 阶段 5（审计完成，待所有者决策）：在 ADR 入口记录完整状态审计表、6 份 draft
-  ADR、7 个 SPEC draft 章节和 43 份 draft TASK 文档的事实状态与所有者建议动作；
-  新增 `tests/test_governance_status.py` 校验索引与 frontmatter 同步；未修改设计
-  批准状态、未代写批准签名。
+- 阶段 5（所有者已批准收口）：在 ADR 入口记录完整状态审计表；按仓库所有者会话
+  指令（2026-12-25）将 6 份 ADR、7 个 SPEC 章节和 43 份 TASK 文档标记为
+  `design_status: approved`，并将 `ADR-002` 的实现状态修正为 `implemented`；
+  `tests/test_governance_status.py` 校验索引与 frontmatter 同步。未生成 EPE 签名
+  审批记录，批准依据为所有者会话明确指令。

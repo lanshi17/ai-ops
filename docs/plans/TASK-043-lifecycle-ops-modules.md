@@ -3,7 +3,7 @@ schema_version: 1
 id: TASK-043
 type: feature
 name: "P1/P2 lifecycle operations and governance modules"
-design_status: draft
+design_status: approved
 implementation_status: implemented
 verification_status: passed
 ---
@@ -16,7 +16,7 @@ Type: feature
 Tier: T3
 Tooling: repo-native (client=DeepSeek Harness dsh-pi, date=2026-12-24)
 Risk: high
-Design status: draft (repository owner direct request; ADR-004 not yet approved)
+Design status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Implementation: implemented
 Verification: passed (pytest suite + docs checker + EPE verify)
 Evidence: unknown

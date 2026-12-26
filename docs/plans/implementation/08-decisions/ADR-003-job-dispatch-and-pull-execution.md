@@ -3,14 +3,14 @@ schema_version: 1
 id: ADR-003
 type: ADR
 name: "Job dispatch, lease-based pull execution, and alert lifecycle ownership"
-design_status: draft
+design_status: approved
 implementation_status: in_progress
 verification_status: pending
 ---
 
 # ADR-003 — 统一 Job 派发与主机侧拉取执行
 
-Status: draft (owner 2026-12-24 指示按评审修订稿顺序实现；未记录批准签名)
+Status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Decision owner: platform owner
 Related: `SPEC-001`, `ARCH-001`, `ADR-001`, `ADR-002`, `TASK-042`
 

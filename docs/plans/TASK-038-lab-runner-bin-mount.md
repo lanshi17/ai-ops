@@ -3,7 +3,7 @@ schema_version: 1
 id: TASK-038
 type: feature
 name: "Mount lab actions-runner bin read-only and disposition runsvc.sh"
-design_status: draft
+design_status: approved
 implementation_status: implemented
 verification_status: passed
 ---
@@ -16,7 +16,7 @@ Type: feature
 Tier: T2
 Tooling: repo-native (client=DeepSeek Harness dsh-pi, date=2026-12-24)
 Risk: low
-Design status: draft (repository owner direct request)
+Design status: approved (repository owner explicit instruction in session, 2026-12-25; no EPE signature)
 Implementation: implemented
 Verification: passed (lab container/runtime audit checks; EPE check blocked by pre-existing architecture gate)
 Evidence: unknown
