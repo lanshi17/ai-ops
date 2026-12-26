@@ -136,10 +136,36 @@ class ActionIdempotencyStore:
             )
             return cursor.rowcount > 0
 
+    def prune_finished(
+        self, retention_days: int = 30, *, now: datetime | None = None
+    ) -> int:
+        """Delete finished idempotency records older than the retention window.
+
+        Stale ``in_progress`` rows are intentionally retained: they represent
+        interrupted side effects that must be inspected rather than replayed.
+        """
+
+        days = max(1, int(retention_days))
+        current = now or datetime.now(timezone.utc)
+        cutoff = (current - timedelta(days=days)).isoformat().replace("+00:00", "Z")
+        with self._lock:
+            conn = self._connection
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                cursor = conn.execute(
+                    "DELETE FROM action_executions WHERE status IN "
+                    "('completed', 'failed', 'aborted') AND updated_at < ?",
+                    (cutoff,),
+                )
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+        return int(cursor.rowcount or 0)
+
     def close(self) -> None:
         with self._lock:
             try:
                 self._connection.close()
             except Exception:
                 pass
-

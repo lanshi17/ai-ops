@@ -98,6 +98,7 @@ class Settings:
     docker_allowed_containers: tuple[str, ...] = ()
     k8s_allowed_namespaces: tuple[str, ...] = ()
     action_state_db_path: str = "data/action_state.db"
+    action_state_retention_days: int = 30
     prod_scripts_enabled: bool = True
     repository_root: str = str(REPO_ROOT)
     script_manifest: str | None = None
@@ -140,6 +141,7 @@ class Settings:
     triage_poll_interval_seconds: float = 15.0
     triage_max_age_seconds: int = 3600
     triage_state_db_path: str = "data/triage_state.db"
+    triage_state_retention_days: int = 7
     triage_notification_channel: str | None = None
     triage_execute_actions: bool = True
     triage_machine_id: str | None = None
@@ -212,6 +214,9 @@ class Settings:
             ),
             action_state_db_path=os.environ.get(
                 "AIOPS_ACTION_STATE_DB", "data/action_state.db"
+            ),
+            action_state_retention_days=max(
+                1, _env_int("AIOPS_ACTION_STATE_RETENTION_DAYS", 30)
             ),
             prod_scripts_enabled=_env_bool("AIOPS_PROD_SCRIPTS_ENABLED", True),
             repository_root=os.environ.get("AIOPS_REPOSITORY_ROOT", str(REPO_ROOT)),
@@ -317,6 +322,9 @@ class Settings:
                 "AIOPS_TRIAGE_STATE_DB", "data/triage_state.db"
             )
             or "data/triage_state.db",
+            triage_state_retention_days=max(
+                1, _env_int("AIOPS_TRIAGE_STATE_RETENTION_DAYS", 7)
+            ),
             triage_notification_channel=(
                 os.environ.get("AIOPS_TRIAGE_NOTIFICATION_CHANNEL") or None
             ),

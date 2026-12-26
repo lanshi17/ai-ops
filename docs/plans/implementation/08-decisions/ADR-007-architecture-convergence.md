@@ -276,7 +276,16 @@ src/aiops/
    governance。实现迁入 `src/aiops/contracts/`、`src/aiops/domain/`、`src/aiops/application/`、`src/aiops/interfaces/`、
    `src/aiops/infrastructure/`、`src/aiops/workers/` 分层目录；旧顶层路径保留兼容 shim，依赖方向由
    `tests/test_layered_architecture.py` 校验。
-- 阶段 4（初始切片）：新增 OutboxEvent 与迁移 `0012_outbox_events.sql`，Job 生命周期
-   写入事务性 outbox 事件；本地 SQLite 收敛、迁移基线和消费端尚未实施。
-- 阶段 5（初始记录）：在 TASK-046 记录中列出 6 份 draft ADR 与 7 个 draft SPEC
-  章节的待所有者评审清单；批准/归档状态收口仍需所有者决定。
+- 阶段 4（状态与数据库治理推进）：OutboxEvent 与迁移 `0012_outbox_events.sql` 已
+   落地，Job 生命周期写入事务性 outbox 事件；新增 `OutboxDispatcher` 按事件
+   `published_at` 至少一次投递/失败隔离/重试；明确 PostgreSQL 为控制面权威存储，
+   本地 `action_state.db`/`triage_state.db` 仅保留执行面短期状态并在启动时按
+   `AIOPS_ACTION_STATE_RETENTION_DAYS`（默认 30）/`AIOPS_TRIAGE_STATE_RETENTION_DAYS`
+   （默认 7）清理终态记录，stale `in_progress` 保留待人工检查；新增连续编号、
+   事务包装、ORM 表覆盖、Outbox schema/索引和显式回滚脚本测试
+   （`tests/test_migration_baseline.py`、`tests/test_state_boundary.py`、
+   `tests/test_outbox_dispatch.py`）。后台 Outbox 消费守护进程后续按需接入。
+- 阶段 5（审计完成，待所有者决策）：在 ADR 入口记录完整状态审计表、6 份 draft
+  ADR、7 个 SPEC draft 章节和 43 份 draft TASK 文档的事实状态与所有者建议动作；
+  新增 `tests/test_governance_status.py` 校验索引与 frontmatter 同步；未修改设计
+  批准状态、未代写批准签名。

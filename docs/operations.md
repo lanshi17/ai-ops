@@ -642,13 +642,42 @@ invalid ID, timeout, connection failure). The CLI accepts `--machine-id`,
 
 ## Database migrations and backup
 
-Apply the idempotent PostgreSQL migrations (`0001_initial.sql`,
-`0002_multi_user_machines.sql`, `0003_machine_scope.sql`,
-`0004_machine_inventory_snapshots.sql`) before starting the API:
+Apply the idempotent PostgreSQL migrations (`0001_initial.sql` …
+`0012_outbox_events.sql`, contiguous and transactional; baseline checked by
+`tests/test_migration_baseline.py`) before starting the API:
 
 ```bash
 python -m aiops.migrate --database-url "$AIOPS_DATABASE_URL"
 ```
+
+The forward migrations are idempotent; rollback is backup/restore driven (see
+below). Optional destructive down scripts under `migrations/postgres/down/`
+require a verified backup and explicit owner approval and are never auto-applied
+by `aiops.migrate`. The outbox rollback is
+`migrations/postgres/down/0012_outbox_events.sql`.
+
+### State ownership and retention
+
+PostgreSQL is the authoritative control-plane store: incidents, events,
+approvals, users/sessions/tokens, machines/inventory, jobs/logs, maintenance
+windows, automation/governance records, platform audit, and `outbox_events`
+(Job lifecycle events delivered by `OutboxDispatcher` with per-event
+`published_at` acknowledgement).
+
+Local SQLite files are execution-plane short-lived state only:
+
+- `AIOPS_ACTION_STATE_DB` (`action_state.db`): Action Wrapper idempotency lock/
+  result rows (`action_executions`). Finished rows older than
+  `AIOPS_ACTION_STATE_RETENTION_DAYS` (default 30) are pruned at wrapper start;
+  stale `in_progress` rows are never auto-replayed and are retained for
+  operator inspection.
+- `AIOPS_TRIAGE_STATE_DB` (`triage_state.db`): triage worker retry/notification
+  stage records (`triage_state`). Terminal `done` rows older than
+  `AIOPS_TRIAGE_STATE_RETENTION_DAYS` (default 7) are pruned at worker start;
+  pending/awaiting-human rows remain owned by the PostgreSQL Incident state.
+
+`tests/test_state_boundary.py` verifies the local SQLite stores contain no
+control-plane tables and enforces retention behavior.
 
 Backups are an operations responsibility confirmed in ADR-001. Drill commands
 (run only with authorization and against the intended host):

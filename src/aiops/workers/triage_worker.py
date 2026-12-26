@@ -11,7 +11,7 @@ import sys
 import threading
 import uuid
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -407,6 +407,21 @@ class TriageStateStore:
                 result.append(item)
         return result
 
+    def prune_finished(
+        self, retention_days: int = 7, *, now: datetime | None = None
+    ) -> int:
+        """Delete terminal local triage rows older than the retention window."""
+
+        days = max(1, int(retention_days))
+        current = now or utcnow()
+        cutoff = isoformat_z(current - timedelta(days=days))
+        cursor = self._connection.execute(
+            "DELETE FROM triage_state WHERE stage = 'done' AND updated_at < ?",
+            (cutoff,),
+        )
+        self._connection.commit()
+        return int(cursor.rowcount or 0)
+
 
 def _is_auto_remediation(definition: ActionDefinition | None) -> bool:
     if definition is None:
@@ -507,6 +522,7 @@ class TriageWorker:
         )
         wrapper = ActionWrapper(settings=settings, registry=registry)
         state = TriageStateStore(settings.triage_state_db_path)
+        state.prune_finished(settings.triage_state_retention_days)
         return cls(
             settings,
             api=api,

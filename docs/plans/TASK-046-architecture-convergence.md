@@ -154,6 +154,15 @@ only local repository code/docs/tests and EPE records.
 | Docs links/paths | `python3 /home/lanshi/.agents/skills/btae-coding-agent/scripts/check-docs-links.py --root . docs/plans/TASK-046-architecture-convergence.md docs/plans/implementation/08-decisions/ADR-007-architecture-convergence.md docs/plans/implementation/08-decisions/README.md docs/operations.md` | passed (exit 0; checked files ok) | `data/docs-check-task046.log` |
 | EPE verify | `/home/lanshi/.local/bin/epe --root . verify TASK-046` | recorded by EPE environment evidence | `engineering/evidence/RUN-*/` |
 
+## 阶段 4 后续实现记录
+
+- 本轮补充 OutboxDispatcher（至少一次投递、逐事件确认、失败隔离与重试）。
+- 本地 SQLite 边界收敛：`action_state.db` 与 `triage_state.db` 只保存执行面状态；
+  新增 retention 配置与终态记录清理，stale `in_progress` 保留供人工排查。
+- 迁移基线：`migrations/postgres/README.md`、连续编号/事务/表覆盖/Outbox schema
+  测试与 `migrations/postgres/down/0012_outbox_events.sql` 显式回滚脚本。
+- 后台 Outbox 消费守护进程不在本轮接入。
+
 ## Risks / open questions
 
 - ADR-007 与 TASK-046 仍为 `draft`，尚未记录仓库所有者批准签名；EPE 审批门禁会
@@ -164,14 +173,16 @@ only local repository code/docs/tests and EPE records.
 - 阶段 4 的状态收敛（本地 SQLite 与 PostgreSQL 边界、迁移基线与维护）和阶段 5 的
   历史草稿文档状态审计尚未完成，需单独任务推进；本轮仅落地 Outbox 模型与 Job 事件。
 
-## 文档状态审计清单（阶段 5 初始记录）
+## 文档状态审计清单（阶段 5）
 
-当前仍为 draft、需要仓库所有者后续评审或标记 superseded 的设计记录：
+已形成完整审计表与所有者决策建议，见
+`docs/plans/implementation/08-decisions/README.md` 的「状态审计（ADR-007 阶段 5）」。
 
-- ADR：`ADR-002`、`ADR-003`、`ADR-004`、`ADR-005`、`ADR-006`、`ADR-007`（均未记录
-  批准签名；ADR-007 本轮实现状态为 `in_progress`）。
-- SPEC draft 章节：多用户/多机器（TASK-005 段）、Admin 登录（TASK-037 段）、
-  dsh-pi 自动分诊（TASK-038 段）、P0 闭环（TASK-042 段）、P1/P2 生命周期
-  （TASK-043 段）、实时流/遥测（TASK-044 段）、飞书审批卡片（TASK-045 段）。
-- 处理建议：由所有者逐项确认 `approve`、`supersede` 或继续保留 draft；编码代理
-  不改写批准签名，也不擅自把历史任务/ADR 标记为 approved。
+- 6 份 draft ADR：`ADR-002` … `ADR-007`（未修改设计状态，未代写批准签名）。
+- 7 个 SPEC draft 章节：TASK-005 多用户/多机器、TASK-037 Admin 登录、
+  TASK-038 dsh-pi 自动分诊、TASK-042 P0 闭环/Job、TASK-043 生命周期模块、
+  TASK-044 实时流/遥测、TASK-045 飞书审批卡片。
+- 历史 TASK：`TASK-002` 无 frontmatter；`TASK-004` … `TASK-046` 共 43 份为
+  `draft/implemented/passed`，待所有者批量批准、标记 superseded 或归档。
+- 自动化护栏：`tests/test_governance_status.py` 校验 ADR 索引与 frontmatter
+  同步及状态枚举合法性；审计不改变批准状态。

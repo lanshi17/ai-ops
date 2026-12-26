@@ -16,3 +16,27 @@ Related: `SPEC-001`, `01-scope-and-governance.md`
 | [ADR-007 架构收敛](ADR-007-architecture-convergence.md) | 模块化单体、单执行管线、统一目录模型与控制面/执行面边界 | draft | P0 后续重构 |
 
 后续候选 ADR 包括首批脚本清单、OpenClaw API 版本、审批语义映射、备份恢复目标、指标命名和灰度回退阈值。
+
+## 状态审计（ADR-007 阶段 5）
+
+审计日期：2026-12-25。下表只记录当前事实和所有者后续动作建议，**不修改任何
+未批准的 `design_status`，也不代写批准签名**。
+
+| 设计记录 | design_status | implementation_status | verification_status | 建议所有者动作 |
+| --- | --- | --- | --- | --- |
+| ADR-002 多用户/多机器 | draft | not_started（字段滞后，TASK-005/015 已实现多用户与机器 scope） | pending | 评审后批准，并修正实现状态字段 |
+| ADR-003 Job 派发与拉取执行 | draft | in_progress | pending | 评审后批准或标记 superseded |
+| ADR-004 生命周期与治理模块 | draft | in_progress | pending | 评审后批准或标记 superseded |
+| ADR-005 实时事件流与遥测 | draft | in_progress | pending | 评审后批准或标记 superseded |
+| ADR-006 飞书审批卡片 | draft | in_progress | pending | 评审后批准或标记 superseded |
+| ADR-007 架构收敛 | draft | in_progress | pending | 评审后批准；阶段 5 仍待所有者决策 |
+
+SPEC draft 章节（7 个）：多用户/多机器（TASK-005）、Admin 登录（TASK-037）、
+dsh-pi 自动分诊（TASK-038）、P0 闭环与 Job（TASK-042）、P1/P2 生命周期
+（TASK-043）、实时流与遥测（TASK-044）、飞书审批卡片（TASK-045）。这些章节
+对应的实现任务记录均为 `implemented`/`passed`，设计批准仍待所有者记录。
+历史 TASK 文档：`TASK-002` 无 frontmatter（保留为实施计划）；`TASK-004` 至
+`TASK-046` 共 43 份均为 `design_status: draft`、`implementation_status:
+implemented`、`verification_status: passed`；建议所有者批量批准、标记
+superseded 或归档，编码代理不改写这些状态。`TASK-003` 已批准的基线任务保持
+不变。

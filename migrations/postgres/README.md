@@ -1,0 +1,22 @@
+# PostgreSQL migrations
+
+Migrations are applied in filename order by `python -m aiops.migrate` (or the
+container entrypoint). They are forward-only, transactional (`BEGIN;`/`COMMIT;`)
+and idempotent so repeated deployment runs are safe.
+
+## Baseline
+
+- `0001_initial.sql` … `0012_outbox_events.sql` are the current baseline.
+- Table/column/index definitions must stay in sync with the SQLAlchemy models;
+  `tests/test_migration_baseline.py` checks numbering, transaction wrappers,
+  table coverage, and outbox schema/indexes.
+- `0012_outbox_events.sql` adds the transactional outbox table used by Job
+  lifecycle events (`JobQueued`, `JobClaimed`, `JobCompleted`, `JobFailed`).
+
+## Rollback policy
+
+Rollback of production schemas is backup/restore driven (`pg_dump`/`pg_restore`,
+see `docs/operations.md`). Destructive down scripts are not auto-applied by
+`aiops.migrate`. The optional rollback for the additive outbox table lives at
+`migrations/postgres/down/0012_outbox_events.sql` and must only be run against a
+verified backup with explicit owner approval because it drops outbox history.

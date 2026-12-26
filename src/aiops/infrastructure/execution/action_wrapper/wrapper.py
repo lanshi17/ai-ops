@@ -77,6 +77,9 @@ class ActionWrapper:
             self.idempotency_store = ActionIdempotencyStore(
                 self.settings.action_state_db_path
             )
+        prune = getattr(self.idempotency_store, "prune_finished", None)
+        if callable(prune):
+            prune(self.settings.action_state_retention_days)
 
     def _output(
         self,

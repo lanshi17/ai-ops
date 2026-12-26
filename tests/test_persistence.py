@@ -307,8 +307,9 @@ def test_migrate_fails_closed_when_no_sql_migrations_exist(tmp_path):
 )
 def test_postgres_migration_and_api_integration(tmp_path):
     postgres_url = os.environ["AIOPS_TEST_POSTGRES_URL"]
-    assert apply_migrations(postgres_url) == 7
-    assert apply_migrations(postgres_url) == 7  # idempotent re-run
+    expected = len(list((REPO / "migrations" / "postgres").glob("*.sql")))
+    assert apply_migrations(postgres_url) == expected
+    assert apply_migrations(postgres_url) == expected  # idempotent re-run
     settings = make_settings(
         tmp_path,
         database_url=postgres_url.replace("postgresql://", "postgresql+psycopg://", 1),

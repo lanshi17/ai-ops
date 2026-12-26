@@ -61,16 +61,16 @@ SPEC-001
 
 | 设计单元 | 实现路径 | 验证 |
 | --- | --- | --- |
-| P1 Incident 核心 | `src/aiops/{api,service,models,state_machine,security}.py`、`migrations/postgres/0001_initial.sql` | `tests/test_incident_api.py`、`tests/test_persistence.py` |
-| 事件规范化 | `src/aiops/ingest.py` | `tests/test_ingest.py` |
-| P2 Action Wrapper / 脚本纳管 | `src/aiops/action_wrapper/`（脚本目录 `<AIOPS_REPOSITORY_ROOT>/scripts` 由部署环境提供） | `tests/test_action_wrapper.py` |
+| P1 Incident 核心 | `src/aiops/interfaces/http/api.py`、`src/aiops/application/services/`、`src/aiops/infrastructure/persistence/`、`src/aiops/domain/`、`src/aiops/infrastructure/security.py`、`migrations/postgres/0001_initial.sql` | `tests/test_incident_api.py`、`tests/test_persistence.py` |
+| 事件规范化 | `src/aiops/interfaces/http/ingest.py` | `tests/test_ingest.py` |
+| P2 Action Wrapper / 脚本纳管 | `src/aiops/infrastructure/execution/action_wrapper/`（脚本目录 `<AIOPS_REPOSITORY_ROOT>/scripts` 由部署环境提供） | `tests/test_action_wrapper.py` |
 | P2 StackStorm Pack | `stackstorm/packs/aiops/` | `tests/test_pack_and_dashboard.py` |
-| P3 OpenClaw Adapter | `src/aiops/ai/`、`stackstorm/packs/ops_ai/` | `tests/test_ai_adapter.py` |
-| P3 notification-hub 人工审批 | `src/aiops/approvals/`、`/api/v1/callbacks/notification-hub` | `tests/test_approval_callback.py` |
-| P4 执行域 Runners | `src/aiops/runners/` | `tests/test_runners.py` |
+| P3 OpenClaw Adapter | `src/aiops/infrastructure/integrations/ai/`、`stackstorm/packs/ops_ai/` | `tests/test_ai_adapter.py` |
+| P3 notification-hub 人工审批 | `src/aiops/infrastructure/integrations/approvals/`、`/api/v1/callbacks/notification-hub` | `tests/test_approval_callback.py` |
+| P4 执行域 Runners | `src/aiops/infrastructure/execution/runners/` | `tests/test_runners.py` |
 | P5 Dashboard / 审计 / 重启恢复 | `dashboard/`、`/api/v1/audit/events`、幂等存储 | `tests/test_pack_and_dashboard.py`、`tests/test_persistence.py` |
 | 部署与运维 | `deploy/`、`docs/operations.md`、`README.md` | 文档链接/路径检查与 Compose 配置检查 |
-| 多用户/多机器扩展（draft TASK-005） | `src/aiops/identity.py`、`src/aiops/machines.py`、`src/aiops/machine_config.py`、`src/aiops/platform_audit.py`、`src/aiops/action_wrapper/machine_router.py`、`migrations/postgres/0002_multi_user_machines.sql` | `tests/test_multi_user_machine.py`、`tests/test_machine_actions.py`、`tests/test_persistence.py` |
+| 多用户/多机器扩展（draft TASK-005） | `src/aiops/application/identity.py`、`src/aiops/application/machines.py`、`src/aiops/infrastructure/machine_config.py`、`src/aiops/application/platform_audit.py`、`src/aiops/infrastructure/execution/action_wrapper/machine_router.py`、`migrations/postgres/0002_multi_user_machines.sql` | `tests/test_multi_user_machine.py`、`tests/test_machine_actions.py`、`tests/test_persistence.py` |
 
 实际实现决策记录在 [ADR-001](08-decisions/ADR-001-platform-boundaries.md) 的
 “实现记录”节；未完成的 ADR 确认和真实部署演练仍属于后续治理动作。
