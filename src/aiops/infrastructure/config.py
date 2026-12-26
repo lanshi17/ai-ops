@@ -146,6 +146,9 @@ class Settings:
     triage_max_age_seconds: int = 3600
     triage_state_db_path: str = "data/triage_state.db"
     triage_state_retention_days: int = 7
+    triage_quota_retry_max_attempts: int = 4
+    triage_quota_retry_base_seconds: float = 300.0
+    triage_quota_retry_max_seconds: float = 1800.0
     triage_notification_channel: str | None = None
     triage_execute_actions: bool = True
     triage_machine_id: str | None = None
@@ -340,6 +343,15 @@ class Settings:
             or "data/triage_state.db",
             triage_state_retention_days=max(
                 1, _env_int("AIOPS_TRIAGE_STATE_RETENTION_DAYS", 7)
+            ),
+            triage_quota_retry_max_attempts=max(
+                1, _env_int("AIOPS_TRIAGE_QUOTA_RETRY_MAX_ATTEMPTS", 4)
+            ),
+            triage_quota_retry_base_seconds=max(
+                1.0, _env_float("AIOPS_TRIAGE_QUOTA_RETRY_BASE_SECONDS", 300.0)
+            ),
+            triage_quota_retry_max_seconds=max(
+                1.0, _env_float("AIOPS_TRIAGE_QUOTA_RETRY_MAX_SECONDS", 1800.0)
             ),
             triage_notification_channel=(
                 os.environ.get("AIOPS_TRIAGE_NOTIFICATION_CHANNEL") or None

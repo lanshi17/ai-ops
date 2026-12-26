@@ -216,9 +216,11 @@ Status: approved — repository owner explicit instruction in session (2026-12-2
   处理链接；未配置白名单时忽略事件，群成员提及不被视为用户认证。
 - REQ-023 自动分诊 Worker 支持模型路由耗尽兜底：`AIOPS_DSH_PI_FALLBACK_MODELS`
   配置逗号分隔的 `provider:model` 备用路由，主路由或备用路由出现额度耗尽、
-  上游错误、调用超时或输出无效时依次尝试下一路由；全部失败保留最后错误并
-  升级人工；每个路由的输出仍必须通过相同 Schema、Action 白名单、风险策略与
-  人工审批。
+  上游错误、调用超时或输出无效时依次尝试下一路由；全部路由因额度耗尽/限流
+  失败时，Worker 保留 `AI_ANALYZING` 并按有界指数退避自动重试（最大连续失败
+  次数、基础延时与最大延时可通过 `AIOPS_TRIAGE_QUOTA_RETRY_*` 配置），达到上限
+  后保留最后错误并升级人工；其他类型失败立即升级人工；每个路由的输出仍必须
+  通过相同 Schema、Action 白名单、风险策略与人工审批。
 
 Contracts added by this draft:
 
@@ -228,7 +230,7 @@ Contracts added by this draft:
 | AI 输出扩展 | `proposed_params`（可选对象） | 需通过本地注册 Action 的 JSON Schema；用于可自动执行或绑定审批 |
 | 处理方向 | `POST /api/v1/incidents/{id}/guidance` + Incident `triage_guidance` | 脱敏保存、幂等 request_id、`operator_guidance` 事件、旧待审批 superseded |
 | 飞书群触发 | `POST /api/v1/feishu/events` + `feishu_message_receipts` | 飞书事件验证/解密、白名单、按 message_id 去重、创建 Incident、线程回复 |
-| 模型路由兜底 | `AIOPS_DSH_PI_FALLBACK_MODELS` + `DshPiSdkClient.fallback_routes` | provider/model 依次切换、失败原因记录、末次错误升级 |
+| 模型路由兜底 | `AIOPS_DSH_PI_FALLBACK_MODELS` + `DshPiSdkClient.fallback_routes` | provider/model 依次切换、SDK turn/end 失败分类、额度/限流有界退避重试、末次错误升级 |
 | 分诊配置 | `AIOPS_TRIAGE_*`, `AIOPS_DSH_PI_BACKEND`, `AIOPS_DSH_PI_DSH_BIN/PROFILE/DSH_HOME/PROVIDER/MODEL` | 见 `deploy/triage-worker.env.example` 与 operations 文档；SDK 服务端由 dsh-pi `sdk` profile 及其内置 SDK patch 提供 |
 
 Acceptance conditions added:
@@ -251,7 +253,7 @@ Acceptance conditions added:
   客户端与 Worker 测试。
 - AC-23: 主模型额度耗尽/上游错误/超时/无效输出时可自动切换备用 provider/model
   完成诊断，全部路由失败才升级人工；备用模型输出仍受同一策略和审批约束。—
-  验证：SDK 路由 fallback、配置解析与 Worker 测试。
+  验证：SDK 路由 fallback、额度/限流退避重试、配置解析与 Worker 测试。
 
 ## Reliable execution closure: jobs, alert lifecycle, SSH pinning, watchdog (draft, TASK-042)
 
@@ -431,3 +433,63 @@ Acceptance conditions added:
   Incident 状态按既有状态机推进/升级；非白名单发送者、非法 token、错误动作类别或
   绑定不匹配被忽略/返回错误 toast 且不改变状态。— 验证：Feishu 卡片回调 API 与
   既有 Feishu 事件/审批测试。
+
+## Dashboard data overview panel (TASK-048)
+
+Status: approved — repository owner explicit instruction in session (2026-12-26).
+
+- REQ-040 支持 Dashboard 数据面板：新增认证接口
+  `GET /api/v1/dashboard/overview`，按调用者 `machine_scope` 聚合：
+  运维健康度（Incident 状态分布与 7 天趋势、待处理/过期审批、机器在线/心跳与
+  盘点/runtime/凭据发现、Job 状态与近 24 小时失败）；性能资源（AI 诊断、任务
+  执行、审批等待、告警检测、故障关闭与任务队列等待的 P95/均值/样本数，以及 API
+  进程 RSS、累计 CPU、运行时长和数据库健康）；Agent 使用情况（机器 Agent 在线、
+  心跳、盘点、runtime、凭据发现和脚本计数；AI 分诊 Agent 累计诊断、近 30 天诊断
+  事件、provider/agent、建议动作、风险等级、需人工复核、AI 建议审批结果及 AI
+  来源 Job）。Dashboard 新增 `/dashboard/overview/` 页面和导航入口，展示上述数据，
+  支持手动刷新与既有 SSE 防抖刷新。
+
+Contracts added by this task:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 数据面板聚合 API | `GET /api/v1/dashboard/overview` | 认证访问；返回 `health`、`performance`、`agents`、`scope`；按 `machine_scope` 过滤 |
+| 数据面板页面 | `/dashboard/overview/` + `data-page="overview"` | 只读聚合视图；无页面 Token 输入、无 `innerHTML` |
+
+Acceptance conditions added:
+
+- AC-48: `GET /api/v1/dashboard/overview` 未认证被拒绝；认证/admin 可读取聚合数据，
+  受限 Token 仅返回 `machine_scope` 内机器、Incident、审批、Job、AI 使用与性能
+  样本；响应包含运维健康度、P95 延迟、API 进程资源和机器/AI Agent 使用字段。—
+  验证：`tests/test_pack_and_dashboard.py::test_dashboard_overview_api_aggregates_health_performance_and_agents`、
+  `test_dashboard_overview_applies_machine_scope`。
+- AC-49: Dashboard `/dashboard/overview/` 页面可被认证用户访问，侧栏新增“数据面板”
+  导航；页面渲染健康状态、状态分布/趋势、性能资源、任务分布、机器 Agent 表和 AI
+  Agent 使用区块，并通过既有前端静态约束（无 Token 字样、无 innerHTML）。— 验证：
+  静态页面/JS 测试与可选浏览器 E2E 流程。
+
+## 飞书事件对话与修复反馈（TASK-050）
+
+设计复核见 [TASK-050](docs/plans/TASK-050-feishu-incident-conversation.md)，未获发布审批。
+
+- REQ-041 延续 REQ-022。已关联的飞书群消息可向同一 Incident 提交处理方向。
+  消息按群和事件绑定，拒绝越权、冲突及失效引用，不按最后一次告警猜测上下文。
+  同一消息重投不得产生第二次分诊。原卡片的批准和拒绝仍按 REQ-039 校验。
+- REQ-042 平台携带有限的脱敏历史供 Agent 参考。新一轮提示替代待审动作。
+  Worker 向原诊断接口回传 `guidance_request_id`，无提示时传空字符串。
+  服务端在业务层核对轮次，移除此字段后执行原模型输出校验，旧版调用可省略。
+- REQ-043 分诊 Worker 完成自动或批准后的修复 Job，核实事件自动关闭后，
+  通过原渠道反馈动作和验证结果。仅有执行成功时必须说明尚无独立健康证据。
+  重发通知不得重跑动作。
+
+| 验收条件 | 本地验证 |
+| --- | --- |
+| AC-52 群内多轮追问、重复消息、跨群拒绝、审批卡失效和新卡审批 | 飞书事件和卡片测试 |
+| AC-53 历史有界、迟到诊断不派发任务 | 对话上下文和诊断接口测试 |
+| AC-54 自动恢复及动作完成可区分，回执失败可重试 | Worker 反馈和飞书模拟集成测试 |
+
+关联契约见 [飞书运维说明](docs/operations.md#continue-an-incident-in-feishu)。
+`POST /api/v1/incidents/{incident_id}/feishu-thread` 仅允许已认证的服务令牌，
+按机器范围检查。请求含 `chat_id` 和 `message_id`，目标群须与显式配置一致且在白名单。
+同一消息重复关联同一事件幂等，关联冲突返回 409。卡片发送成功后关联失败仅记警告，
+仍可通过群内新消息显式指定事件编号。机器事件追问要求明确的审批群和用户白名单。

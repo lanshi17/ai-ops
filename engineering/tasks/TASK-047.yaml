@@ -1,0 +1,17 @@
+schema_version: 1
+id: TASK-047
+type: bugfix
+objective: 修复 dsh-pi 模型额度/限流耗尽时的失败识别与重试机制：提取 SDK turn/end 失败、关闭失败 harness、对额度/限流失败保持 AI_ANALYZING 并按有界指数退避重试，耗尽后升级人工一次。
+acceptance:
+- "AC-45: DshPiSdkClient 从 RunResult.events 的 turn/end reason.error 提取 QUOTA/ACCOUNT_QUOTA/402/429/限流文案，抛出 AI_QUOTA_EXHAUSTED 或 AI_RATE_LIMITED 并附脱敏摘要；失败 route harness 被关闭；路由仍按顺序 failover。"
+- "AC-46: TriageWorker 对额度/限流失败保持 stage=diagnosing、Incident AI_ANALYZING，按 AIOPS_TRIAGE_QUOTA_RETRY_BASE_SECONDS 指数退避（上限 MAX_SECONDS）重试，连续失败 MAX_ATTEMPTS 次后升级 ESCALATED 并通知一次；未到期不重复调用模型；重启路径遵守退避与时间窗。"
+- "AC-47: 既有 Schema/白名单/风险策略/审批边界与非额度失败立即升级行为不变；新增单元测试覆盖 SDK 分类、额度退避后成功、重试耗尽升级；文档和配置示例同步并过 docs checker 与全量 pytest。"
+risk: medium
+target_entities:
+- MOD-AI
+- MOD-CORE
+- SPEC-001
+- TASK-047
+changeset: CHANGE-047
+status: planned
+revision: 1

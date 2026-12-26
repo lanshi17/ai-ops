@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import signal
 import sqlite3
@@ -25,14 +26,25 @@ from aiops.infrastructure.integrations.ai.client import OpenClawError
 from aiops.infrastructure.integrations.ai.context_collector import DiagnosticContextCollector
 from aiops.infrastructure.integrations.ai.dsh_pi import DshPiClient, build_incident_context
 from aiops.infrastructure.integrations.ai.dsh_pi_sdk import DshPiSdkClient, parse_model_routes
-from aiops.infrastructure.integrations.approvals.notification import NotificationAdapter, NotificationError, NotificationHubClient, build_triage_escalation_notification
+from aiops.infrastructure.integrations.approvals.notification import (
+    NotificationAdapter,
+    NotificationError,
+    NotificationHubClient,
+    build_recovery_feedback_card,
+    build_recovery_feedback_notification,
+    build_triage_diagnostic_card,
+    build_triage_escalation_notification,
+)
 from aiops.infrastructure.config import Settings
 from aiops.domain.errors import ApiError
 from aiops.infrastructure.integrations.approvals.feishu_card import build_approval_card
 from aiops.infrastructure.integrations.approvals.feishu_client import FeishuClient, FeishuError
-from aiops.infrastructure.security import as_utc, isoformat_z, parse_datetime, redact_text, utcnow
+from aiops.infrastructure.security import as_utc, isoformat_z, parse_datetime, redact_data, redact_text, utcnow
+
+logger = logging.getLogger("aiops.triage_worker")
 
 NON_REMEDIATION_ACTIONS = frozenset({"notify.send"})
+QUOTA_RETRY_CODES = frozenset({"AI_QUOTA_EXHAUSTED", "AI_RATE_LIMITED"})
 CYCLE_STATUSES = ("RECEIVED", "AI_ANALYZING")
 
 
@@ -149,8 +161,11 @@ class IncidentApiClient:
         )
 
     def record_diagnosis(self, incident_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        body = dict(payload)
+        if "guidance_request_id" not in body:
+            body["guidance_request_id"] = ""
         return self._request(
-            "POST", f"/api/v1/incidents/{incident_id}/ai-diagnosis", body=payload
+            "POST", f"/api/v1/incidents/{incident_id}/ai-diagnosis", body=body
         )
 
     def record_execution(self, incident_id: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -161,6 +176,15 @@ class IncidentApiClient:
     def record_health_check(self, incident_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         return self._request(
             "POST", f"/api/v1/incidents/{incident_id}/health-check", body=payload
+        )
+
+    def bind_feishu_thread(
+        self, incident_id: str, chat_id: str, message_id: str
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/api/v1/incidents/{incident_id}/feishu-thread",
+            body={"chat_id": chat_id, "message_id": message_id},
         )
 
     def claim_job(
@@ -306,6 +330,9 @@ class TriageStateStore:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.path = path
         self._connection = sqlite3.connect(path, check_same_thread=False)
+        feedback_path = f"{path}.feedback" if path != ":memory:" else ":memory:"
+        self._feedback_connection = sqlite3.connect(feedback_path, check_same_thread=False)
+        self._feedback_connection.execute("PRAGMA busy_timeout=5000")
         self._connection.execute("PRAGMA busy_timeout=5000")
         self._connection.execute(
             """
@@ -323,10 +350,28 @@ class TriageStateStore:
             )
             """
         )
+        self._feedback_connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS recovery_feedback (
+                incident_id TEXT PRIMARY KEY,
+                job_id TEXT,
+                action TEXT,
+                target TEXT,
+                context_json TEXT,
+                status TEXT NOT NULL DEFAULT 'pending',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
         self._connection.commit()
+        self._feedback_connection.commit()
 
     def close(self) -> None:
         self._connection.close()
+        self._feedback_connection.close()
 
     def get(self, incident_id: str) -> dict[str, Any] | None:
         row = self._connection.execute(
@@ -407,6 +452,99 @@ class TriageStateStore:
                 result.append(item)
         return result
 
+    def get_recovery_feedback(self, incident_id: str) -> dict[str, Any] | None:
+        row = self._feedback_connection.execute(
+            "SELECT incident_id, job_id, action, target, context_json, status, "
+            "attempts, last_error, created_at, updated_at FROM recovery_feedback "
+            "WHERE incident_id = ?",
+            (incident_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        context = None
+        if row[4]:
+            try:
+                context = json.loads(row[4])
+            except (TypeError, ValueError):
+                context = None
+        return {
+            "incident_id": row[0],
+            "job_id": row[1],
+            "action": row[2],
+            "target": row[3],
+            "context": context,
+            "status": row[5],
+            "attempts": int(row[6] or 0),
+            "last_error": row[7],
+            "created_at": row[8],
+            "updated_at": row[9],
+        }
+
+    def put_recovery_feedback(self, record: dict[str, Any]) -> dict[str, Any]:
+        existing = self.get_recovery_feedback(record["incident_id"])
+        now = isoformat_z(utcnow())
+        created_at = (
+            record.get("created_at")
+            or (existing or {}).get("created_at")
+            or now
+        )
+        context = record.get("context")
+        context_json = (
+            json.dumps(redact_data(context), ensure_ascii=False, sort_keys=True)
+            if context is not None
+            else None
+        )
+        self._feedback_connection.execute(
+            """
+            INSERT INTO recovery_feedback (
+                incident_id, job_id, action, target, context_json, status,
+                attempts, last_error, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(incident_id) DO UPDATE SET
+                job_id=excluded.job_id,
+                action=excluded.action,
+                target=excluded.target,
+                context_json=excluded.context_json,
+                status=excluded.status,
+                attempts=excluded.attempts,
+                last_error=excluded.last_error,
+                updated_at=excluded.updated_at
+            """,
+            (
+                record["incident_id"],
+                record.get("job_id"),
+                record.get("action"),
+                record.get("target"),
+                context_json,
+                record.get("status") or "pending",
+                int(record.get("attempts") or 0),
+                record.get("last_error"),
+                created_at,
+                now,
+            ),
+        )
+        self._feedback_connection.commit()
+        return {**record, "created_at": created_at, "updated_at": now}
+
+    def delete_recovery_feedback(self, incident_id: str) -> None:
+        self._feedback_connection.execute(
+            "DELETE FROM recovery_feedback WHERE incident_id = ?",
+            (incident_id,),
+        )
+        self._feedback_connection.commit()
+
+    def pending_recovery_feedback(self) -> list[dict[str, Any]]:
+        rows = self._feedback_connection.execute(
+            "SELECT incident_id FROM recovery_feedback "
+            "WHERE status = 'pending' ORDER BY updated_at"
+        ).fetchall()
+        result = []
+        for (incident_id,) in rows:
+            item = self.get_recovery_feedback(incident_id)
+            if item is not None:
+                result.append(item)
+        return result
+
     def prune_finished(
         self, retention_days: int = 7, *, now: datetime | None = None
     ) -> int:
@@ -420,7 +558,12 @@ class TriageStateStore:
             (cutoff,),
         )
         self._connection.commit()
-        return int(cursor.rowcount or 0)
+        feedback_cursor = self._feedback_connection.execute(
+            "DELETE FROM recovery_feedback WHERE status = 'sent' AND updated_at < ?",
+            (cutoff,),
+        )
+        self._feedback_connection.commit()
+        return int(cursor.rowcount or 0) + int(feedback_cursor.rowcount or 0)
 
 
 def _is_auto_remediation(definition: ActionDefinition | None) -> bool:
@@ -568,6 +711,24 @@ class TriageWorker:
         record["incident_id"] = incident_id
         return self.state.put(record)
 
+    def _retry_delay_seconds(self, attempts: int) -> float:
+        exponent = max(1, int(attempts)) - 1
+        delay = float(self.settings.triage_quota_retry_base_seconds) * (2**exponent)
+        return min(delay, float(self.settings.triage_quota_retry_max_seconds))
+
+    def _retry_due(self, state: dict[str, Any], now: datetime) -> bool:
+        attempts = int(state.get("attempts") or 0)
+        if attempts <= 0:
+            return True
+        try:
+            updated = parse_datetime(state.get("updated_at"))
+        except (TypeError, ValueError):
+            return True
+        if updated is None:
+            return True
+        due = updated + timedelta(seconds=self._retry_delay_seconds(attempts))
+        return as_utc(now) >= due
+
     def _is_recent(self, incident: dict[str, Any], now: datetime) -> bool:
         candidates = []
         try:
@@ -696,16 +857,33 @@ class TriageWorker:
         incident_id = state["incident_id"]
         try:
             incident = self.api.get_incident(incident_id)
+            status = str(incident.get("status") or "")
+            if status != "ESCALATED":
+                self._set_state(
+                    incident_id,
+                    stage="done",
+                    last_error=f"incident status changed to {status}",
+                )
+                return True
             diagnosis = incident.get("ai_diagnosis")
-            payload = build_triage_escalation_notification(
-                incident,
-                reason=state.get("reason") or "dsh-pi 未能安全处理该告警",
-                dashboard_url=self.settings.dashboard_url,
-                channel=self._notification_channel(),
-                diagnosis=diagnosis if isinstance(diagnosis, dict) else None,
-                action=state.get("action"),
-            )
-            self.notification_hub.send(payload)
+            reason = state.get("reason") or "dsh-pi 未能安全处理该告警"
+            if self._feishu_card_mode_ready():
+                self._send_feishu_diagnostic_card(
+                    incident,
+                    reason=reason,
+                    diagnosis=diagnosis if isinstance(diagnosis, dict) else None,
+                    action=state.get("action"),
+                )
+            else:
+                payload = build_triage_escalation_notification(
+                    incident,
+                    reason=reason,
+                    dashboard_url=self.settings.dashboard_url,
+                    channel=self._notification_channel(),
+                    diagnosis=diagnosis if isinstance(diagnosis, dict) else None,
+                    action=state.get("action"),
+                )
+                self.notification_hub.send(payload)
         except (TriageApiError, NotificationError) as exc:
             attempts = int(state.get("attempts") or 0) + 1
             self._set_state(
@@ -739,17 +917,18 @@ class TriageWorker:
                 )
                 return True
             approvals = self.api.get_approvals(incident_id)
-            approval = None
-            if state.get("approval_id"):
+            approval_id = state.get("approval_id")
+            if approval_id:
                 approval = next(
                     (
                         item
                         for item in approvals
-                        if item.get("approval_id") == state["approval_id"]
+                        if item.get("approval_id") == approval_id
+                        and item.get("decision") == "pending"
                     ),
                     None,
                 )
-            if approval is None:
+            else:
                 approval = next(
                     (item for item in approvals if item.get("decision") == "pending"),
                     None,
@@ -757,7 +936,7 @@ class TriageWorker:
             if approval is None:
                 self._set_state(incident_id, stage="done")
                 return True
-            if self.settings.feishu_approval_cards_enabled:
+            if self._feishu_card_mode_ready():
                 self._send_feishu_approval_card(incident, approval)
             else:
                 self.notification_adapter.send_approval(
@@ -784,17 +963,30 @@ class TriageWorker:
         summary["notified"] = int(summary.get("notified", 0)) + 1
         return True
 
-    def _send_feishu_approval_card(
-        self,
-        incident: dict[str, Any],
-        approval: dict[str, Any],
-    ) -> None:
-        chat_id = (
+    def _feishu_card_chat_id(self) -> str | None:
+        return (
             self.settings.feishu_approval_chat_id
             or (self.settings.feishu_allowed_chat_ids[0]
                 if self.settings.feishu_allowed_chat_ids
                 else None)
         )
+
+    def _feishu_card_mode_ready(self) -> bool:
+        if not self.settings.feishu_approval_cards_enabled:
+            return False
+        if not self._feishu_card_chat_id():
+            return False
+        if self.feishu_card_client is not None:
+            return True
+        return bool(self.settings.feishu_app_id and self.settings.feishu_app_secret)
+
+    def _send_feishu_card(
+        self,
+        card: dict[str, Any],
+        *,
+        chat_id: str | None = None,
+    ) -> tuple[str, str | None]:
+        chat_id = chat_id or self._feishu_card_chat_id()
         if not chat_id:
             raise NotificationError(
                 "FEISHU_CARD_NOT_CONFIGURED",
@@ -816,13 +1008,8 @@ class TriageWorker:
                 api_base_url=self.settings.feishu_api_base_url,
             )
             owned = True
-        card = build_approval_card(
-            incident,
-            approval,
-            dashboard_url=self.settings.dashboard_url,
-        )
         try:
-            client.send_card(chat_id, card)
+            message_id = client.send_card(chat_id, card)
         except FeishuError as exc:
             raise NotificationError(
                 "FEISHU_CARD_FAILED",
@@ -834,21 +1021,304 @@ class TriageWorker:
                 close = getattr(client, "close", None)
                 if callable(close):
                     close()
+        return chat_id, str(message_id) if message_id else None
+
+    def _bind_feishu_thread(
+        self,
+        incident_id: str,
+        *,
+        chat_id: str,
+        message_id: str | None,
+    ) -> None:
+        if not incident_id:
+            return
+        if not message_id:
+            logger.warning(
+                "feishu card sent without message id incident=%s",
+                incident_id,
+            )
+            return
+        bind = getattr(self.api, "bind_feishu_thread", None)
+        if not callable(bind):
+            logger.warning(
+                "feishu card thread binding unavailable incident=%s error_type=AttributeError",
+                incident_id,
+            )
+            return
+        try:
+            bind(incident_id, chat_id=chat_id, message_id=message_id)
+        except Exception as exc:  # noqa: BLE001 - binding must not resend a delivered card
+            logger.warning(
+                "feishu card thread binding failed incident=%s error_type=%s",
+                incident_id,
+                type(exc).__name__,
+            )
+
+    def _send_feishu_approval_card(
+        self,
+        incident: dict[str, Any],
+        approval: dict[str, Any],
+    ) -> None:
+        card = build_approval_card(
+            incident,
+            approval,
+            dashboard_url=self.settings.dashboard_url,
+        )
+        chat_id, message_id = self._send_feishu_card(card)
+        self._bind_feishu_thread(
+            str(incident.get("incident_id") or ""),
+            chat_id=chat_id,
+            message_id=message_id,
+        )
+
+    @staticmethod
+    def _confirmed_recovery_outcome(incident: dict[str, Any]) -> str | None:
+        if str(incident.get("status") or "") != "CLOSED":
+            return None
+        resolution = incident.get("resolution")
+        if not isinstance(resolution, dict) or bool(resolution.get("manual_close")):
+            return None
+        health = resolution.get("health_check")
+        if not isinstance(health, dict) or health.get("success") is not True:
+            return None
+        result = health.get("result") if isinstance(health.get("result"), dict) else {}
+        if result.get("healthy") is True and result.get("source") != "action_wrapper":
+            return "recovered"
+        return "action_completed"
+
+    def _recovery_context(
+        self,
+        incident: dict[str, Any],
+        *,
+        action: str,
+        target: Any,
+        outcome: str,
+    ) -> dict[str, Any]:
+        alert = incident.get("alert") if isinstance(incident.get("alert"), dict) else {}
+        diagnosis = (
+            incident.get("ai_diagnosis")
+            if isinstance(incident.get("ai_diagnosis"), dict)
+            else {}
+        )
+        snapshot = redact_data(
+            {
+                "incident_id": incident.get("incident_id"),
+                "machine_id": incident.get("machine_id"),
+                "target": incident.get("target") or target,
+                "severity": incident.get("severity"),
+                "service": incident.get("service"),
+                "alert": {
+                    "alert_name": alert.get("alert_name")
+                    or alert.get("alertname")
+                    or alert.get("kind")
+                },
+                "ai_diagnosis": {
+                    "diagnosis": diagnosis.get("diagnosis"),
+                    "recommendation": diagnosis.get("recommendation"),
+                    "proposed_action": diagnosis.get("proposed_action"),
+                    "risk_level": diagnosis.get("risk_level"),
+                },
+            }
+        )
+        return {
+            "incident": snapshot,
+            "action": action,
+            "target": target,
+            "outcome": outcome,
+            "recovered": outcome == "recovered",
+        }
+
+    def _queue_recovery_feedback(
+        self,
+        *,
+        incident_id: str | None,
+        job_id: str,
+        action: Any,
+        target: Any,
+        summary: dict[str, Any],
+    ) -> None:
+        if not incident_id or not callable(getattr(self.api, "get_incident", None)):
+            return
+        existing = self.state.get_recovery_feedback(incident_id)
+        if existing is not None and existing.get("status") in {"pending", "sent"}:
+            return
+        try:
+            incident = self.api.get_incident(incident_id)
+        except TriageApiError as exc:
+            self.state.put_recovery_feedback(
+                {
+                    "incident_id": incident_id,
+                    "job_id": job_id,
+                    "action": action,
+                    "target": target,
+                    "context": None,
+                    "status": "pending",
+                    "attempts": 1,
+                    "last_error": self._error_summary(f"{type(exc).__name__}: {exc}"),
+                }
+            )
+            return
+        if not isinstance(incident, dict) or str(incident.get("incident_id")) != incident_id:
+            return
+        outcome = self._confirmed_recovery_outcome(incident)
+        if outcome is None:
+            return
+        action_name = str(action or "")
+        context = self._recovery_context(
+            incident, action=action_name, target=target, outcome=outcome
+        )
+        self.state.put_recovery_feedback(
+            {
+                "incident_id": incident_id,
+                "job_id": job_id,
+                "action": action_name,
+                "target": target,
+                "context": context,
+                "status": "pending",
+                "attempts": 0,
+                "last_error": None,
+            }
+        )
+
+    def _send_recovery_feedback(self, context: dict[str, Any]) -> None:
+        incident = context.get("incident") if isinstance(context.get("incident"), dict) else {}
+        action = str(context.get("action") or "")
+        target = context.get("target")
+        recovered = context.get("outcome") == "recovered"
+        if self._feishu_card_mode_ready():
+            card = build_recovery_feedback_card(
+                incident,
+                action=action,
+                recovered=recovered,
+                dashboard_url=self.settings.dashboard_url,
+                target=target,
+            )
+            self._send_feishu_card(card)
+            return
+        payload = build_recovery_feedback_notification(
+            incident,
+            action=action,
+            recovered=recovered,
+            dashboard_url=self.settings.dashboard_url,
+            target=target,
+            channel=self._notification_channel(),
+        )
+        self.notification_hub.send(payload)
+
+    def _process_recovery_feedback(self, summary: dict[str, Any]) -> None:
+        for row in self.state.pending_recovery_feedback():
+            incident_id = row["incident_id"]
+            context = row.get("context")
+            current = dict(row)
+            try:
+                if not isinstance(context, dict):
+                    if not callable(getattr(self.api, "get_incident", None)):
+                        continue
+                    incident = self.api.get_incident(incident_id)
+                    if (
+                        not isinstance(incident, dict)
+                        or str(incident.get("incident_id")) != incident_id
+                    ):
+                        self.state.delete_recovery_feedback(incident_id)
+                        continue
+                    outcome = self._confirmed_recovery_outcome(incident)
+                    if outcome is None:
+                        self.state.delete_recovery_feedback(incident_id)
+                        continue
+                    context = self._recovery_context(
+                        incident,
+                        action=str(row.get("action") or ""),
+                        target=row.get("target"),
+                        outcome=outcome,
+                    )
+                    current = self.state.put_recovery_feedback(
+                        {**current, "context": context}
+                    )
+                self._send_recovery_feedback(context)
+            except (TriageApiError, NotificationError) as exc:
+                attempts = int(current.get("attempts") or 0) + 1
+                self.state.put_recovery_feedback(
+                    {
+                        **current,
+                        "context": context if isinstance(context, dict) else None,
+                        "status": "pending",
+                        "attempts": attempts,
+                        "last_error": self._error_summary(
+                            f"{type(exc).__name__}: {exc}"
+                        ),
+                    }
+                )
+                self._record_cycle_error(summary, incident_id, exc)
+                continue
+            self.state.put_recovery_feedback(
+                {
+                    **current,
+                    "context": context,
+                    "status": "sent",
+                    "attempts": int(current.get("attempts") or 0),
+                    "last_error": None,
+                }
+            )
+            summary["notified"] = int(summary.get("notified", 0)) + 1
+
+    def _send_feishu_diagnostic_card(
+        self,
+        incident: dict[str, Any],
+        *,
+        reason: str,
+        diagnosis: dict[str, Any] | None,
+        action: Any,
+    ) -> None:
+        if not self._feishu_card_mode_ready():
+            return
+        card = build_triage_diagnostic_card(
+            incident,
+            reason=reason,
+            dashboard_url=self.settings.dashboard_url,
+            diagnosis=diagnosis,
+            action=str(action) if action else None,
+        )
+        chat_id, message_id = self._send_feishu_card(card)
+        self._bind_feishu_thread(
+            str(incident.get("incident_id") or ""),
+            chat_id=chat_id,
+            message_id=message_id,
+        )
 
     def _diagnose_incident(self, incident: dict[str, Any], summary: dict[str, Any]) -> None:
         incident_id = incident["incident_id"]
-        self._set_state(incident_id, stage="diagnosing", attempts=0, last_error=None)
+        previous_state = self.state.get(incident_id)
+        retry_attempts = 0
+        previous_error = None
+        if previous_state is not None and previous_state.get("stage") == "diagnosing":
+            retry_attempts = int(previous_state.get("attempts") or 0)
+            previous_error = previous_state.get("last_error")
+        self._set_state(
+            incident_id,
+            stage="diagnosing",
+            attempts=retry_attempts,
+            last_error=previous_error,
+        )
         try:
             self._ensure_ai_analyzing(incident)
         except TriageApiError as exc:
             self._record_cycle_error(summary, incident_id, exc)
             return
+        guidance = incident.get("triage_guidance")
+        guidance_request_id = (
+            str(guidance.get("request_id") or "")
+            if isinstance(guidance, dict)
+            else ""
+        )
         context = build_incident_context(incident)
+        trusted_diagnostic = context.get("diagnostic_context")
+        trusted_diagnostic = (
+            dict(trusted_diagnostic) if isinstance(trusted_diagnostic, dict) else {}
+        )
+        trusted_history = trusted_diagnostic.get("conversation_history")
         if self.context_collector is not None:
             try:
-                context["diagnostic_context"] = self.context_collector.collect(
-                    incident
-                )
+                collected = self.context_collector.collect(incident)
             except Exception as exc:  # noqa: BLE001 - context collection is best-effort
                 summary.setdefault("errors", []).append(
                     {
@@ -858,6 +1328,15 @@ class TriageWorker:
                         ),
                     }
                 )
+            else:
+                if isinstance(collected, dict):
+                    merged = dict(trusted_diagnostic)
+                    for key, value in collected.items():
+                        if key != "conversation_history":
+                            merged[key] = value
+                    if trusted_history is not None:
+                        merged["conversation_history"] = trusted_history
+                    context["diagnostic_context"] = merged
         if callable(getattr(self.api, "search_knowledge", None)):
             try:
                 alert = incident.get("alert") if isinstance(incident.get("alert"), dict) else {}
@@ -925,11 +1404,38 @@ class TriageWorker:
                     if last_exc is not None
                     else "unknown error"
                 )
+            error_code = getattr(last_exc, "code", None)
+            if error_code in QUOTA_RETRY_CODES:
+                attempts = retry_attempts + 1
+                max_attempts = max(
+                    1, int(self.settings.triage_quota_retry_max_attempts)
+                )
+                if attempts < max_attempts:
+                    delay = self._retry_delay_seconds(attempts)
+                    self._set_state(
+                        incident_id,
+                        stage="diagnosing",
+                        attempts=attempts,
+                        last_error=self._error_summary(reason),
+                        reason=(
+                            f"dsh-pi 模型额度/限流失败，将在 {delay:.0f}s 后自动重试"
+                            f"（连续失败 {attempts}/{max_attempts} 次）"
+                        ),
+                    )
+                    summary["retrying"] = int(summary.get("retrying", 0)) + 1
+                    return
+                reason = (
+                    f"{reason}（已连续 {attempts} 次遇到额度/限流失败）"
+                )
             self._escalate_incident(incident_id, reason=reason, summary=summary)
             return
         output = result.output
+        diagnosis_payload = dict(output)
+        diagnosis_payload.pop("guidance_request_id", None)
+        if guidance_request_id:
+            diagnosis_payload["guidance_request_id"] = guidance_request_id
         try:
-            written = self.api.record_diagnosis(incident_id, output)
+            written = self.api.record_diagnosis(incident_id, diagnosis_payload)
         except TriageApiError as exc:
             self._record_cycle_error(summary, incident_id, exc)
             return
@@ -1231,6 +1737,13 @@ class TriageWorker:
                 )
                 summary["jobs_completed"] = int(summary.get("jobs_completed", 0)) + 1
                 summary["executed"] = int(summary.get("executed", 0)) + 1
+                self._queue_recovery_feedback(
+                    incident_id=incident_id,
+                    job_id=job_id,
+                    action=action,
+                    target=target,
+                    summary=summary,
+                )
             except TriageApiError as exc:
                 self._record_cycle_error(summary, incident_id or job_id, exc)
             return
@@ -1268,7 +1781,10 @@ class TriageWorker:
         reason = f"Job 动作 {action} 被本地策略拒绝: {error.get('message', '')}"
         self._escalate_incident(incident_id, reason=reason, summary=summary)
 
-    def _resume_pending(self, summary: dict[str, Any]) -> None:
+    def _resume_pending(
+        self, summary: dict[str, Any], current: datetime | None = None
+    ) -> None:
+        current = as_utc(current or utcnow())
         for state in self.state.pending():
             stage = state.get("stage")
             try:
@@ -1276,7 +1792,13 @@ class TriageWorker:
                     incident = self.api.get_incident(state["incident_id"])
                     status = str(incident.get("status") or "")
                     if status in {"RECEIVED", "AI_ANALYZING"}:
-                        if self._is_recent(incident, utcnow()):
+                        if not self._is_recent(incident, current):
+                            self._escalate_incident(
+                                state["incident_id"],
+                                reason="Incident 超出自动分诊时间窗，需要人工处理",
+                                summary=summary,
+                            )
+                        elif self._retry_due(state, current):
                             self._diagnose_incident(incident, summary)
                     elif status == "AWAITING_HUMAN":
                         pending = self._set_state(
@@ -1313,9 +1835,10 @@ class TriageWorker:
             "awaiting_human": 0,
             "escalated": 0,
             "notified": 0,
+            "retrying": 0,
             "errors": [],
         }
-        self._resume_pending(summary)
+        self._resume_pending(summary, current)
         self._process_jobs(summary)
         seen: set[str] = set()
         for status in CYCLE_STATUSES:
@@ -1335,6 +1858,12 @@ class TriageWorker:
                 if not self._is_recent(incident, current):
                     continue
                 state = self.state.get(incident_id)
+                if (
+                    state is not None
+                    and state.get("stage") == "diagnosing"
+                    and not self._retry_due(state, current)
+                ):
+                    continue
                 if state is not None and state.get("stage") in {
                     "done",
                     "auto_execute",
@@ -1344,6 +1873,7 @@ class TriageWorker:
                     continue
                 self._diagnose_incident(incident, summary)
         self._process_jobs(summary)
+        self._process_recovery_feedback(summary)
         return summary
 
 

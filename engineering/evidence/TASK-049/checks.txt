@@ -1,0 +1,19 @@
+TASK-049 / CHANGE-049 local-only
+cwd /mnt/data/Projects/Systems/03_aiops
+UTC start | UTC finish | command | actual exit | summary (expected_exit_code=0)
+| 2026-12-26T09:37:53Z | 2026-12-26T09:37:53Z | `python3 /home/lanshi/.agents/skills/btae-coding-agent/scripts/check-docs-links.py docs/plans/TASK-049-incident-handoff.md` | 0 | 通过 |
+| 2026-12-26T09:38:04Z | 2026-12-26T09:38:05Z | `/home/lanshi/.local/bin/epe --root . graph build` | 0 | 已重建 |
+| 2026-12-26T09:38:05Z | 2026-12-26T09:39:30Z | `/home/lanshi/.local/bin/epe --root . verify TASK-049` | 0 | EVIDENCE-02f473eb18114074bb50f256cbb47b81 |
+| 2026-12-26T09:39:47Z | 2026-12-26T09:39:48Z | `/home/lanshi/.local/bin/epe --root . check --task TASK-049` | 1 | 缺可信审批、架构静态分析盲区和三张测试截图超出范围 |
+| 2026-12-26T09:39:48Z | 2026-12-26T09:39:51Z | `/home/lanshi/.local/bin/epe --root . check` | 1 | 全库检查 |
+- error EPE-GATE-APPROVAL: medium 风险任务缺少适用的可信审批: TASK-049
+- error EPE-ARCH-UNKNOWN: 静态依赖存在未解析盲区，不能证明架构完整
+- error EPE-GATE-SCOPE: 实际修改超出 ChangeSet 范围: data/dashboard-browser-incident-task013.png, data/dashboard-browser-machine-task013.png, data/dashboard-browser-users-task017.png
+- error EPE-GATE-DESIGN: 设计门禁未通过
+- error EPE-GATE-ARCH: 架构门禁未通过
+- error EPE-GATE-SCOPE: 实际修改超出 ChangeSet 范围
+- error EPE-ARCH-UNKNOWN: 静态依赖存在未解析盲区，不能证明架构完整
+- error EPE-GATE-ARCH: 架构门禁未通过
+50a56f7c46bf48deda32b46771b5073e64301cfd122f208a496a0462ccba0a61  engineering/evidence/TASK-049/desktop.png
+fe43ce3e23d9e43b5ab893e641a2330f141b562df8119f5b665a0297d1dac444  engineering/evidence/TASK-049/mobile.png
+3acee5aea23be8324e896a2ca039ee024bcdc02737efd17f891582699e61a6f4  engineering/evidence/TASK-049/pytest.log

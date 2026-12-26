@@ -59,7 +59,7 @@ def test_task_status_metadata_uses_allowed_values():
         if frontmatter["design_status"] == "approved":
             approved_count += 1
     assert draft_count == 0
-    assert approved_count == 44
+    assert approved_count == 46
 
 
 def test_stage5_audit_register_records_owner_approval():

@@ -19,7 +19,7 @@ certificates or secret stores still require explicit authorization under
 | AI diagnosis adapters | `src/aiops/infrastructure/integrations/ai/` | Redacted context, OpenResponses or local dsh-pi subprocess, schema and local risk policy |
 | Approval integration | `src/aiops/infrastructure/integrations/approvals/` | notification-hub payload, callback normalization |
 | StackStorm packs | `stackstorm/packs/aiops`, `stackstorm/packs/ops_ai` | Rules, actions and Orquesta workflows |
-| Dashboard | `dashboard/`, served at `/dashboard/` | Multi-page static app: login, incidents list/detail, machines list/detail, users, audit; clean detail routes |
+| Dashboard | `dashboard/`, served at `/dashboard/` | Multi-page static app: login, data overview, incidents list/detail, machines list/detail, users, audit; clean detail routes |
 | Platform jobs/watchdog | `src/aiops/application/jobs.py`, `src/aiops/application/watchdog.py`, `src/aiops/application/runbook.py`, `src/aiops/application/maintenance.py` | Lease-based Job dispatch/claim, deterministic Runbook routing, maintenance windows, offline/approval/stalled watchdog |
 | Lifecycle modules | `src/aiops/application/automation.py`, `src/aiops/application/catalog.py`, `src/aiops/application/changes.py`, `src/aiops/application/knowledge.py`, `src/aiops/application/secrets.py`, `src/aiops/infrastructure/integrations/ai/context_collector.py` | Cron schedules + canary batch rollouts, asset/service catalog & drift, change tracking + rollback metadata, postmortems/KB, secret-reference metadata + break-glass audit, read-only diagnostic context collector |
 | Realtime/telemetry | `src/aiops/application/stream.py`, `src/aiops/application/jobs.py`, Dashboard SSE | SSE event stream (`incident_event`/`job`/`job_log`), Job execution log API, detection/close/AI-suggestion histograms and token/fallback telemetry |
@@ -95,6 +95,7 @@ evidence.
 | `AIOPS_TRIAGE_API_URL` | Host auto-triage worker | Incident API base URL (falls back to `AIOPS_API_URL` / `AIOPS_INCIDENT_API_URL`) |
 | `AIOPS_TRIAGE_POLL_INTERVAL_SECONDS` / `AIOPS_TRIAGE_MAX_AGE_SECONDS` | Host auto-triage worker | Poll interval (default 15s, min 0.5s) and max age for automatic pickup (default 3600s, min 60s) |
 | `AIOPS_TRIAGE_STATE_DB` | Host auto-triage worker | Local SQLite state for idempotent stages and notification retries (default: `triage_state.db` under the repository `data/` directory) |
+| `AIOPS_TRIAGE_QUOTA_RETRY_MAX_ATTEMPTS` / `AIOPS_TRIAGE_QUOTA_RETRY_BASE_SECONDS` / `AIOPS_TRIAGE_QUOTA_RETRY_MAX_SECONDS` | Host auto-triage worker | Bounded exponential backoff for model quota/rate-limit failures before escalating to human (defaults: 4 consecutive failed attempts, 300s base delay, 1800s cap) |
 | `AIOPS_TRIAGE_NOTIFICATION_CHANNEL` | Host auto-triage worker | Escalation/approval channel, e.g. `feishu`; falls back to `AIOPS_NOTIFICATION_CHANNEL` |
 | `AIOPS_TRIAGE_EXECUTE_ACTIONS` | Host auto-triage worker | Allow policy-approved low-risk remediation through the Action Wrapper; default `true` |
 | `AIOPS_TRIAGE_MACHINE_ID` | Host auto-triage worker | Machine this worker claims Jobs for (falls back to `AIOPS_MACHINE_ID`); approval/runbook/AI remediation Jobs are only pulled when set |
@@ -177,6 +178,7 @@ Dashboard routes are intentionally split per view:
 | Route | View |
 | --- | --- |
 | `/dashboard/` | Administrator password login; authenticated visitors go to incidents |
+| `/dashboard/overview/` | Data overview: operations health, performance/resources, machine and AI Agent usage |
 | `/dashboard/incidents/` | Incident list and filters |
 | `/dashboard/incidents/{incident_id}` | Incident alert/log payload, timeline, approvals, AI/resolution and handling forms |
 | `/dashboard/machines/` | Machine list and registration |
@@ -187,6 +189,17 @@ Dashboard routes are intentionally split per view:
 Notification links use `/dashboard/incidents/{incident_id}`. Legacy
 `/dashboard/#incident/{incident_id}` links redirect through the login page to
 the same detail route after authentication.
+
+The data overview page reads `GET /api/v1/dashboard/overview` (authenticated,
+respecting the caller's `machine_scope`). It aggregates persisted incident
+status/trends, pending/expired approvals, machine heartbeat/inventory/runtime
+and secret-scan findings, job status/source counts, recorded AI diagnosis
+events (provider/agent, action, risk, approval outcomes), and P95 latency for
+AI diagnosis, job execution, approval wait, alert detection, job queue wait and
+incident close. The resource cards report the API process RSS, accumulated CPU
+time, uptime and database `SELECT 1` health; they do not report host CPU/disk
+metrics. The Dashboard shell refreshes the page on SSE events and the page has
+an explicit refresh button.
 
 Optional Dashboard browser E2E coverage starts its own temporary API/SQLite
 database with a configured administrator hash, seeds a synthetic machine report
@@ -910,8 +923,15 @@ dsh-pi runtime or credentials into the Railway control-plane container:
    `AIOPS_DSH_PI_PROVIDER`/`AIOPS_DSH_PI_MODEL`, then each
    `AIOPS_DSH_PI_FALLBACK_MODELS` `provider:model` entry. An upstream
    error/quota exhaustion, invocation timeout, invalid output or invalid
-   response moves to the next route; if every route fails, the last error is
-   kept for escalation. Each attempt uses a fresh harness for its route, and
+   response moves to the next route; the SDK turn/end failure is classified
+   (quota/rate-limit vs generic upstream error) and surfaced in the escalation
+   reason. If every route fails due to quota exhaustion or rate limiting, the
+   Incident stays in `AI_ANALYZING` and the Worker retries it with bounded
+   exponential backoff (`AIOPS_TRIAGE_QUOTA_RETRY_BASE_SECONDS`, doubling per
+   consecutive failure up to `AIOPS_TRIAGE_QUOTA_RETRY_MAX_SECONDS`). After
+   `AIOPS_TRIAGE_QUOTA_RETRY_MAX_ATTEMPTS` consecutive quota failures the
+   Worker escalates to human once; other failures escalate immediately. Each
+   attempt uses a fresh harness for its route and closes failed harnesses, and
    the final output still passes the same strict schema and local policy.
 3. If the local policy says `auto_executable` and the proposed action is a
    non-read-only remediation (not `notify.send`) with schema-valid parameters,
@@ -997,7 +1017,7 @@ Behavior and safety:
   Verification Token and optional `X-Lark-Signature` (when Encrypt Key is
   configured), decrypts `{"encrypt": ...}` events, and ignores non-group,
   non-text, non-user, unmentioned, non-allowlisted, or empty messages.
-- A valid message creates one `source=feishu` Incident
+- A new top-level request without an incident reference creates one `source=feishu` Incident
   (`alert.kind=feishu_operator_request`, with the stripped message text and
   Feishu metadata) using `AIOPS_FEISHU_DEFAULT_TARGET` / `SERVICE` /
   `SEVERITY`; the existing host auto-triage Worker then picks up the new
@@ -1015,6 +1035,39 @@ Behavior and safety:
 - Keep the Feishu App Secret, Verification Token and Encrypt Key in Railway
   service variables/secret manager; never commit them. Rotate the App Secret
   if it was shared in chat or logs.
+
+### Continue an incident in Feishu
+
+Deploy the API before the triage Worker. Configure the same operations group
+as `AIOPS_FEISHU_APPROVAL_CHAT_ID` on both services, include it in
+`AIOPS_FEISHU_ALLOWED_CHAT_IDS`, and list the operators in
+`AIOPS_FEISHU_ALLOWED_OPEN_IDS`. Enable `AIOPS_FEISHU_APPROVAL_CARDS_ENABLED`
+on the Worker and configure the bot credentials there as well. Keep the bot
+and machine alerts in that group. The Worker uses its existing service token
+to register the message ID of a delivered diagnosis or approval card.
+
+1. Reply to the card and use a real bot mention, for example
+   `@运维机器人 先查最近发布和错误日志，暂不重启`. If the message could
+   not be linked, start a new group message with the actual incident ID,
+   for example `@运维机器人 INC-2026-0123456789 对比上次发布前后的错误率`.
+2. Reply to a linked message and mention the bot again to follow up.
+   The bot acknowledges receipt. The next diagnosis or decision card goes to
+   the configured group. The model receives up to five previous redacted
+   rounds, subject to the existing input limits. A prompt supersedes pending
+   approvals. It cannot cancel an already dispatched job.
+3. Check the proposed action and use the current card to approve or reject
+   it. Text saying “批准” is guidance only. A successful approval queues a
+   job. Wait for the separate result card before treating the job as complete.
+4. A green result requires an explicit healthy result and automatic closure.
+   An orange completion message means the action succeeded without independent
+   health evidence. Verify the service before declaring recovery.
+
+The triage Worker stores pending and sent feedback in a local SQLite file
+beside `AIOPS_TRIAGE_STATE_DB`, with the suffix `.feedback`. Persist this file
+across restarts. A notification retry does not execute the job again.
+Outside card mode the Worker uses notification-hub for completion messages.
+The feedback path covers jobs completed by this Worker. Other executors
+and manual closures do not produce these cards.
 
 ## Observability
 

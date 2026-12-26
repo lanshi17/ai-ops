@@ -1,0 +1,9 @@
+TASK-050 CHANGE-050 local-only
+cwd /mnt/data/Projects/Systems/03_aiops
+UTC start | UTC finish | command | actual exit | summary (expected_exit_code=0)
+| 2026-12-26T10:58:58Z | 2026-12-26T10:58:58Z | `python3 /home/lanshi/.agents/skills/btae-coding-agent/scripts/check-docs-links.py SPEC.md docs/operations.md docs/plans/TASK-050-feishu-incident-conversation.md` | 0 | 三份文档通过 |
+| 2026-12-26T10:58:58Z | 2026-12-26T10:58:59Z | `/home/lanshi/.local/bin/epe --root . graph build` | 0 | 图已重建 |
+| 2026-12-26T10:58:59Z | 2026-12-26T11:00:37Z | `/home/lanshi/.local/bin/epe --root . verify TASK-050` | 0 | 通过 EVIDENCE-387afe76c33a448aad71f60c7f5718da |
+| 2026-12-26T11:00:51Z | 2026-12-26T11:00:51Z | `/home/lanshi/.local/bin/epe --root . check --task TASK-050` | 1 | 缺可信审批、架构依赖未完全解析 |
+| 2026-12-26T11:00:51Z | 2026-12-26T11:00:55Z | /home/lanshi/.local/bin/epe --root . check | 1 | 静态架构依赖未完全解析 |
+5ad86528dadc08118387f8af6ac4b4f11005cd424470ddb1a08660b02d0eef25  engineering/evidence/TASK-050/pytest.log

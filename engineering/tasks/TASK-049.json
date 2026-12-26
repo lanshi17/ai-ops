@@ -1,0 +1,21 @@
+{
+  "acceptance": [
+    "AC-50 展示当前诊断、风险、审批决策",
+    "AC-51 提示词交接和重分析状态可见"
+  ],
+  "changeset": "CHANGE-049",
+  "id": "TASK-049",
+  "objective": "从事件通知进入同一事件，直接审批或指导 Agent 继续排查。",
+  "revision": 1,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "planned",
+  "target_entities": [
+    "MOD-INCIDENT",
+    "MOD-DASHBOARD",
+    "MOD-CORE",
+    "SPEC-001",
+    "TASK-049"
+  ],
+  "type": "feature"
+}

@@ -23,7 +23,13 @@ from aiops.infrastructure.integrations.approvals.notification import dashboard_i
 from aiops.infrastructure.config import Settings
 from aiops.domain.errors import ApiError
 from aiops.infrastructure.persistence.models import FeishuMessageReceipt
-from aiops.contracts.schemas import ALLOWED_SEVERITIES, ApproveRequest, IncidentCreate, RejectRequest
+from aiops.contracts.schemas import (
+    ALLOWED_SEVERITIES,
+    ApproveRequest,
+    IncidentCreate,
+    RejectRequest,
+    TriageGuidanceRequest,
+)
 from aiops.infrastructure.security import constant_time_equal, isoformat_z, redact_text, utcnow
 from aiops.application.services.service import IncidentService
 
@@ -31,6 +37,7 @@ logger = logging.getLogger("aiops.feishu")
 
 MAX_MESSAGE_CHARS = 2000
 _MENTION_KEY_RE = re.compile(r"@_user_\d+")
+_INCIDENT_REF_RE = re.compile(r"^INC-\S*")
 
 
 class FeishuVerificationError(FeishuError):
@@ -237,6 +244,8 @@ def normalize_feishu_message(
         "sender_name": str(sender.get("name") or "")[:128] or None,
         "text": text,
         "message_create_time": str(message.get("create_time") or "")[:32] or None,
+        "root_id": str(message.get("root_id") or "").strip()[:128] or None,
+        "parent_id": str(message.get("parent_id") or "").strip()[:128] or None,
     }, ""
 
 
@@ -253,11 +262,6 @@ def normalize_feishu_card_action(
             else ""
         )
         context = event.get("context") if isinstance(event.get("context"), Mapping) else {}
-        chat_id = (
-            context.get("chat_id")
-            or event.get("open_chat_id")
-            or event.get("chat_id")
-        )
         action = event.get("action")
         message_id = (
             context.get("open_message_id")
@@ -274,11 +278,23 @@ def normalize_feishu_card_action(
         operator = event.get("operator") if isinstance(event.get("operator"), Mapping) else {}
         operator_open_id = operator.get("open_id") or event.get("open_id")
         context = event.get("context") if isinstance(event.get("context"), Mapping) else {}
-        chat_id = context.get("chat_id") or event.get("chat_id")
         action = event.get("action")
         message_id = context.get("open_message_id") or event.get("message_id")
     else:
         return None, "not_a_card_action"
+    chat_ids = {
+        str(value).strip()
+        for value in (
+            context.get("chat_id"),
+            context.get("open_chat_id"),
+            event.get("open_chat_id"),
+            event.get("chat_id"),
+        )
+        if str(value or "").strip()
+    }
+    if len(chat_ids) > 1:
+        return None, "conflicting_chat_id"
+    chat_id = next(iter(chat_ids), None)
     if not isinstance(action, Mapping) or not isinstance(action.get("value"), Mapping):
         return None, "missing_card_action_value"
     value = action.get("value")
@@ -300,6 +316,9 @@ def normalize_feishu_card_action(
         return None, "allowlist_not_configured"
     if chat_allow and str(chat_id or "") not in chat_allow:
         return None, "chat_not_allowed"
+    approval_chat = str(settings.feishu_approval_chat_id or "").strip()
+    if approval_chat and str(chat_id or "") != approval_chat:
+        return None, "chat_not_allowed"
     if user_allow and str(operator_open_id or "") not in user_allow:
         return None, "sender_not_allowed"
     if not operator_open_id:
@@ -320,8 +339,185 @@ def build_reply_text(incident_id: str, dashboard_url: str) -> str:
     link = dashboard_incident_url(dashboard_url, incident_id)
     return (
         f"已创建 Incident {incident_id}，dsh-pi 自动分诊已开始。\n"
-        f"处理链接：{link}"
+        f"处理链接：{link}\n"
+        f"继续追问（可复制）：@机器人 {incident_id} <提示词>\n"
+        "发送提示词会让 dsh-pi 重新分析并替代当前待审批方案，不代表批准。"
     )
+
+
+def build_guidance_reply_text(incident_id: str, dashboard_url: str) -> str:
+    link = dashboard_incident_url(dashboard_url, incident_id)
+    return (
+        f"已记录 Incident {incident_id} 的继续排查提示，dsh-pi 将重新分析。\n"
+        f"处理链接：{link}\n"
+        f"继续追问（可复制）：@机器人 {incident_id} <提示词>，"
+        "或在本话题内 @机器人 <提示词>\n"
+        "发送提示词会替代当前待审批方案，不代表批准。"
+    )
+
+
+_GUIDANCE_ERROR_REASONS = {
+    "INCIDENT_NOT_FOUND": "invalid_incident_reference",
+    "INCIDENT_ALREADY_CLOSED": "incident_closed",
+    "INVALID_STATE_TRANSITION": "incident_not_active",
+    "VALIDATION_ERROR": "invalid_guidance",
+    "IDEMPOTENCY_CONFLICT": "idempotency_conflict",
+}
+
+
+def _guidance_request_id(message_id: str) -> str:
+    request_id = f"feishu-guidance:{message_id}"
+    if len(request_id) <= 128:
+        return request_id
+    digest = hashlib.sha256(message_id.encode("utf-8")).hexdigest()[:48]
+    return f"feishu-guidance:{digest}"
+
+
+def _thread_incident(
+    session: Session, chat_id: str, root_id: str | None, parent_id: str | None
+) -> tuple[str | None, str]:
+    refs: list[str] = []
+    for ref in (root_id, parent_id):
+        if ref and ref not in refs:
+            refs.append(ref)
+    if not refs:
+        return None, ""
+    incidents: set[str] = set()
+    for ref in refs:
+        receipt = session.get(FeishuMessageReceipt, ref)
+        if receipt is None:
+            continue
+        if (receipt.chat_id or "") != chat_id:
+            return None, "thread_chat_mismatch"
+        if not receipt.incident_id:
+            return None, "thread_not_bound"
+        incidents.add(receipt.incident_id)
+    if not incidents:
+        return None, "unknown_thread_reply"
+    if len(incidents) > 1:
+        return None, "conflicting_incident_association"
+    return next(iter(incidents)), ""
+
+
+def _guidance_rejection(
+    incident_service: IncidentService,
+    incident_id: str,
+    chat_id: str,
+    settings: Settings,
+    sender_open_id: str,
+) -> str:
+    try:
+        incident = incident_service.get_incident(incident_id)
+    except ApiError as exc:
+        if exc.code == "INCIDENT_NOT_FOUND":
+            return "invalid_incident_reference"
+        return "incident_lookup_failed"
+    status = str(incident.get("status") or "")
+    if status == "CLOSED":
+        return "incident_closed"
+    if status == "SUPPRESSED":
+        return "incident_not_active"
+    alert = incident.get("alert") if isinstance(incident.get("alert"), dict) else {}
+    origin_chat = str(alert.get("feishu_chat_id") or "").strip()
+    if str(incident.get("source") or "") == "feishu":
+        if not origin_chat or origin_chat != chat_id:
+            return "feishu_origin_chat_mismatch"
+        return ""
+    if origin_chat and origin_chat != chat_id:
+        return "feishu_origin_chat_mismatch"
+    approval_chat = str(settings.feishu_approval_chat_id or "").strip()
+    if not approval_chat or chat_id != approval_chat:
+        return "chat_not_allowed"
+    chat_allow = set(settings.feishu_allowed_chat_ids)
+    if chat_allow and chat_id not in chat_allow:
+        return "chat_not_allowed"
+    user_allow = set(settings.feishu_allowed_open_ids)
+    if not user_allow:
+        return "allowlist_not_configured"
+    if sender_open_id not in user_allow:
+        return "sender_not_allowed"
+    return ""
+
+
+def _handle_feishu_guidance(
+    message: Mapping[str, Any],
+    envelope: Mapping[str, Any],
+    settings: Settings,
+    session: Session,
+    incident_service: IncidentService,
+    reply_client: FeishuClient | Any | None,
+    incident_id: str,
+    guidance_text: str,
+) -> dict[str, Any]:
+    message_id = str(message["message_id"])
+    request_id = _guidance_request_id(message_id)
+    operator = f"feishu:{message['sender_open_id']}"[:128]
+    try:
+        response = incident_service.provide_triage_guidance(
+            incident_id,
+            TriageGuidanceRequest(
+                request_id=request_id,
+                operator=operator,
+                guidance=guidance_text,
+            ),
+        )
+    except (ApiError, ValueError) as exc:
+        if isinstance(exc, ValueError):
+            reason = "invalid_guidance"
+        else:
+            reason = _GUIDANCE_ERROR_REASONS.get(exc.code, "guidance_rejected")
+        return {"ok": True, "ignored": reason}
+
+    now = utcnow()
+    receipt = FeishuMessageReceipt(
+        message_id=message_id,
+        event_id=str(envelope.get("event_id") or "")[:128] or None,
+        chat_id=message["chat_id"],
+        sender_open_id=message["sender_open_id"],
+        incident_id=incident_id,
+        created_at=now,
+    )
+    try:
+        session.add(receipt)
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        existing = session.get(FeishuMessageReceipt, message_id)
+        return {
+            "ok": True,
+            "duplicate": True,
+            "incident_id": (
+                existing.incident_id
+                if existing is not None and existing.incident_id
+                else incident_id
+            ),
+            "replied": False,
+        }
+    result: dict[str, Any] = {
+        "ok": True,
+        "duplicate": bool(response.get("idempotent")),
+        "incident_id": incident_id,
+        "guidance": True,
+        "replied": False,
+    }
+    if reply_client is not None:
+        try:
+            reply_id = reply_client.reply_text(
+                message_id,
+                build_guidance_reply_text(incident_id, settings.dashboard_url),
+            )
+            result["replied"] = True
+            if reply_id:
+                result["reply_message_id"] = reply_id
+        except Exception as exc:  # noqa: BLE001 - guidance must not be rolled back
+            error = redact_text(f"{type(exc).__name__}: {exc}", max_length=300)
+            logger.warning(
+                "feishu guidance reply failed incident=%s error=%s",
+                incident_id,
+                error,
+            )
+            result["reply_error"] = error
+    return result
 
 
 def reply_client_from_settings(settings: Settings) -> FeishuClient | None:
@@ -353,6 +549,47 @@ def handle_feishu_message(
             "incident_id": existing.incident_id,
             "replied": False,
         }
+
+    bound_incident, thread_error = _thread_incident(
+        session,
+        message["chat_id"],
+        message.get("root_id"),
+        message.get("parent_id"),
+    )
+    if thread_error:
+        return {"ok": True, "ignored": thread_error}
+    ref_match = _INCIDENT_REF_RE.match(message["text"])
+    ref_incident = ref_match.group(0) if ref_match is not None else None
+    guidance_text = (
+        message["text"][ref_match.end() :].strip()
+        if ref_match is not None
+        else message["text"]
+    )
+    if ref_incident is not None and bound_incident and ref_incident != bound_incident:
+        return {"ok": True, "ignored": "conflicting_incident_association"}
+    guidance_incident = ref_incident or bound_incident
+    if guidance_incident is not None:
+        if not guidance_text:
+            return {"ok": True, "ignored": "empty_guidance"}
+        rejection = _guidance_rejection(
+            incident_service,
+            guidance_incident,
+            message["chat_id"],
+            settings,
+            message["sender_open_id"],
+        )
+        if rejection:
+            return {"ok": True, "ignored": rejection}
+        return _handle_feishu_guidance(
+            message,
+            envelope,
+            settings,
+            session,
+            incident_service,
+            reply_client,
+            guidance_incident,
+            guidance_text,
+        )
 
     severity = (settings.feishu_default_severity or "medium").strip().lower()
     if severity not in ALLOWED_SEVERITIES:

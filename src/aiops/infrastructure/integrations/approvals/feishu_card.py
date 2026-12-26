@@ -38,6 +38,9 @@ def build_approval_card(
             f"**参数摘要**: `{params_hash[:80]}`",
             f"**AI 诊断摘要**: {summary}",
             f"**审批过期时间**: {approval.get('expires_at') or '-'}",
+            f"**继续追问（可复制）**: @机器人 {incident_id} <提示词>，"
+            "或直接回复本话题 @机器人 <提示词>",
+            "发送提示词会让 dsh-pi 重新分析并替代当前待审批方案，不代表批准。",
         ]
     )
     base_value = {

@@ -1,0 +1,18 @@
+schema_version: 1
+id: TASK-050
+type: feature
+objective: 飞书多轮事件对话、卡片审批与自动处置反馈
+acceptance:
+- "AC-52 安全关联追问和审批"
+- "AC-53 对话上下文和迟到响应隔离"
+- "AC-54 恢复反馈重试"
+risk: medium
+target_entities:
+- MOD-INCIDENT
+- MOD-DASHBOARD
+- MOD-CORE
+- SPEC-001
+- TASK-050
+changeset: CHANGE-050
+status: planned
+revision: 1

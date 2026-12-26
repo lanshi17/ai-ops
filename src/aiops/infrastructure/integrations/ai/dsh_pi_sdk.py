@@ -18,6 +18,19 @@ from aiops.infrastructure.integrations.ai.dsh_pi import _secret_env_key, build_d
 
 _ENV_LOCK = threading.Lock()
 _FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
+_QUOTA_CODES = frozenset(
+    {"QUOTA", "ACCOUNT_QUOTA", "HTTP_402", "INSUFFICIENT_QUOTA", "BILLING_ERROR"}
+)
+_RATE_LIMIT_CODES = frozenset({"RATE_LIMIT", "HTTP_429"})
+_QUOTA_RE = re.compile(
+    r"quota|billing|credits?|insufficient[_\s-]*(?:balance|credit|quota)|"
+    r"额度|余额不足|欠费",
+    re.IGNORECASE,
+)
+_RATE_LIMIT_RE = re.compile(
+    r"rate[\s_-]*limit|too[\s_-]+many[\s_-]+requests|\b429\b|限流",
+    re.IGNORECASE,
+)
 logger = logging.getLogger("aiops.ai.dsh_pi_sdk")
 
 
@@ -88,6 +101,58 @@ def parse_diagnosis_json(text: str) -> dict[str, Any]:
             start = candidate.find("{", start + 1)
     raise OpenClawError(
         "AI_INVALID_OUTPUT", "dsh-pi SDK output did not contain a JSON object"
+    )
+
+
+def _turn_end_failure(result: Any) -> dict[str, Any] | None:
+    """Return the structured turn/end failure, if the SDK exposes one."""
+
+    events = getattr(result, "events", None)
+    if not isinstance(events, list):
+        return None
+    for event in reversed(events):
+        if not isinstance(event, dict) or event.get("type") != "turn/end":
+            continue
+        data = event.get("data")
+        reason = data.get("reason") if isinstance(data, dict) else None
+        if not isinstance(reason, dict) or reason.get("kind") != "error":
+            continue
+        failure = reason.get("error") or reason.get("failure")
+        if isinstance(failure, dict):
+            return failure
+    return None
+
+
+def _classify_failure(
+    failure: dict[str, Any] | None,
+    *,
+    provider: str,
+    model: str,
+    fallback_message: str,
+) -> OpenClawError:
+    failure = failure or {}
+    code = str(failure.get("code") or "").upper()
+    status = failure.get("status")
+    detail = redact_text(str(failure.get("message") or ""), max_length=300)
+    combined = f"{code} {detail}"
+    if code in _QUOTA_CODES or status == 402 or _QUOTA_RE.search(combined):
+        error_code = "AI_QUOTA_EXHAUSTED"
+        retryable = True
+    elif code in _RATE_LIMIT_CODES or status == 429 or _RATE_LIMIT_RE.search(combined):
+        error_code = "AI_RATE_LIMITED"
+        retryable = True
+    else:
+        error_code = "AI_UPSTREAM_ERROR"
+        retryable = False
+    message = fallback_message
+    details = ": ".join(part for part in (code, detail) if part)
+    if details:
+        message += f": {details}"
+    return OpenClawError(
+        error_code,
+        message,
+        upstream_status=status if isinstance(status, int) else None,
+        retryable=retryable,
     )
 
 
@@ -239,22 +304,48 @@ class DshPiSdkClient:
         except Exception as exc:  # noqa: BLE001 - normalize SDK failures
             self._reset_harness()
             detail = redact_text(str(exc), max_length=300)
-            raise OpenClawError(
-                "AI_UPSTREAM_ERROR",
-                f"dsh-pi SDK invocation failed: {type(exc).__name__}"
-                + (f": {detail}" if detail else ""),
-                retryable=True,
-            ) from exc
+            error = _classify_failure(
+                {"code": type(exc).__name__, "message": detail},
+                provider=self.provider,
+                model=self.model,
+                fallback_message=(
+                    f"dsh-pi SDK invocation failed ({self.provider}/{self.model})"
+                ),
+            )
+            if error.code == "AI_UPSTREAM_ERROR":
+                raise OpenClawError(
+                    "AI_UPSTREAM_ERROR",
+                    f"dsh-pi SDK invocation failed: {type(exc).__name__}"
+                    + (f": {detail}" if detail else ""),
+                    retryable=True,
+                ) from exc
+            raise error from exc
         finally:
             executor.shutdown(wait=False, cancel_futures=True)
 
     def _diagnosis_from_result(self, result: Any) -> dict[str, Any]:
         finish_reason = getattr(result, "finish_reason", None)
         if finish_reason not in (None, "completed"):
+            failure = _turn_end_failure(result)
+            if failure is not None:
+                raise _classify_failure(
+                    failure,
+                    provider=self.provider,
+                    model=self.model,
+                    fallback_message=(
+                        f"dsh-pi SDK turn finished with reason {finish_reason} "
+                        f"({self.provider}/{self.model})"
+                    ),
+                )
+            detail = redact_text(
+                str(getattr(result, "final_response", "") or ""), max_length=300
+            )
             raise OpenClawError(
                 "AI_UPSTREAM_ERROR",
                 f"dsh-pi SDK turn finished with reason {finish_reason} "
-                f"({self.provider}/{self.model})",
+                f"({self.provider}/{self.model})"
+                + (f": {detail}" if detail else ""),
+                retryable=True,
             )
         text = getattr(result, "final_response", "")
         if len(str(text).encode("utf-8")) > self.max_output_bytes:
@@ -284,6 +375,7 @@ class DshPiSdkClient:
                     self.last_usage = _extract_usage(getattr(result, "usage", None))
                     return output
                 except OpenClawError as exc:
+                    self._reset_harness()
                     if index + 1 >= len(self._routes):
                         raise
                     next_provider, next_model = self._routes[index + 1]

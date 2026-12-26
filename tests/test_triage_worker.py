@@ -24,6 +24,7 @@ from aiops.ai.policy import review_ai_output
 from aiops.api import create_app
 from aiops.approvals.notification import (
     NotificationError,
+    build_approval_notification,
     build_triage_escalation_notification,
 )
 from aiops.security import isoformat_z, params_hash, utcnow
@@ -53,6 +54,7 @@ class FakeIncidentApi:
         self.approvals: list[dict[str, Any]] = []
         self.transitions: list[tuple[str, str, str]] = []
         self.diagnoses: list[dict[str, Any]] = []
+        self.guidance_request_ids: list[str] = []
         self.executions: list[dict[str, Any]] = []
         self.health_checks: list[dict[str, Any]] = []
         self.jobs: list[dict[str, Any]] = []
@@ -87,8 +89,9 @@ class FakeIncidentApi:
     def record_diagnosis(self, incident_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         assert incident_id == self.incident["incident_id"]
         assert self.incident["status"] == "AI_ANALYZING"
+        self.guidance_request_ids.append(str(payload.get("guidance_request_id") or ""))
         policy = review_ai_output(
-            payload,
+            {key: value for key, value in payload.items() if key != "guidance_request_id"},
             registry=self.registry,
             settings=self.settings,
             expected_incident_id=incident_id,
@@ -197,7 +200,7 @@ class FakeIncidentApi:
         )
         health = result.get("health_check") if isinstance(result, dict) else None
         if not isinstance(health, dict):
-            health = {"healthy": True}
+            health = {"healthy": True, "source": "action_wrapper"}
         self.record_health_check(
             incident_id,
             {"success": bool(health.get("healthy", True)), "result": health},
@@ -254,7 +257,21 @@ class FakeIncidentApi:
         assert incident_id == self.incident["incident_id"]
         self.health_checks.append(dict(payload))
         if payload["success"]:
+            result = payload.get("result") if isinstance(payload.get("result"), dict) else {}
+            self.incident["resolution"] = {
+                "summary": "health check passed",
+                "manual_close": False,
+                "operator": "system",
+                "health_check": {
+                    "action": self.jobs[-1]["action"] if self.jobs else None,
+                    "success": True,
+                    "result": result,
+                },
+                "resolved_at": isoformat_z(utcnow()),
+            }
             self.incident["status"] = "CLOSED"
+        elif self.incident["status"] == "VERIFYING":
+            self.incident["status"] = "AI_ANALYZING"
         return dict(self.incident)
 
     def close(self) -> None:
@@ -468,8 +485,10 @@ def test_worker_executes_allowed_low_risk_action_and_closes(tmp_path):
     ]
     assert api.executions[0]["success"] is True
     assert api.health_checks[0]["success"] is True
-    assert hub.sent == []
-    assert summary["executed"] == 1 and summary["notified"] == 0
+    assert len(hub.sent) == 1
+    assert api.incident["incident_id"] in hub.sent[0]["content"]
+    assert "恢复" in hub.sent[0]["content"]
+    assert summary["executed"] == 1 and summary["notified"] == 1
     assert stage == "done"
 
 
@@ -537,6 +556,89 @@ def test_worker_escalates_on_dsh_pi_error_without_execution(tmp_path):
     ]
     assert len(escalation_ids) == 2
     assert escalation_ids[0] != escalation_ids[1]
+
+
+def test_worker_retries_quota_failure_with_backoff_then_succeeds(tmp_path):
+    now = utcnow()
+    registry = build_default_registry(make_settings(tmp_path))
+    settings = make_settings(
+        tmp_path,
+        triage_notification_channel="feishu",
+        triage_quota_retry_max_attempts=3,
+        triage_quota_retry_base_seconds=60,
+        triage_quota_retry_max_seconds=300,
+    )
+    incident = _incident(now)
+    api = FakeIncidentApi(registry, settings, incident)
+    dsh = FakeDshClient(error=OpenClawError("AI_QUOTA_EXHAUSTED", "provider quota exhausted"))
+    hub = FakeHub()
+    worker = _worker(
+        tmp_path,
+        registry=registry,
+        settings=settings,
+        api=api,
+        dsh=dsh,
+        wrapper=FakeWrapper(),
+        hub=hub,
+    )
+    try:
+        first = worker.poll_once(now=now)
+        state = worker.state.get(incident["incident_id"])
+        assert api.incident["status"] == "AI_ANALYZING"
+        assert state["stage"] == "diagnosing" and state["attempts"] == 1
+        assert "自动重试" in state["reason"]
+        assert first["retrying"] == 1 and first["escalated"] == 0
+        assert hub.sent == [] and len(dsh.calls) == 1
+
+        not_due = worker.poll_once(now=now + timedelta(seconds=30))
+        assert len(dsh.calls) == 1 and not_due["retrying"] == 0
+
+        dsh.error = None
+        dsh.output = _output(incident["incident_id"])
+        retried = worker.poll_once(now=now + timedelta(seconds=61))
+        assert len(dsh.calls) == 2
+        assert api.incident["status"] == "AWAITING_HUMAN"
+        assert retried["diagnosed"] == 1 and retried["notified"] == 1
+        assert worker.state.get(incident["incident_id"])["stage"] == "done"
+    finally:
+        worker.close()
+
+
+def test_worker_escalates_after_quota_retries_are_exhausted(tmp_path):
+    now = utcnow()
+    registry = build_default_registry(make_settings(tmp_path))
+    settings = make_settings(
+        tmp_path,
+        triage_notification_channel="feishu",
+        triage_quota_retry_max_attempts=2,
+        triage_quota_retry_base_seconds=60,
+        triage_quota_retry_max_seconds=60,
+    )
+    incident = _incident(now)
+    api = FakeIncidentApi(registry, settings, incident)
+    dsh = FakeDshClient(error=OpenClawError("AI_QUOTA_EXHAUSTED", "provider quota exhausted"))
+    hub = FakeHub()
+    worker = _worker(
+        tmp_path,
+        registry=registry,
+        settings=settings,
+        api=api,
+        dsh=dsh,
+        wrapper=FakeWrapper(),
+        hub=hub,
+    )
+    try:
+        first = worker.poll_once(now=now)
+        assert api.incident["status"] == "AI_ANALYZING"
+        assert first["retrying"] == 1 and first["escalated"] == 0
+        second = worker.poll_once(now=now + timedelta(seconds=61))
+        assert api.incident["status"] == "ESCALATED"
+        assert second["retrying"] == 0 and second["escalated"] == 1
+        assert second["notified"] == 1 and len(hub.sent) == 1
+        assert "连续 2 次" in hub.sent[0]["content"]
+        assert worker.state.get(incident["incident_id"])["stage"] == "done"
+    finally:
+        worker.close()
 
 
 def test_worker_skips_non_remediation_actions_and_escalates(tmp_path):
@@ -808,6 +910,53 @@ def test_dsh_pi_sdk_client_raises_last_error_after_all_routes_fail():
         client.close()
 
 
+def test_dsh_pi_sdk_client_classifies_quota_turn_failure():
+    closed: list[tuple[str, str]] = []
+
+    class QuotaHarness:
+        def run(self, _prompt: str) -> SimpleNamespace:
+            return SimpleNamespace(
+                final_response="",
+                finish_reason="error",
+                events=[
+                    {
+                        "type": "turn/end",
+                        "data": {
+                            "turn": 1,
+                            "reason": {
+                                "kind": "error",
+                                "error": {
+                                    "code": "QUOTA",
+                                    "message": "provider quota exhausted",
+                                    "status": 402,
+                                },
+                            },
+                        },
+                    }
+                ],
+            )
+
+        def close(self) -> None:
+            closed.append(("quota-provider", "quota-model"))
+
+    client = DshPiSdkClient(
+        dsh_home="/tmp/dsh-home",
+        provider="quota-provider",
+        model="quota-model",
+        harness_factory=lambda _client: QuotaHarness(),
+    )
+    try:
+        with pytest.raises(OpenClawError) as exc_info:
+            client.request_diagnosis({"incident_id": "INC-2026-SDK-QUOTA"})
+        assert exc_info.value.code == "AI_QUOTA_EXHAUSTED"
+        assert "QUOTA" in exc_info.value.message
+        assert "provider quota exhausted" in exc_info.value.message
+        assert "quota-provider/quota-model" in exc_info.value.message
+        assert closed == [("quota-provider", "quota-model")]
+    finally:
+        client.close()
+
+
 def test_dsh_pi_sdk_client_falls_back_when_route_start_fails():
     output = _output("INC-2026-SDK-START-FALLBACK")
     created: list[tuple[str, str]] = []
@@ -956,6 +1105,47 @@ def test_triage_escalation_payload_is_generic_and_redacts_secrets():
     assert "supersecretvalue" not in json.dumps(payload)
 
 
+def test_notifications_guide_same_incident_approval_or_prompt_and_supersede_warning():
+    incident = _incident(utcnow())
+    approval = {
+        "approval_id": "apr-triage-prompt-1",
+        "approved_action": "service.restart",
+        "approved_params_hash": params_hash({"service": "payments"}),
+        "expires_at": "2026-12-26T12:15:00Z",
+    }
+    approval_payload = build_approval_notification(
+        incident,
+        approval,
+        dashboard_url="https://aiops.example.invalid/dashboard/",
+        channel="feishu",
+        include_actions=False,
+    )
+    approval_content = approval_payload["content"]
+    link = "https://aiops.example.invalid/dashboard/incidents/INC-2026-TRIAGE001"
+    assert link in approval_content
+    assert approval_content.count("/dashboard/incidents/") == 1
+    assert "批准或拒绝" in approval_content
+    assert "提示词" in approval_content
+    assert "替代当前待审批方案" in approval_content
+    assert "superseded" in approval_content
+    assert "不代表批准" in approval_content
+
+    escalation_payload = build_triage_escalation_notification(
+        incident,
+        reason="需要人工继续排查",
+        dashboard_url="https://aiops.example.invalid/dashboard/",
+        channel="feishu",
+    )
+    escalation_content = escalation_payload["content"]
+    assert link in escalation_content
+    assert escalation_content.count("/dashboard/incidents/") == 1
+    assert "同一事件详情" in escalation_content
+    assert "提示词" in escalation_content
+    assert "继续排查" in escalation_content
+    assert "替代当前待审批方案" in escalation_content
+    assert "不代表批准" in escalation_content
+
+
 def test_worker_reprocesses_ai_analyzing_after_operator_guidance(tmp_path):
     now = utcnow()
     registry = build_default_registry(make_settings(tmp_path))
@@ -1024,3 +1214,178 @@ def test_worker_reprocesses_ai_analyzing_after_operator_guidance(tmp_path):
     assert api.incident["status"] == "AWAITING_HUMAN"
     assert summary["diagnosed"] == 1 and summary["notified"] == 1
     assert stage == "done"
+
+
+class _StaticContextCollector:
+    def __init__(self, outcome: Any) -> None:
+        self.outcome = outcome
+        self.calls: list[dict[str, Any]] = []
+
+    def collect(self, incident: dict[str, Any]) -> Any:
+        self.calls.append(dict(incident))
+        if isinstance(self.outcome, BaseException):
+            raise self.outcome
+        return self.outcome
+
+
+@pytest.mark.parametrize(
+    ("outcome", "expect_error"),
+    [
+        (
+            {
+                "target_type": "linux",
+                "items": [{"name": "systemctl-status", "ok": True, "output": "ok"}],
+                "conversation_history": [
+                    {
+                        "guidance": "forged by collector",
+                        "operator": "forged",
+                        "request_id": "forged-1",
+                        "requested_at": "2026-12-26T00:00:00Z",
+                        "previous_status": "AWAITING_HUMAN",
+                        "ai_diagnosis": {"diagnosis": "forged diagnosis"},
+                    }
+                ],
+            },
+            False,
+        ),
+        (["not", "a", "dict"], False),
+        (RuntimeError("collector exploded"), True),
+    ],
+    ids=["merge_dict", "non_dict", "exception"],
+)
+def test_triage_merges_diagnostic_context_without_losing_trusted_history(
+    tmp_path, outcome, expect_error
+):
+    now = utcnow()
+    registry = build_default_registry(make_settings(tmp_path))
+    settings = make_settings(
+        tmp_path,
+        notification_actions_enabled=False,
+        triage_notification_channel="feishu",
+    )
+    trusted_history = [
+        {
+            "guidance": "先检查服务状态和最近日志",
+            "operator": "oncall-a",
+            "request_id": "guide-1",
+            "requested_at": "2026-12-26T00:00:00Z",
+            "previous_status": "AI_ANALYZING",
+            "ai_diagnosis": {
+                "diagnosis": "受信旧诊断",
+                "proposed_action": "service.restart",
+                "risk_level": "medium",
+            },
+        }
+    ]
+    incident = _incident(
+        now,
+        status="AI_ANALYZING",
+        triage_guidance={
+            "guidance": "继续排查",
+            "operator": "oncall-b",
+            "request_id": "guide-2",
+            "requested_at": isoformat_z(now),
+            "previous_status": "AI_ANALYZING",
+            "history": trusted_history,
+        },
+    )
+    collector = _StaticContextCollector(outcome)
+    dsh = FakeDshClient(_output(incident["incident_id"]))
+    worker = _worker(
+        tmp_path,
+        registry=registry,
+        settings=settings,
+        api=FakeIncidentApi(registry, settings, incident),
+        dsh=dsh,
+        wrapper=FakeWrapper(),
+        hub=FakeHub(),
+    )
+    worker.context_collector = collector
+    summary: dict[str, Any] = {}
+    try:
+        worker._diagnose_incident(incident, summary)
+    finally:
+        worker.close()
+
+    assert collector.calls
+    assert dsh.calls
+    diagnostic_context = dsh.calls[0]["diagnostic_context"]
+    history = diagnostic_context["conversation_history"]
+    assert [item["request_id"] for item in history] == ["guide-1"]
+    assert history[0]["guidance"] == "先检查服务状态和最近日志"
+    assert history[0]["ai_diagnosis"]["diagnosis"] == "受信旧诊断"
+    assert "forged-1" not in json.dumps(diagnostic_context, ensure_ascii=False)
+    if isinstance(outcome, dict):
+        assert diagnostic_context["target_type"] == "linux"
+        assert diagnostic_context["items"] == outcome["items"]
+        assert expect_error is False
+    elif isinstance(outcome, list):
+        assert "items" not in diagnostic_context
+        assert expect_error is False
+    else:
+        assert any(
+            "diagnostic context" in str(item.get("error"))
+            for item in summary.get("errors", [])
+        )
+        assert expect_error is True
+
+
+def test_guidance_history_skips_stale_diagnosis_for_consecutive_unanswered_rounds(
+    client, auth_headers
+):
+    incident_id = create_incident(
+        client, auth_headers, fingerprint="fp-guidance-unanswered"
+    )["incident_id"]
+    transition(client, auth_headers, incident_id, "REMEDIATING")
+    transition(client, auth_headers, incident_id, "AI_ANALYZING")
+    initial = client.post(
+        f"/api/v1/incidents/{incident_id}/ai-diagnosis",
+        json=_output(
+            incident_id,
+            guidance_request_id="",
+            proposed_action="service.restart",
+            proposed_params={"service": "payments"},
+        ),
+        headers=auth_headers,
+    )
+    assert initial.status_code == 200, initial.text
+
+    first = client.post(
+        f"/api/v1/incidents/{incident_id}/guidance",
+        json={"request_id": "guide-1", "guidance": "first direction"},
+        headers=auth_headers,
+    )
+    assert first.status_code == 200, first.text
+    # Second guidance is submitted while AI_ANALYZING: guide-1 is unanswered and
+    # the initial diagnosis on the incident belongs to an earlier round.
+    unanswered = client.post(
+        f"/api/v1/incidents/{incident_id}/guidance",
+        json={"request_id": "guide-2", "guidance": "second direction"},
+        headers=auth_headers,
+    )
+    assert unanswered.status_code == 200, unanswered.text
+    history = unanswered.json()["triage_guidance"]["history"]
+    guide_one = next(item for item in history if item["request_id"] == "guide-1")
+    assert guide_one["ai_diagnosis"] is None
+
+    # Once a genuinely new diagnosis answers guide-2, it is attached to guide-2.
+    answered = client.post(
+        f"/api/v1/incidents/{incident_id}/ai-diagnosis",
+        json=_output(
+            incident_id,
+            guidance_request_id="guide-2",
+            proposed_action="service.status",
+            proposed_params={"service": "payments"},
+        ),
+        headers=auth_headers,
+    )
+    assert answered.status_code == 200, answered.text
+    third = client.post(
+        f"/api/v1/incidents/{incident_id}/guidance",
+        json={"request_id": "guide-3", "guidance": "third direction"},
+        headers=auth_headers,
+    )
+    assert third.status_code == 200, third.text
+    history = third.json()["triage_guidance"]["history"]
+    guide_two = next(item for item in history if item["request_id"] == "guide-2")
+    assert guide_two["ai_diagnosis"]["proposed_action"] == "service.status"

@@ -20,6 +20,7 @@ from aiops.application.identity import Principal
 from aiops.application.jobs import JobService
 from aiops.application.knowledge import KnowledgeService
 from aiops.application.maintenance import MaintenanceWindowService
+from aiops.application.overview import DashboardOverviewService
 from aiops.contracts.schemas import BatchRolloutCreate, BreakGlassCreate, ChangeRecordCreate, JobCancelRequest, JobClaimRequest, JobCompleteRequest, JobCreate, JobFailRequest, JobHeartbeatRequest, JobLogCreate, KnowledgeEntryCreate, MaintenanceWindowCreate, ScheduledOpCreate, SecretReferenceCreate
 from aiops.application.secrets import BreakGlassService, SecretReferenceService
 from aiops.infrastructure.security import parse_datetime
@@ -42,6 +43,20 @@ def build_operations_router(
     _request_id,
 ) -> APIRouter:
     router = APIRouter()
+    # ---------------------------------------------------------------- dashboard overview
+
+    @router.get("/api/v1/dashboard/overview")
+    def dashboard_overview(
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        return DashboardOverviewService(
+            session,
+            request.app.state.settings,
+            started_at=getattr(request.app.state, "started_at", None),
+        ).build(machine_scope=_machine_scope(principal))
+
     # ---------------------------------------------------------------- jobs
 
     @router.post("/api/v1/jobs")

@@ -5,6 +5,84 @@ from __future__ import annotations
 from aiops.application.services.common import hashlib, logging, secrets, uuid, datetime, timedelta, Any, httpx, func, select, update, IntegrityError, Session, ActionRegistry, build_default_registry, PolicyResult, review_ai_output, CallbackEnvelope, Settings, ApiError, JobService, MachineService, Metrics, CallbackDelivery, IdempotencyRecord, Incident, IncidentApproval, IncidentEvent, Job, Machine, MaintenanceWindow, match_runbook_rule, load_runbook_rules, safe_rule_error, validate_runbook_action, AckRequest, ApprovalCreateRequest, ApproveRequest, BindNotificationActionRequest, ExecutionReport, HealthCheckReport, IncidentCreate, RejectRequest, ResolveRequest, TriageGuidanceRequest, TransitionRequest, as_utc, canonical_json, isoformat_z, normalize_params_hash, params_hash, redact_data, redact_text, utcnow, AI_ANALYZING, AWAITING_HUMAN, CLOSED, ESCALATED, FAILED, RECEIVED, REMEDIATING, SUPPRESSED, VERIFYING, is_terminal, validate_transition, UNBOUND_PARAMS_HASH, DEFAULT_APPROVAL_TTL, ACTIVE_INCIDENT_STATUSES, logger, STAGE_BY_STATUS, _json_safe
 
 
+MAX_GUIDANCE_HISTORY_ROUNDS = 5
+
+
+def _bounded_redaction(value: Any, limit: int) -> Any:
+    if value is None:
+        return ""
+    if isinstance(value, (dict, list)):
+        return redact_data(value, max_string=limit, max_items=50)
+    return redact_text(str(value), max_length=limit) or ""
+
+
+def _diagnosis_snapshot(diagnosis: Any) -> dict[str, Any] | None:
+    if not isinstance(diagnosis, dict):
+        return None
+    snapshot: dict[str, Any] = {}
+    for key in ("diagnosis", "recommendation", "reasoning_summary"):
+        if diagnosis.get(key) is not None:
+            snapshot[key] = _bounded_redaction(diagnosis.get(key), 1000)
+    for key in ("proposed_action", "risk_level"):
+        if diagnosis.get(key) is not None:
+            snapshot[key] = _bounded_redaction(diagnosis.get(key), 128)
+    confidence = diagnosis.get("confidence")
+    if isinstance(confidence, (int, float)) and not isinstance(confidence, bool):
+        snapshot["confidence"] = confidence
+    return snapshot or None
+
+
+def _guidance_history(
+    previous: Any, diagnosis: Any, previous_status: Any = None
+) -> list[dict[str, Any]]:
+    history: list[dict[str, Any]] = []
+    snapshot = _diagnosis_snapshot(diagnosis)
+    if isinstance(previous, dict):
+        unanswered = (
+            previous_status == AI_ANALYZING
+            if previous_status is not None
+            else previous.get("previous_status") == AI_ANALYZING
+        )
+        answered_snapshot = None if unanswered else snapshot
+        prior = previous.get("history")
+        if isinstance(prior, list):
+            for item in prior[-MAX_GUIDANCE_HISTORY_ROUNDS:]:
+                if not isinstance(item, dict):
+                    continue
+                history.append(
+                    {
+                        "guidance": _bounded_redaction(item.get("guidance", ""), 2000),
+                        "operator": _bounded_redaction(item.get("operator", ""), 128),
+                        "request_id": _bounded_redaction(item.get("request_id", ""), 128),
+                        "requested_at": item.get("requested_at"),
+                        "previous_status": item.get("previous_status"),
+                        "ai_diagnosis": _diagnosis_snapshot(item.get("ai_diagnosis")),
+                    }
+                )
+        history.append(
+            {
+                "guidance": _bounded_redaction(previous.get("guidance", ""), 2000),
+                "operator": _bounded_redaction(previous.get("operator", ""), 128),
+                "request_id": _bounded_redaction(previous.get("request_id", ""), 128),
+                "requested_at": previous.get("requested_at"),
+                "previous_status": previous.get("previous_status"),
+                "ai_diagnosis": answered_snapshot,
+            }
+        )
+    elif snapshot is not None:
+        history.append(
+            {
+                "guidance": "",
+                "operator": "system",
+                "request_id": "",
+                "requested_at": None,
+                "previous_status": None,
+                "ai_diagnosis": snapshot,
+            }
+        )
+    return history[-MAX_GUIDANCE_HISTORY_ROUNDS:]
+
+
 class IncidentExecutionMixin:
     def record_execution(
         self, incident_id: str, request: ExecutionReport
@@ -146,14 +224,38 @@ class IncidentExecutionMixin:
     def record_ai_diagnosis(
         self, incident_id: str, payload: dict[str, Any]
     ) -> dict[str, Any]:
+        body = dict(payload) if isinstance(payload, dict) else {}
+        has_guidance_request_id = "guidance_request_id" in body
+        supplied_guidance_request_id = body.pop("guidance_request_id", None)
         incident = self._get_incident(incident_id)
+        self.session.refresh(incident, with_for_update=True)
+        guidance = (
+            incident.triage_guidance
+            if isinstance(incident.triage_guidance, dict)
+            else None
+        )
+        current_guidance_request_id = (
+            str(guidance.get("request_id") or "") if guidance is not None else ""
+        )
+        if (
+            has_guidance_request_id
+            and supplied_guidance_request_id != current_guidance_request_id
+        ):
+            raise ApiError(
+                "STALE_DIAGNOSIS",
+                "AI diagnosis belongs to a stale guidance round",
+                status_code=409,
+                details={
+                    "current_guidance_request_id": current_guidance_request_id
+                },
+            )
         if incident.status != AI_ANALYZING:
             raise ApiError(
                 "INVALID_STATE_TRANSITION",
                 f"Incident must be AI_ANALYZING to record AI diagnosis, current status is {incident.status}",
             )
         policy: PolicyResult = review_ai_output(
-            payload,
+            body,
             registry=self.registry or build_default_registry(self.settings),
             settings=self.settings,
             expected_incident_id=incident.incident_id,
@@ -260,6 +362,7 @@ class IncidentExecutionMixin:
         if replay is not None:
             return replay[0]
         incident = self._get_incident(incident_id)
+        self.session.refresh(incident, with_for_update=True)
         self._require_not_closed(incident)
         now = utcnow()
         operator = request.operator or "system"
@@ -292,6 +395,9 @@ class IncidentExecutionMixin:
             "request_id": request.request_id,
             "requested_at": isoformat_z(now),
             "previous_status": previous_status,
+            "history": _guidance_history(
+                incident.triage_guidance, incident.ai_diagnosis, previous_status
+            ),
         }
         incident.updated_at = now
         transition_event: IncidentEvent | None = None

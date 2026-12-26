@@ -1,0 +1,22 @@
+{
+  "acceptance": [
+    "AC-48: GET /api/v1/dashboard/overview 未认证被拒绝；认证后返回 health/performance/agents/scope 聚合结构；受限 Token 仅返回 machine_scope 内机器、Incident、审批、Job 与 AI 使用数据；响应包含运维健康状态、故障状态/7 天趋势、审批待处理/过期、机器在线/盘点/runtime/凭据发现、任务状态与近 24 小时成功率、P95 延迟、API 进程资源和机器/AI Agent 使用字段。",
+    "AC-49: Dashboard 新增 /dashboard/overview/ 页面和侧栏“数据面板”入口；页面渲染健康状态、KPI、故障状态/趋势、性能延迟/进程资源、任务状态/来源、机器 Agent 表、AI 分诊 Agent 统计与分布；不包含页面 Token 输入、innerHTML 或浏览器持久存储，并支持手动刷新及既有 SSE 防抖刷新。"
+  ],
+  "baseline_manifest": "HEAD 4fe5431; docs/plans/TASK-048-dashboard-data-overview.md baseline section",
+  "changeset": "CHANGE-048",
+  "id": "TASK-048",
+  "objective": "新增 Dashboard 数据面板：聚合运维健康度、性能资源和机器/AI Agent 使用情况，提供认证只读 API 与 /dashboard/overview/ 多页视图。",
+  "revision": 2,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "active",
+  "target_entities": [
+    "MOD-INCIDENT",
+    "MOD-DASHBOARD",
+    "MOD-CORE",
+    "SPEC-001",
+    "TASK-048"
+  ],
+  "type": "feature"
+}

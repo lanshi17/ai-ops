@@ -2,16 +2,65 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.exc import IntegrityError
 
 from aiops.domain.errors import ApiError
 from aiops.application.identity import Principal
 from aiops.contracts.schemas import AckRequest, ApprovalCreateRequest, ApproveRequest, BindNotificationActionRequest, ExecutionReport, HealthCheckReport, IncidentCreate, RejectRequest, ResolveRequest, TriageGuidanceRequest, TransitionRequest
 from aiops.application.services.service import IncidentService
+from aiops.infrastructure.persistence.models import FeishuMessageReceipt
+from aiops.infrastructure.security import utcnow
+
+
+_FEISHU_THREAD_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
+
+
+class FeishuThreadBindRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    chat_id: str = Field(min_length=1, max_length=128)
+    message_id: str = Field(min_length=1, max_length=128)
+
+    @field_validator("chat_id", "message_id")
+    @classmethod
+    def validate_id(cls, value: str, info: Any) -> str:
+        text = value.strip()
+        if not text or len(text) > 128:
+            raise ValueError(f"{info.field_name} must be between 1 and 128 characters")
+        if any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in text):
+            raise ValueError(f"{info.field_name} must not contain whitespace or control characters")
+        if not _FEISHU_THREAD_ID_RE.fullmatch(text):
+            raise ValueError(f"{info.field_name} has invalid format")
+        return text
+
+
+def _feishu_thread_binding_response(
+    receipt: FeishuMessageReceipt,
+    *,
+    incident_id: str,
+    chat_id: str,
+    duplicate: bool,
+) -> dict[str, Any]:
+    if receipt.incident_id != incident_id or (receipt.chat_id or "") != chat_id:
+        raise ApiError(
+            "CONFLICT",
+            "Feishu message is already bound to another incident or chat",
+        )
+    return {
+        "ok": True,
+        "incident_id": receipt.incident_id,
+        "chat_id": receipt.chat_id,
+        "message_id": receipt.message_id,
+        "duplicate": duplicate,
+        "idempotent": duplicate,
+    }
 
 
 def build_incidents_router(
@@ -253,5 +302,75 @@ def build_incidents_router(
         _get_scoped_incident(principal, api, incident_id)
         return api.bind_notification_action(incident_id, payload)
 
+    @router.post("/api/v1/incidents/{incident_id}/feishu-thread")
+    def bind_feishu_thread(
+        incident_id: str,
+        payload: FeishuThreadBindRequest,
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        api: IncidentService = Depends(get_service),
+    ) -> dict[str, Any]:
+        if principal.auth_method != "service_token":
+            raise ApiError("FORBIDDEN", "Service token is required")
+        require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
+        settings = request.app.state.settings
+        approval_chat = str(settings.feishu_approval_chat_id or "").strip()
+        allowed_chats = {
+            str(item or "").strip()
+            for item in settings.feishu_allowed_chat_ids
+            if str(item or "").strip()
+        }
+        chat_id = payload.chat_id
+        message_id = payload.message_id
+        if not approval_chat:
+            raise ApiError("FORBIDDEN", "Feishu approval chat is not configured")
+        if chat_id != approval_chat:
+            raise ApiError("FORBIDDEN", "Feishu chat is not the configured approval chat")
+        if chat_id not in allowed_chats:
+            raise ApiError("FORBIDDEN", "Feishu chat is not allowlisted")
+
+        session = api.session
+        existing = session.get(FeishuMessageReceipt, message_id)
+        if existing is not None:
+            return _feishu_thread_binding_response(
+                existing,
+                incident_id=incident_id,
+                chat_id=chat_id,
+                duplicate=True,
+            )
+        receipt = FeishuMessageReceipt(
+            message_id=message_id,
+            event_id=None,
+            chat_id=chat_id,
+            sender_open_id=None,
+            incident_id=incident_id,
+            created_at=utcnow(),
+        )
+        try:
+            session.add(receipt)
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            existing = session.get(FeishuMessageReceipt, message_id)
+            if existing is None:
+                raise ApiError(
+                    "CONFLICT",
+                    "Feishu message binding conflicted; retry the request",
+                )
+            return _feishu_thread_binding_response(
+                existing,
+                incident_id=incident_id,
+                chat_id=chat_id,
+                duplicate=True,
+            )
+        return {
+            "ok": True,
+            "incident_id": incident_id,
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "duplicate": False,
+            "idempotent": False,
+        }
 
     return router

@@ -1,0 +1,76 @@
+{
+  "affected_entities": [
+    "MOD-INCIDENT",
+    "MOD-DASHBOARD",
+    "MOD-CORE",
+    "SPEC-001",
+    "TASK-049"
+  ],
+  "baseline_manifest": "a5eab72b6c00d2af4de2d317e789ee7b37a68304968de58cfa8c31de1165798f",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ADR-001",
+      "version": "approved"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-049",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**",
+    "data/railway-parent.env",
+    "data/railway-owner.env",
+    "data/aiops-agent-worker.env",
+    "data/railway-notification-hub-vars.json",
+    "data/agent.env",
+    "data/docker-config/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-049",
+  "write_scope": [
+    "docs/plans/TASK-049-incident-handoff.md",
+    "dashboard/incident.html",
+    "dashboard/app.js",
+    "dashboard/styles.css",
+    "src/aiops/infrastructure/integrations/approvals/notification.py",
+    "tests/test_pack_and_dashboard.py",
+    "tests/test_dashboard_browser.py",
+    "tests/test_triage_worker.py",
+    "engineering/tasks/TASK-049.yaml",
+    "engineering/tasks/TASK-049.json",
+    "engineering/changesets/CHANGE-049.yaml",
+    "engineering/changesets/CHANGE-049.json",
+    "engineering/changesets/CHANGE-049.baseline.json",
+    "engineering/evidence/**",
+    "engineering/audit/events.jsonl"
+  ]
+}

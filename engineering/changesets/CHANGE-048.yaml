@@ -1,0 +1,63 @@
+schema_version: 1
+id: CHANGE-048
+task: TASK-048
+owner: dsh-pi
+affected_entities:
+- MOD-INCIDENT
+- MOD-DASHBOARD
+- MOD-CORE
+- SPEC-001
+- TASK-048
+write_scope:
+- README.md
+- SPEC.md
+- docs/operations.md
+- docs/plans/TASK-048-dashboard-data-overview.md
+- dashboard/overview/index.html
+- dashboard/app.js
+- dashboard/styles.css
+- src/aiops/application/overview.py
+- src/aiops/interfaces/http/api.py
+- src/aiops/interfaces/http/ops_api.py
+- tests/test_pack_and_dashboard.py
+- tests/test_dashboard_browser.py
+- tests/test_governance_status.py
+- engineering/tasks/TASK-048.yaml
+- engineering/tasks/TASK-048.json
+- engineering/changesets/CHANGE-048.yaml
+- engineering/changesets/CHANGE-048.json
+- engineering/changesets/CHANGE-048.baseline.json
+- engineering/evidence/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: ADR-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

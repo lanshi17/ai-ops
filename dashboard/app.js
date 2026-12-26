@@ -16,12 +16,18 @@
     limit: 50,
     total: 0,
     machineId: null,
-    incidentId: null
+    incidentId: null,
+    overview: null,
+    currentIncident: null,
+    currentEvents: [],
+    currentApprovals: [],
+    guidanceSubmitting: false
   };
   var realtimeSource = null;
   var realtimeRefreshTimer = null;
 
   var PAGE_META = {
+    overview: { label: "数据面板", href: "/dashboard/overview/" },
     incidents: { label: "故障事件中心", href: "/dashboard/incidents/" },
     incident: { label: "Incident 详情", href: "/dashboard/incidents/" },
     machines: { label: "机器中心", href: "/dashboard/machines/" },
@@ -158,6 +164,7 @@
     if (match) return "/dashboard/machines/" + encodeURIComponent(safeDecode(match[1]));
     if (hash === "#incidents") return "/dashboard/incidents/";
     if (hash === "#machines") return "/dashboard/machines/";
+    if (hash === "#overview") return "/dashboard/overview/";
     if (hash === "#audit") return "/dashboard/audit/";
     if (hash === "#users") return "/dashboard/users/";
     return "";
@@ -255,6 +262,12 @@
     nav.setAttribute("aria-label", "工作区");
     nav.appendChild(element("p", "工作台", "nav-label"));
     var navItems = [
+      {
+        key: "overview",
+        href: "/dashboard/overview/",
+        text: "数据面板",
+        icon: ["M4 19V9", "M10 19V5", "M16 19v-7", "M22 19H2"]
+      },
       {
         key: "incidents",
         href: "/dashboard/incidents/",
@@ -570,6 +583,355 @@
     return Boolean(incident && incident.status !== "CLOSED" && incident.status !== "SUPPRESSED");
   }
 
+  var STATUS_LABELS = {
+    RECEIVED: "已接收",
+    REMEDIATING: "修复中",
+    VERIFYING: "验证中",
+    AI_ANALYZING: "AI 分析中",
+    AWAITING_HUMAN: "等待人工审批/处理",
+    CLOSED: "已关闭",
+    ESCALATED: "已升级人工",
+    FAILED: "失败",
+    SUPPRESSED: "已抑制"
+  };
+
+  var DECISION_LABELS = {
+    pending: "待审批",
+    approved: "已批准",
+    rejected: "已拒绝",
+    superseded: "已失效（被提示词替代）"
+  };
+
+  var EVENT_LABELS = {
+    operator_guidance: "用户提示词",
+    ai_diagnosis_received: "Agent 诊断回应",
+    status_transition: "状态变更",
+    alert_acknowledged: "告警已确认",
+    incident_closed_manually: "人工关闭",
+    incident_resolved: "健康检查通过并关闭",
+    approval_requested: "待审批方案创建",
+    approval_approved: "方案已批准",
+    approval_rejected: "方案已拒绝",
+    recovery_workflow_requested: "恢复工作流请求",
+    notification_action_bound: "通知动作绑定审批",
+    health_check_passed: "健康检查通过",
+    health_check_failed: "健康检查失败"
+  };
+
+  function asObject(value) {
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  }
+
+  function parseTimeMs(value) {
+    if (!value) return null;
+    var ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : null;
+  }
+
+  function formatConfidence(value) {
+    if (typeof value !== "number" || !Number.isFinite(value)) return "-";
+    return Math.round(value * 100) + "% (" + value + ")";
+  }
+
+  function latestEventByType(events, eventType) {
+    var list = Array.isArray(events) ? events : [];
+    var latest = null;
+    var latestTime = null;
+    list.forEach(function (item) {
+      if (!item || item.event_type !== eventType) return;
+      var time = parseTimeMs(item.created_at);
+      if (latest === null) {
+        latest = item;
+        latestTime = time;
+        return;
+      }
+      if (time !== null && latestTime === null) {
+        latest = item;
+        latestTime = time;
+        return;
+      }
+      if (time !== null && latestTime !== null) {
+        if (time > latestTime || time === latestTime) {
+          latest = item;
+          latestTime = time;
+        }
+        return;
+      }
+      if (time === null && latestTime === null) {
+        latest = item;
+      }
+    });
+    return latest;
+  }
+
+  function eventHappensAfter(candidate, reference, events) {
+    if (!candidate || !reference) return false;
+    var candidateTime = parseTimeMs(candidate.created_at);
+    var referenceTime = parseTimeMs(reference.created_at);
+    if (candidateTime !== null && referenceTime !== null && candidateTime !== referenceTime) {
+      return candidateTime > referenceTime;
+    }
+    var list = Array.isArray(events) ? events : [];
+    var candidateIndex = list.indexOf(candidate);
+    var referenceIndex = list.indexOf(reference);
+    if (candidateIndex >= 0 && referenceIndex >= 0 && candidateIndex !== referenceIndex) {
+      return candidateIndex > referenceIndex;
+    }
+    var candidateId = Number(candidate.id);
+    var referenceId = Number(reference.id);
+    if (Number.isFinite(candidateId) && Number.isFinite(referenceId) && candidateId !== referenceId) {
+      return candidateId > referenceId;
+    }
+    return false;
+  }
+
+  function guidanceFromIncident(incident, events) {
+    var stored = asObject(incident && incident.triage_guidance);
+    var latestEvent = latestEventByType(events, "operator_guidance");
+    var output = asObject(latestEvent && latestEvent.output);
+    var input = asObject(latestEvent && latestEvent.input);
+    var text = stored && typeof stored.guidance === "string" && stored.guidance
+      ? stored.guidance
+      : (output && typeof output.guidance === "string" ? output.guidance : "");
+    if (!text) return null;
+    return {
+      guidance: text,
+      operator: (stored && stored.operator) || (input && input.operator) ||
+        (latestEvent && latestEvent.operator) || "system",
+      requested_at: (stored && stored.requested_at) || (latestEvent && latestEvent.created_at) || null,
+      request_id: (stored && stored.request_id) || (latestEvent && latestEvent.request_id) || null,
+      previous_status: (stored && stored.previous_status) || (input && input.previous_status) || null,
+      event_id: latestEvent ? latestEvent.id : null
+    };
+  }
+
+  function decisionLabel(decision) {
+    return DECISION_LABELS[decision] || decision || "unknown";
+  }
+
+  function approvalBlockedReason(incident, approval) {
+    if (!approval) return "缺少审批方案";
+    if (approval.decision !== "pending") {
+      if (approval.decision === "superseded") {
+        return "方案已失效（superseded）：已被用户提示词替代";
+      }
+      if (approval.decision === "approved") return "方案已批准（approved）";
+      if (approval.decision === "rejected") return "方案已拒绝（rejected）";
+      return "决定已为 " + approval.decision;
+    }
+    if (!incident || incident.status !== "AWAITING_HUMAN") {
+      return "Incident 当前状态为 " + ((incident && incident.status) || "-") + "，不能审批";
+    }
+    if (!approval.approval_id || !approval.approved_action) return "缺少审批绑定信息，无法执行";
+    if (!approval.approved_params_hash || approval.approved_params_hash === "sha256:unbound") {
+      return "审批参数未绑定，不能批准";
+    }
+    var expiry = parseTimeMs(approval.expires_at);
+    if (expiry === null || expiry <= Date.now()) return "审批已过期，需要重新分析";
+    return "";
+  }
+
+  function buildDiagnosisLabel(view) {
+    if (!view.hasDiagnosis) {
+      if (view.waitingForReanalysis) return "等待重新分析（尚无新诊断）";
+      if (view.status === "AI_ANALYZING") return "等待 dsh-pi 首次分析";
+      return "暂无 AI 诊断";
+    }
+    if (view.diagnosisIsOld) {
+      return view.waitingForReanalysis ? "旧结论（等待重新分析）" : "旧结论（输入提示前）";
+    }
+    if (view.hasGuidance && view.diagnosisAfterGuidance) {
+      return "最新诊断（已按你的提示更新）";
+    }
+    return "最新诊断";
+  }
+
+  function guidanceStateText(view) {
+    if (!view.guidance) return "";
+    if (!view.mutable) {
+      return view.diagnosisIsOld
+        ? "事件已终态，不再重新分析（当前展示的是旧结论）"
+        : "事件已终态，不再重新分析";
+    }
+    if (view.waitingForReanalysis) return "等待 dsh-pi 重新分析（当前展示的是旧结论）";
+    if (view.hasDiagnosis && view.diagnosisAfterGuidance) {
+      return "dsh-pi 已按此提示返回最新诊断";
+    }
+    if (view.diagnosisIsOld) return "新诊断尚未返回（当前展示的是旧结论）";
+    if (!view.hasDiagnosis && view.status === "AI_ANALYZING") {
+      return "等待 dsh-pi 重新分析（新诊断尚未返回）";
+    }
+    return "已发送，未返回新诊断";
+  }
+
+  function buildDiagnosisSummary(view) {
+    if (!view.hasDiagnosis || !view.diagnosis) {
+      if (view.waitingForReanalysis) {
+        return "诊断摘要：已收到你的提示词，等待 dsh-pi 重新分析；新诊断尚未返回。";
+      }
+      if (view.status === "AI_ANALYZING") {
+        return "诊断摘要：dsh-pi 正在分析，等待首次诊断结果。";
+      }
+      return "诊断摘要：暂无 AI 诊断。";
+    }
+    var diagnosis = view.diagnosis;
+    var parts = [];
+    if (diagnosis.diagnosis) parts.push(String(diagnosis.diagnosis));
+    else if (diagnosis.recommendation) parts.push(String(diagnosis.recommendation));
+    else parts.push("暂无诊断结论");
+    if (view.diagnosisIsOld) {
+      parts.push(view.waitingForReanalysis ? "旧结论，等待重新分析" : "旧结论，未返回新诊断");
+    }
+    if (diagnosis.proposed_action) parts.push("建议动作：" + diagnosis.proposed_action);
+    if (diagnosis.risk_level) parts.push("风险等级：" + diagnosis.risk_level);
+    return "诊断摘要：" + parts.join(" · ");
+  }
+
+  function buildGuidanceImpact(view) {
+    var pending = (view && view.pendingApprovals) || [];
+    var actions = pending.map(function (item) { return item.approved_action; }).filter(Boolean);
+    if (actions.length > 0) {
+      return "发送提示词会让 dsh-pi 按新方向重新分析，并替代当前待审批方案（" +
+        actions.join("、") + " 将标记为 superseded）。发送提示词不代表批准任何方案，" +
+        "新的分析结果仍需按原策略审批。";
+    }
+    return "发送提示词会让 dsh-pi 按新方向重新分析，并替代任何待审批方案" +
+      "（旧方案标记为 superseded）。发送提示词不代表批准任何方案，新的分析结果仍需按原策略审批。";
+  }
+
+  function buildNextStep(incident, view) {
+    var pendingActions = view.pendingApprovals
+      .map(function (item) { return item.approved_action; })
+      .filter(Boolean);
+    var actionText = pendingActions.length ? ("：" + pendingActions.join("、")) : "";
+    if (view.status === "CLOSED") {
+      return "下一步：事件已关闭，无待办操作；可查看审计时间线与原始记录。";
+    }
+    if (view.status === "SUPPRESSED") {
+      return "下一步：事件已抑制，无待办操作。";
+    }
+    if (view.status === "AWAITING_HUMAN") {
+      if (view.actionableApprovals.length > 0) {
+        return "下一步：等待你的审批——请查看下方待审批方案" + actionText +
+          " 的风险，并选择批准或拒绝。";
+      }
+      if (view.pendingApprovals.length > 0) {
+        return "下一步：待审批方案" + actionText + " 当前不可执行（" +
+          approvalBlockedReason(incident, view.pendingApprovals[0]) +
+          "）；可输入提示词让 dsh-pi 继续排查，或人工关闭。";
+      }
+      return "下一步：等待人工处理——可输入提示词让 dsh-pi 继续排查，或人工关闭。";
+    }
+    if (view.status === "AI_ANALYZING") {
+      if (view.guidance) {
+        return "下一步：等待 dsh-pi 重新分析——已收到你的提示词，下方当前诊断仍是输入提示前的旧结论。";
+      }
+      return "下一步：等待 dsh-pi 分析告警并返回诊断。";
+    }
+    if (view.status === "RECEIVED") {
+      return "下一步：等待自动分诊 Worker 开始分析。";
+    }
+    if (view.status === "REMEDIATING") {
+      return "下一步：修复 Job 进行中——等待执行结果与恢复验证。";
+    }
+    if (view.status === "VERIFYING") {
+      return "下一步：等待健康检查与恢复验证。";
+    }
+    if (view.status === "ESCALATED") {
+      return "下一步：已升级人工——请查看升级原因与诊断，可输入提示词让 dsh-pi 继续排查，或人工关闭。";
+    }
+    if (view.status === "FAILED") {
+      return "下一步：处理失败——请查看任务日志与诊断，可输入提示词继续排查，或人工关闭。";
+    }
+    return "下一步：请查看最新诊断、审批状态与时间线。";
+  }
+
+  function deriveIncidentView(incident, events, approvals) {
+    var safe = asObject(incident) || {};
+    var eventList = Array.isArray(events) ? events : [];
+    var approvalList = (Array.isArray(approvals) ? approvals : []).filter(Boolean);
+    var status = String(safe.status || "").toUpperCase();
+    var mutable = incidentMutable(safe);
+    var guidance = guidanceFromIncident(safe, eventList);
+    var hasGuidance = Boolean(guidance);
+    var diagnosis = asObject(safe.ai_diagnosis);
+    var hasDiagnosis = Boolean(diagnosis && Object.keys(diagnosis).length > 0);
+    var latestGuidanceEvent = latestEventByType(eventList, "operator_guidance");
+    var latestGuidanceTime = parseTimeMs(guidance && guidance.requested_at);
+    if (latestGuidanceTime === null && latestGuidanceEvent) {
+      latestGuidanceTime = parseTimeMs(latestGuidanceEvent.created_at);
+    }
+    var latestDiagnosisEvent = latestEventByType(eventList, "ai_diagnosis_received");
+    var latestDiagnosisTime = latestDiagnosisEvent ? parseTimeMs(latestDiagnosisEvent.created_at) : null;
+    var diagnosisAfterGuidance = false;
+    if (hasGuidance) {
+      if (latestDiagnosisEvent && latestGuidanceEvent) {
+        diagnosisAfterGuidance = eventHappensAfter(latestDiagnosisEvent, latestGuidanceEvent, eventList);
+      } else if (latestGuidanceTime !== null && latestDiagnosisTime !== null) {
+        diagnosisAfterGuidance = latestDiagnosisTime > latestGuidanceTime;
+      } else if (latestGuidanceTime !== null && latestDiagnosisTime === null) {
+        diagnosisAfterGuidance = status !== "AI_ANALYZING" && hasDiagnosis;
+      } else if (latestGuidanceTime === null && latestDiagnosisTime !== null) {
+        diagnosisAfterGuidance = false;
+      } else {
+        diagnosisAfterGuidance = status !== "AI_ANALYZING" && hasDiagnosis;
+      }
+    }
+    var diagnosisIsOld = hasDiagnosis && hasGuidance && !diagnosisAfterGuidance;
+    var waitingForReanalysis = hasGuidance && status === "AI_ANALYZING" && !diagnosisAfterGuidance;
+    var waitingForInitialAnalysis = !hasGuidance && status === "AI_ANALYZING";
+    var pendingApprovals = approvalList.filter(function (item) {
+      return item.decision === "pending";
+    });
+    var actionableApprovals = pendingApprovals.filter(function (item) {
+      return approvalActionable(safe, item);
+    });
+    var sortedApprovals = approvalList.slice().sort(function (left, right) {
+      var leftPending = left.decision === "pending" ? 0 : 1;
+      var rightPending = right.decision === "pending" ? 0 : 1;
+      if (leftPending !== rightPending) return leftPending - rightPending;
+      var leftTime = parseTimeMs(left.created_at);
+      var rightTime = parseTimeMs(right.created_at);
+      if (leftTime !== null && rightTime !== null && leftTime !== rightTime) {
+        return rightTime - leftTime;
+      }
+      return String(right.approval_id || "").localeCompare(String(left.approval_id || ""));
+    });
+    var riskLevel = "unknown";
+    if (diagnosis && diagnosis.risk_level) riskLevel = String(diagnosis.risk_level);
+    else if (safe.risk_level) riskLevel = String(safe.risk_level);
+    var view = {
+      status: status,
+      mutable: mutable,
+      hasGuidance: hasGuidance,
+      guidance: guidance,
+      hasDiagnosis: hasDiagnosis,
+      diagnosis: diagnosis,
+      latestDiagnosisEventId: latestDiagnosisEvent ? latestDiagnosisEvent.id : null,
+      latestDiagnosisTime: latestDiagnosisTime,
+      latestGuidanceTime: latestGuidanceTime,
+      diagnosisAfterGuidance: diagnosisAfterGuidance,
+      diagnosisIsOld: diagnosisIsOld,
+      waitingForReanalysis: waitingForReanalysis,
+      waitingForInitialAnalysis: waitingForInitialAnalysis,
+      pendingApprovals: pendingApprovals,
+      actionableApprovals: actionableApprovals,
+      sortedApprovals: sortedApprovals,
+      activePendingApproval: actionableApprovals.length ? actionableApprovals[0] : null,
+      selectedApproval: actionableApprovals.length
+        ? actionableApprovals[0]
+        : (pendingApprovals.length ? pendingApprovals[0] : (sortedApprovals.length ? sortedApprovals[0] : null)),
+      riskLevel: riskLevel,
+      statusLabel: STATUS_LABELS[status] || status || "未知"
+    };
+    view.diagnosisLabel = buildDiagnosisLabel(view);
+    view.diagnosisSummary = buildDiagnosisSummary(view);
+    view.guidanceState = guidanceStateText(view);
+    view.guidanceImpact = buildGuidanceImpact(view);
+    view.nextStep = buildNextStep(safe, view);
+    return view;
+  }
+
   // ---------------------------------------------------------------- incidents list
 
   function buildIncidentQuery() {
@@ -722,6 +1084,70 @@
     return match ? safeDecode(match[1]) : "";
   }
 
+  function focusGuidanceInput() {
+    var note = byId("guidance-note");
+    if (!note) return;
+    if (typeof note.focus === "function") note.focus();
+    if (typeof note.scrollIntoView === "function") {
+      note.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  function focusApprovalDecision() {
+    var card = document.querySelector("#approvals .approval-card[data-actionable='true']");
+    var section = byId("decision-section") || byId("approvals");
+    var target = card || section;
+    var focusTarget = (card && card.querySelector(".approval-approve")) || target;
+    if (focusTarget && typeof focusTarget.focus === "function") focusTarget.focus();
+    if (target && typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  function renderNextStep(incident, view) {
+    var panel = byId("detail-next-step");
+    if (!panel) return;
+    panel.dataset.status = normalizeClass(view.status);
+    panel.className = "next-step-panel tone-" + normalizeClass(view.status);
+    var statusNode = byId("detail-next-step-status");
+    if (statusNode) {
+      clearChildren(statusNode);
+      statusNode.appendChild(badge(view.status, normalizeClass(view.status)));
+      statusNode.appendChild(element("span", " " + view.statusLabel, "next-step-status-label"));
+    }
+    var nextNode = byId("detail-next-step-text");
+    if (nextNode) nextNode.textContent = view.nextStep;
+    var facts = byId("detail-facts");
+    if (facts) {
+      var parts = [];
+      if (incident.machine_id) parts.push("机器：" + incident.machine_id);
+      if (incident.service) parts.push("Service：" + incident.service);
+      if (incident.target) parts.push("Target：" + incident.target);
+      if (incident.severity) parts.push("等级：" + incident.severity);
+      facts.textContent = parts.join(" · ");
+    }
+    var summaryNode = byId("detail-diagnosis-summary");
+    if (summaryNode) summaryNode.textContent = view.diagnosisSummary || "";
+    var actionsNode = byId("next-step-actions");
+    if (actionsNode) {
+      actionsNode.classList.toggle("hidden", !view.mutable);
+      actionsNode.hidden = !view.mutable;
+    }
+    var guidanceButton = byId("next-step-guidance-button");
+    if (guidanceButton) {
+      guidanceButton.classList.toggle("hidden", !view.mutable);
+      guidanceButton.hidden = !view.mutable;
+      guidanceButton.disabled = !view.mutable;
+    }
+    var approvalButton = byId("next-step-approval-button");
+    var canJumpToApproval = view.mutable && view.actionableApprovals.length > 0;
+    if (approvalButton) {
+      approvalButton.classList.toggle("hidden", !canJumpToApproval);
+      approvalButton.hidden = !canJumpToApproval;
+      approvalButton.disabled = !canJumpToApproval;
+    }
+  }
+
   function renderIncidentActions(incident) {
     var container = byId("incident-actions");
     clearChildren(container);
@@ -735,51 +1161,74 @@
     }
   }
 
-  function renderHandlingForms(incident) {
-    var mutable = incidentMutable(incident);
-    var forms = byId("action-forms");
-    var hint = byId("handling-hint");
-    var guidanceBox = byId("current-guidance");
-    var latestGuidance = incident.triage_guidance;
-    if (guidanceBox) {
-      if (latestGuidance && latestGuidance.guidance) {
-        guidanceBox.textContent = "当前给 dsh-pi 的方向：" + latestGuidance.guidance +
-          "（" + (latestGuidance.operator || "system") + " · " +
-          formatTime(latestGuidance.requested_at) + "）";
-        guidanceBox.classList.remove("hidden");
-      } else {
-        guidanceBox.textContent = "";
-        guidanceBox.classList.add("hidden");
-      }
-    }
-    if (forms) forms.classList.toggle("hidden", !mutable);
-    if (hint) {
-      hint.textContent = mutable
-        ? "可将处理方向交给 dsh-pi 重新分析；确认告警会记录说明并写入时间线；人工关闭必须填写关闭说明并记录到 resolution。"
-        : "Incident 已处于终态，不能再次确认、关闭或交给 dsh-pi。";
-    }
+  function approvalRiskLevel(incident, approval, view) {
+    if (!approval || approval.decision !== "pending") return "";
+    var diagnosis = (view && view.diagnosis) || asObject(incident && incident.ai_diagnosis);
+    if (!diagnosis || !diagnosis.risk_level) return "";
+    if (view && (view.diagnosisIsOld || view.waitingForReanalysis)) return "";
+    if (view && view.hasGuidance && !view.diagnosisAfterGuidance) return "";
+    if (!diagnosis.proposed_action || !approval.approved_action) return "";
+    if (String(diagnosis.proposed_action) !== String(approval.approved_action)) return "";
+    return String(diagnosis.risk_level);
   }
 
-  function renderApprovalCard(incident, approval) {
-    var card = element("div", undefined, "approval-card " + approval.decision);
-    card.appendChild(element("div", "Action: " + approval.approved_action));
-    card.appendChild(element("div", "Approval ID: " + approval.approval_id));
-    card.appendChild(element("div", "Params hash: " + approval.approved_params_hash));
-    card.appendChild(element("div", "Decision: " + approval.decision + (approval.approved_by ? (" · " + approval.approved_by) : "")));
-    card.appendChild(element("div", "Expires: " + formatTime(approval.expires_at)));
-    if (!approvalActionable(incident, approval)) {
-      var locked = "不可执行：" + (approval.decision !== "pending" ? ("决定已为 " + approval.decision) : "等待条件不满足");
-      card.appendChild(element("div", locked, "meta"));
+  function renderApprovalCard(incident, approval, view) {
+    var card = element("div", undefined, "approval-card " + normalizeClass(approval.decision || "unknown"));
+    card.dataset.approvalId = approval.approval_id || "";
+    card.dataset.decision = approval.decision || "";
+    card.dataset.actionable = approvalActionable(incident, approval) ? "true" : "false";
+    var historical = approval.decision !== "pending";
+    var heading = element("div", undefined, "approval-heading");
+    heading.appendChild(element("span", historical ? "历史动作" : "待审批动作", "approval-kicker"));
+    heading.appendChild(element("strong", approval.approved_action || "-", "approval-action"));
+    card.appendChild(heading);
+    var risk = approvalRiskLevel(incident, approval, view);
+    var badges = element("div", undefined, "approval-badges");
+    if (risk) {
+      badges.appendChild(element("span", "风险等级：" + risk, "badge risk-" + normalizeClass(risk)));
+    } else if (!historical) {
+      badges.appendChild(element("span", "风险等级：-", "badge risk-unknown"));
+    }
+    badges.appendChild(element(
+      "span",
+      "决定：" + (approval.decision || "-") + "（" + decisionLabel(approval.decision) + "）",
+      "badge decision-" + normalizeClass(approval.decision)
+    ));
+    card.appendChild(badges);
+    card.appendChild(element("div", "Approval ID: " + (approval.approval_id || "-"), "meta"));
+    card.appendChild(element("div", "参数摘要: " + (approval.approved_params_hash || "-"), "meta approval-hash"));
+    card.appendChild(element("div", "审批过期时间: " + formatTime(approval.expires_at), "meta"));
+    if (approval.created_at) {
+      card.appendChild(element("div", "创建时间: " + formatTime(approval.created_at), "meta"));
+    }
+    if (approval.decided_at) {
+      card.appendChild(element("div", "决定时间: " + formatTime(approval.decided_at), "meta"));
+    }
+    if (approval.approved_by) {
+      card.appendChild(element("div", "处理人: " + approval.approved_by, "meta"));
+    }
+    if (approval.reason) {
+      card.appendChild(element("div", "原因: " + approval.reason, "meta"));
+    }
+    var blocked = approvalBlockedReason(incident, approval);
+    if (blocked) {
+      card.appendChild(element("div", "不可执行：" + blocked, "meta approval-locked"));
       return card;
     }
+    var consequences = element("div", undefined, "approval-consequences");
+    consequences.appendChild(element("p", "批准后：将按该动作创建修复 Job，并通过受控 Action Wrapper 执行。"));
+    consequences.appendChild(element("p", "拒绝后：不会执行该动作，事件将升级为 ESCALATED；仍可输入提示词继续排查或人工关闭。"));
+    card.appendChild(consequences);
     var actions = element("div", undefined, "actions");
-    var approveButton = element("button", "批准");
+    var approveButton = element("button", "批准", "approval-approve");
     approveButton.type = "button";
+    approveButton.dataset.decision = "approve";
     approveButton.addEventListener("click", function () {
       submitDecision(incident.incident_id, approval, "approve");
     });
-    var rejectButton = element("button", "拒绝", "danger");
+    var rejectButton = element("button", "拒绝", "danger approval-reject");
     rejectButton.type = "button";
+    rejectButton.dataset.decision = "reject";
     rejectButton.addEventListener("click", function () {
       submitDecision(incident.incident_id, approval, "reject");
     });
@@ -789,7 +1238,291 @@
     return card;
   }
 
+  function renderApprovals(incident, approvals, view) {
+    var container = byId("approvals");
+    if (!container) return;
+    clearChildren(container);
+    var sorted = view && Array.isArray(view.sortedApprovals)
+      ? view.sortedApprovals
+      : (Array.isArray(approvals) ? approvals : []);
+    if (sorted.length === 0) {
+      container.appendChild(element("p", "暂无审批记录。当前没有待审批方案。", "empty-state"));
+      return;
+    }
+    var pending = sorted.filter(function (approval) {
+      return approval && approval.decision === "pending";
+    });
+    var historical = sorted.filter(function (approval) {
+      return approval && approval.decision !== "pending";
+    });
+    if (pending.length === 0) {
+      container.appendChild(element("p", "当前没有待审批方案。", "empty-state"));
+    } else {
+      pending.forEach(function (approval) {
+        container.appendChild(renderApprovalCard(incident, approval, view));
+      });
+    }
+    if (historical.length > 0) {
+      var history = element("details", undefined, "approval-history");
+      history.id = "approval-history";
+      var toggle = element("summary", "历史审批（" + historical.length + " 条）", "approval-history-toggle");
+      toggle.id = "approval-history-toggle";
+      history.appendChild(toggle);
+      var historyList = element("div", undefined, "approvals approval-history-list");
+      historyList.id = "approval-history-list";
+      historical.forEach(function (approval) {
+        historyList.appendChild(renderApprovalCard(incident, approval, view));
+      });
+      history.appendChild(historyList);
+      container.appendChild(history);
+    }
+  }
+
+  function renderDiagnosis(incident, events, approvals, view) {
+    var container = byId("diagnosis-readable");
+    if (!container) return;
+    clearChildren(container);
+    var bannerClass = "diagnosis-banner " + (view.diagnosisIsOld
+      ? "is-old"
+      : (view.hasDiagnosis ? "is-current" : "is-empty"));
+    var banner = element("div", undefined, bannerClass);
+    banner.appendChild(element("span", view.diagnosisLabel, "diagnosis-label"));
+    if (view.latestDiagnosisTime !== null) {
+      banner.appendChild(element(
+        "span",
+        "最近诊断事件：" + formatTime(new Date(view.latestDiagnosisTime).toISOString()),
+        "meta"
+      ));
+    }
+    if (view.hasGuidance && view.guidance && view.guidance.requested_at) {
+      banner.appendChild(element(
+        "span",
+        "提示词时间：" + formatTime(view.guidance.requested_at),
+        "meta"
+      ));
+    }
+    container.appendChild(banner);
+    var diagnosis = view.diagnosis;
+    if (!view.hasDiagnosis || !diagnosis) {
+      var waitingText = view.waitingForReanalysis
+        ? "已收到你的提示词，等待 dsh-pi 重新分析；新诊断尚未返回。"
+        : (view.status === "AI_ANALYZING"
+          ? "dsh-pi 正在分析，等待首次诊断结果。"
+          : "暂无 AI 诊断。");
+      container.appendChild(element("p", waitingText, "empty-state diagnosis-empty"));
+      return;
+    }
+    if (view.diagnosisIsOld) {
+      container.appendChild(element(
+        "p",
+        view.waitingForReanalysis
+          ? "当前展示的是输入提示前的旧结论；dsh-pi 正在按你的提示词重新分析，请等待新诊断。"
+          : "当前展示的是输入提示前的旧结论；事件未返回新诊断。",
+        "diagnosis-warning"
+      ));
+    }
+    var grid = element("div", undefined, "diagnosis-grid");
+    var fields = [
+      ["诊断结论", diagnosis.diagnosis],
+      ["建议", diagnosis.recommendation],
+      ["建议动作", diagnosis.proposed_action],
+      ["风险等级", diagnosis.risk_level],
+      ["需要人工审批", typeof diagnosis.require_human === "boolean"
+        ? (diagnosis.require_human ? "是" : "否")
+        : "-"],
+      ["置信度", formatConfidence(diagnosis.confidence)],
+      ["推理摘要", diagnosis.reasoning_summary]
+    ];
+    fields.forEach(function (pair) {
+      if (pair[1] === undefined || pair[1] === null || pair[1] === "") return;
+      var block = element("div", undefined, "diagnosis-field");
+      block.appendChild(element("strong", pair[0]));
+      block.appendChild(element("span", String(pair[1])));
+      grid.appendChild(block);
+    });
+    container.appendChild(grid);
+    var evidence = Array.isArray(diagnosis.evidence) ? diagnosis.evidence : [];
+    var evidenceBlock = element("div", undefined, "diagnosis-evidence-block");
+    evidenceBlock.appendChild(element("strong", "证据"));
+    if (evidence.length === 0) {
+      evidenceBlock.appendChild(element("p", "无", "meta"));
+    } else {
+      var list = element("ul", undefined, "diagnosis-evidence");
+      evidence.forEach(function (item) {
+        var obj = asObject(item);
+        if (!obj) return;
+        list.appendChild(element("li", (obj.kind || "evidence") + ": " + (obj.ref || "-")));
+      });
+      evidenceBlock.appendChild(list);
+    }
+    container.appendChild(evidenceBlock);
+    var proposedParams = asObject(diagnosis.proposed_params);
+    if (proposedParams) {
+      var paramsBlock = element("div", undefined, "diagnosis-params-block");
+      paramsBlock.appendChild(element("strong", "建议参数"));
+      paramsBlock.appendChild(element(
+        "pre",
+        JSON.stringify(proposedParams, null, 2),
+        "code-block diagnosis-params"
+      ));
+      container.appendChild(paramsBlock);
+    }
+  }
+
+  function renderHandlingForms(incident, events, view) {
+    var mutable = view ? view.mutable : incidentMutable(incident);
+    var forms = byId("action-forms");
+    var hint = byId("handling-hint");
+    var guidanceBox = byId("current-guidance");
+    var latestGuidance = view ? view.guidance : asObject(incident.triage_guidance);
+    if (guidanceBox) {
+      if (latestGuidance && latestGuidance.guidance) {
+        var stateText = view && view.guidanceState ? " —— " + view.guidanceState : "";
+        guidanceBox.textContent = "你给 dsh-pi 的提示词（" +
+          (latestGuidance.operator || "system") + " · " +
+          formatTime(latestGuidance.requested_at) + "）：" +
+          latestGuidance.guidance + stateText;
+        guidanceBox.classList.remove("hidden");
+        if (view) {
+          guidanceBox.dataset.state = view.waitingForReanalysis
+            ? "waiting"
+            : (view.diagnosisAfterGuidance
+              ? "answered"
+              : (view.diagnosisIsOld ? "stale" : "sent"));
+        }
+      } else {
+        guidanceBox.textContent = "";
+        guidanceBox.classList.add("hidden");
+        delete guidanceBox.dataset.state;
+      }
+    }
+    var impact = byId("guidance-impact");
+    if (impact) {
+      impact.textContent = (view && view.guidanceImpact) ||
+        buildGuidanceImpact(view || { pendingApprovals: [] });
+    }
+    if (forms) forms.classList.toggle("hidden", !mutable);
+    if (hint) {
+      if (!mutable) {
+        hint.textContent = "Incident 已处于终态，不能再次确认、关闭或交给 dsh-pi。";
+      } else if (view && view.pendingApprovals.length > 0) {
+        hint.textContent = "发送提示词会让 dsh-pi 按新方向重新分析，并替代当前待审批方案（旧方案标记为 superseded）；发送提示词不代表批准。确认告警会记录说明并写入时间线；人工关闭必须填写关闭说明并记录到 resolution。";
+      } else {
+        hint.textContent = "可发送提示词让 dsh-pi 继续排查；发送提示词不代表批准任何方案。确认告警会记录说明并写入时间线；人工关闭必须填写关闭说明并记录到 resolution。";
+      }
+    }
+  }
+
+  function describeTimelineEvent(event, incident, view, events) {
+    var type = event.event_type || "";
+    var input = asObject(event.input) || {};
+    var output = asObject(event.output) || {};
+    var label = EVENT_LABELS[type] || type || "事件";
+    var details = [];
+    var eventTime = parseTimeMs(event.created_at);
+    if (type === "operator_guidance") {
+      var guidanceText = typeof output.guidance === "string" && output.guidance
+        ? output.guidance
+        : (view.guidance ? view.guidance.guidance : "");
+      if (guidanceText) details.push("用户提示词：" + guidanceText);
+      if (view.waitingForReanalysis) details.push("等待 dsh-pi 重新分析");
+      else if (view.diagnosisAfterGuidance) details.push("dsh-pi 已按此提示返回新诊断");
+    } else if (type === "ai_diagnosis_received") {
+      var guidanceEvent = latestEventByType(events, "operator_guidance");
+      var isOld = view.hasGuidance && (
+        guidanceEvent
+          ? !eventHappensAfter(event, guidanceEvent, events)
+          : (view.latestGuidanceTime !== null && eventTime !== null &&
+             eventTime <= view.latestGuidanceTime)
+      );
+      if (view.hasGuidance && isOld) label = "旧结论（输入提示前）";
+      else if (view.hasGuidance) label = "Agent 新回应（已按提示重新分析）";
+      else label = "Agent 诊断回应";
+      if (event.id === view.latestDiagnosisEventId && view.diagnosis) {
+        if (view.diagnosis.diagnosis) details.push("诊断：" + view.diagnosis.diagnosis);
+        if (view.diagnosis.recommendation) details.push("建议：" + view.diagnosis.recommendation);
+      }
+      if (output.proposed_action) details.push("建议动作：" + output.proposed_action);
+      if (output.risk_level) details.push("风险等级：" + output.risk_level);
+      if (typeof output.require_human === "boolean") {
+        details.push("需要人工审批：" + (output.require_human ? "是" : "否"));
+      }
+      if (typeof output.confidence === "number") {
+        details.push("置信度：" + formatConfidence(output.confidence));
+      }
+    } else if (type === "status_transition" || type === "approval_approved" ||
+               type === "approval_rejected" || type === "incident_closed_manually" ||
+               type === "incident_resolved") {
+      if (input.from || output.status) {
+        details.push("状态：" + (input.from || "-") + " → " + (output.status || "-"));
+      }
+      if (input.reason) details.push("原因：" + input.reason);
+      if (input.approved_action) details.push("动作：" + input.approved_action);
+      if (input.approval_id) details.push("审批单：" + input.approval_id);
+      if (type === "incident_closed_manually" && asObject(output.resolution)) {
+        var resolution = output.resolution;
+        if (resolution.note || resolution.summary) {
+          details.push("关闭说明：" + (resolution.note || resolution.summary));
+        }
+      }
+    } else if (type === "alert_acknowledged") {
+      if (input.note) details.push("处置说明：" + input.note);
+    } else if (type === "approval_requested") {
+      if (input.approved_action) details.push("待审批动作：" + input.approved_action);
+      if (input.approved_params_hash) details.push("参数摘要：" + input.approved_params_hash);
+      if (output.expires_at) details.push("过期时间：" + formatTime(output.expires_at));
+    } else if (type === "notification_action_bound") {
+      if (input.approval_id) details.push("审批单：" + input.approval_id);
+    } else if (type === "recovery_workflow_requested") {
+      if (typeof output.triggered === "boolean") {
+        details.push("恢复工作流：" + (output.triggered ? "已触发" : "未触发"));
+      }
+      if (output.reason) details.push("原因：" + output.reason);
+    } else if (type === "health_check_passed" || type === "health_check_failed") {
+      if (typeof output.passed === "boolean") {
+        details.push("健康检查：" + (output.passed ? "通过" : "失败"));
+      }
+    }
+    return { label: label, details: details };
+  }
+
+  function renderTimeline(incident, events, view) {
+    var timeline = byId("timeline");
+    if (!timeline) return;
+    clearChildren(timeline);
+    if (!Array.isArray(events) || events.length === 0) {
+      timeline.appendChild(element("li", "暂无时间线事件", "timeline-empty"));
+      return;
+    }
+    events.forEach(function (event) {
+      if (!event) return;
+      var info = describeTimelineEvent(event, incident, view, events);
+      var item = element("li", undefined, "timeline-event");
+      if (event.event_type === "operator_guidance") item.classList.add("is-guidance");
+      if (event.event_type === "ai_diagnosis_received") item.classList.add("is-agent");
+      item.appendChild(element(
+        "div",
+        info.label + " · " + (event.event_type || "event"),
+        "timeline-title"
+      ));
+      var meta = formatTime(event.created_at) + " · " + (event.operator || "-");
+      if (event.stage) meta += " · " + event.stage;
+      item.appendChild(element("div", meta, "meta"));
+      if (event.request_id) item.appendChild(element("div", "request: " + event.request_id, "meta"));
+      info.details.forEach(function (line) {
+        item.appendChild(element("div", line, "timeline-detail"));
+      });
+      timeline.appendChild(item);
+    });
+  }
+
   function renderIncidentDetail(incident, events, approvals, jobLogs) {
+    var eventList = Array.isArray(events) ? events : [];
+    var approvalList = Array.isArray(approvals) ? approvals : [];
+    var view = deriveIncidentView(incident, eventList, approvalList);
+    state.currentIncident = incident;
+    state.currentEvents = eventList;
+    state.currentApprovals = approvalList;
     byId("detail-title").textContent = "Incident " + incident.incident_id;
     var statusBadge = byId("detail-status-badge");
     clearChildren(statusBadge);
@@ -820,27 +1553,12 @@
     byId("alert-payload").textContent = incident.alert
       ? JSON.stringify(incident.alert, null, 2)
       : "无告警载荷";
+    renderNextStep(incident, view);
     renderIncidentActions(incident);
-    renderHandlingForms(incident);
-
-    var timeline = byId("timeline");
-    clearChildren(timeline);
-    events.forEach(function (event) {
-      var item = element("li", undefined, "timeline-event");
-      item.appendChild(element("div", event.event_type + " · " + event.stage, "timeline-title"));
-      item.appendChild(element("div", formatTime(event.created_at) + " · " + event.operator, "meta"));
-      if (event.request_id) item.appendChild(element("div", "request: " + event.request_id, "meta"));
-      timeline.appendChild(item);
-    });
-
-    var approvalsContainer = byId("approvals");
-    clearChildren(approvalsContainer);
-    if (approvals.length === 0) {
-      approvalsContainer.appendChild(element("p", "暂无审批记录。", "empty-state"));
-    }
-    approvals.forEach(function (approval) {
-      approvalsContainer.appendChild(renderApprovalCard(incident, approval));
-    });
+    renderApprovals(incident, approvalList, view);
+    renderDiagnosis(incident, eventList, approvalList, view);
+    renderHandlingForms(incident, eventList, view);
+    renderTimeline(incident, eventList, view);
 
     byId("ai-diagnosis").textContent = incident.ai_diagnosis
       ? JSON.stringify(incident.ai_diagnosis, null, 2)
@@ -892,6 +1610,10 @@
     event.preventDefault();
     var operator = currentOperator();
     if (!operator) return;
+    if (!incidentMutable(state.currentIncident)) {
+      setMessage("Incident 已处于终态，不能确认告警。", "detail-message");
+      return;
+    }
     var note = byId("ack-note").value.trim();
     apiRequest(
       "/api/v1/incidents/" + encodeURIComponent(state.incidentId) + "/ack",
@@ -905,23 +1627,50 @@
       }
     ).then(function () {
       byId("ack-note").value = "";
-      setMessage("告警已确认，正在刷新...", "detail-message");
-      return loadIncidentPage();
+      return loadIncidentPage().then(function () {
+        setMessage("告警已确认，已记录到时间线。", "detail-message");
+      });
     }).catch(function (error) {
       setMessage("确认失败: " + error.message, "detail-message");
     });
   }
 
+  function setGuidanceSubmitting(submitting) {
+    state.guidanceSubmitting = Boolean(submitting);
+    var form = byId("guidance-form");
+    var button = form ? form.querySelector('button[type="submit"]') : null;
+    if (button) {
+      button.disabled = Boolean(submitting);
+      button.setAttribute("aria-busy", submitting ? "true" : "false");
+    }
+    if (form) form.dataset.submitting = submitting ? "true" : "false";
+  }
+
   function submitGuidanceForm(event) {
     event.preventDefault();
+    if (state.guidanceSubmitting) return;
     var operator = currentOperator();
     if (!operator) return;
-    var guidance = byId("guidance-note").value.trim();
-    if (!guidance) {
-      setMessage("请填写交给 dsh-pi 的处理方向。", "detail-message");
-      byId("guidance-note").focus();
+    if (!incidentMutable(state.currentIncident)) {
+      setMessage("Incident 已处于终态，不能发送提示词。", "detail-message");
       return;
     }
+    var noteNode = byId("guidance-note");
+    var rawGuidance = noteNode.value;
+    var guidance = rawGuidance.trim();
+    if (!guidance) {
+      setMessage("请填写交给 dsh-pi 的提示词。", "detail-message");
+      noteNode.focus();
+      return;
+    }
+    var preView = deriveIncidentView(
+      state.currentIncident,
+      state.currentEvents,
+      state.currentApprovals
+    );
+    var hadPendingApproval = preView.pendingApprovals.length > 0;
+    setGuidanceSubmitting(true);
+    setMessage("正在提交提示词...", "detail-message");
     apiRequest(
       "/api/v1/incidents/" + encodeURIComponent(state.incidentId) + "/guidance",
       {
@@ -933,12 +1682,19 @@
         }
       }
     ).then(function () {
-      byId("guidance-note").value = "";
       return loadIncidentPage().then(function () {
-        setMessage("处理方向已交给 dsh-pi，等待重新分析结果；可点击刷新查看最新诊断。", "detail-message");
+        if (noteNode.value === rawGuidance) noteNode.value = "";
+        setGuidanceSubmitting(false);
+        setMessage(
+          hadPendingApproval
+            ? "已交给 dsh-pi，等待重新分析；旧待审批方案已标记为 superseded（发送提示词不代表批准）。"
+            : "已交给 dsh-pi，等待重新分析（发送提示词不代表批准）。",
+          "detail-message"
+        );
       });
     }).catch(function (error) {
-      setMessage("提交处理方向失败: " + error.message, "detail-message");
+      setGuidanceSubmitting(false);
+      setMessage("提交提示词失败: " + error.message, "detail-message");
     });
   }
 
@@ -946,6 +1702,10 @@
     event.preventDefault();
     var operator = currentOperator();
     if (!operator) return;
+    if (!incidentMutable(state.currentIncident)) {
+      setMessage("Incident 已处于终态，不能人工关闭。", "detail-message");
+      return;
+    }
     var note = byId("close-note").value.trim();
     if (!note) {
       setMessage("人工关闭需要填写关闭说明。", "detail-message");
@@ -966,8 +1726,9 @@
       }
     ).then(function () {
       byId("close-note").value = "";
-      setMessage("Incident 已人工关闭，正在刷新...", "detail-message");
-      return loadIncidentPage();
+      return loadIncidentPage().then(function () {
+        setMessage("Incident 已人工关闭，关闭说明已记录到 resolution。", "detail-message");
+      });
     }).catch(function (error) {
       setMessage("人工关闭失败: " + error.message, "detail-message");
     });
@@ -976,6 +1737,10 @@
   function submitDecision(incidentId, approval, decision) {
     var operator = currentOperator();
     if (!operator) return;
+    if (!incidentMutable(state.currentIncident)) {
+      setMessage("Incident 已处于终态，不能审批。", "detail-message");
+      return;
+    }
     var payload = {
       approval_id: approval.approval_id,
       approved_action: approval.approved_action,
@@ -983,12 +1748,19 @@
       operator: operator
     };
     if (decision === "reject") payload.reason = "rejected from Incident Dashboard";
+    setMessage(decision === "approve" ? "正在提交批准..." : "正在提交拒绝...", "detail-message");
     apiRequest(
       "/api/v1/incidents/" + encodeURIComponent(incidentId) + "/" + decision,
       { method: "POST", body: payload }
     ).then(function () {
-      setMessage("审批已提交，正在刷新...", "detail-message");
-      return loadIncidentPage();
+      return loadIncidentPage().then(function () {
+        setMessage(
+          decision === "approve"
+            ? "审批已提交（批准）：方案已批准，修复 Job 已创建。"
+            : "审批已提交（拒绝）：方案已拒绝，事件已升级人工。",
+          "detail-message"
+        );
+      });
     }).catch(function (error) {
       setMessage("审批提交失败: " + error.message, "detail-message");
     });
@@ -999,6 +1771,10 @@
     byId("guidance-form").addEventListener("submit", submitGuidanceForm);
     byId("ack-form").addEventListener("submit", submitAckForm);
     byId("close-form").addEventListener("submit", submitManualCloseForm);
+    var guidanceJump = byId("next-step-guidance-button");
+    if (guidanceJump) guidanceJump.addEventListener("click", focusGuidanceInput);
+    var approvalJump = byId("next-step-approval-button");
+    if (approvalJump) approvalJump.addEventListener("click", focusApprovalDecision);
     window.AIOPS_PAGE_REFRESH = loadIncidentPage;
     return loadIncidentPage();
   }
@@ -1429,6 +2205,328 @@
     return loadMachinePage();
   }
 
+  // ---------------------------------------------------------------- overview
+
+  function formatSeconds(value) {
+    if (value === null || value === undefined) return "-";
+    var seconds = Number(value);
+    if (!Number.isFinite(seconds)) return "-";
+    if (seconds < 1) return Math.round(seconds * 1000) + " ms";
+    if (seconds < 60) return seconds.toFixed(1) + " s";
+    if (seconds < 3600) return (seconds / 60).toFixed(1) + " min";
+    return (seconds / 3600).toFixed(1) + " h";
+  }
+
+  function formatRate(value) {
+    if (value === null || value === undefined) return "-";
+    var numeric = Number(value);
+    if (!Number.isFinite(numeric)) return "-";
+    return Math.round(numeric * 100) + "%";
+  }
+
+  function formatUptime(value) {
+    if (value === null || value === undefined) return "-";
+    var total = Math.max(0, Math.round(Number(value)));
+    if (!Number.isFinite(total)) return "-";
+    var days = Math.floor(total / 86400);
+    var hours = Math.floor((total % 86400) / 3600);
+    var minutes = Math.floor((total % 3600) / 60);
+    if (days > 0) return days + " 天 " + hours + " 小时";
+    if (hours > 0) return hours + " 小时 " + minutes + " 分钟";
+    return minutes + " 分钟 " + (total % 60) + " 秒";
+  }
+
+  function setOverviewMetric(prefix, value, sub) {
+    var valueNode = byId(prefix + "-value");
+    if (valueNode) valueNode.textContent = value === null || value === undefined ? "-" : String(value);
+    var subNode = byId(prefix + "-sub");
+    if (subNode && sub !== undefined) subNode.textContent = String(sub);
+  }
+
+  function setOverviewLatency(prefix, summary) {
+    var data = summary || {};
+    var value = data.p95_seconds === null || data.p95_seconds === undefined
+      ? "-"
+      : formatSeconds(data.p95_seconds);
+    var samples = Number(data.samples || 0);
+    var sub = samples
+      ? "P95 · 平均 " + formatSeconds(data.avg_seconds) + " · " + samples + " 个样本"
+      : "P95 · 暂无样本";
+    setOverviewMetric(prefix, value, sub);
+  }
+
+  function overviewTone(value) {
+    var key = String(value || "").toUpperCase();
+    if (key === "CLOSED" || key === "SUCCEEDED" || key === "APPROVED") return "success";
+    if (key === "FAILED" || key === "ESCALATED" || key === "REJECTED") return "danger";
+    if (key === "AWAITING_HUMAN" || key === "AI_ANALYZING" || key === "QUEUED" || key === "CLAIMED" || key === "RUNNING") return "warning";
+    if (key === "SUPPRESSED" || key === "CANCELED" || key === "EXPIRED" || key === "SUPERSEDED") return "muted";
+    return "";
+  }
+
+  function renderOverviewBars(containerId, entries) {
+    var container = byId(containerId);
+    if (!container) return;
+    clearChildren(container);
+    var items = Array.isArray(entries) ? entries : [];
+    if (items.length === 0) {
+      container.appendChild(element("p", "暂无数据", "overview-bar-empty"));
+      return;
+    }
+    var maxCount = 0;
+    items.forEach(function (item) {
+      var count = Number(item.count || 0);
+      if (count > maxCount) maxCount = count;
+    });
+    items.forEach(function (item) {
+      var count = Number(item.count || 0);
+      var row = element("div", undefined, "overview-bar-row");
+      var head = element("div", undefined, "overview-bar-head");
+      head.appendChild(element("span", item.label || "-", "overview-bar-label"));
+      head.appendChild(element("span", String(count), "overview-bar-count"));
+      row.appendChild(head);
+      var track = element("div", undefined, "overview-bar-track");
+      var fill = element("div", undefined, "overview-bar-fill" + (item.tone ? " tone-" + item.tone : ""));
+      if (count > 0 && maxCount > 0) {
+        fill.style.width = Math.max(2, Math.round(count / maxCount * 100)) + "%";
+      } else {
+        fill.style.width = "0%";
+        fill.style.display = "none";
+      }
+      track.appendChild(fill);
+      row.appendChild(track);
+      container.appendChild(row);
+    });
+  }
+
+  function keyCountEntries(mapping, labelMap) {
+    var source = mapping && typeof mapping === "object" ? mapping : {};
+    return Object.keys(source).map(function (key) {
+      return {
+        label: (labelMap && labelMap[key]) || key,
+        count: Number(source[key] || 0),
+        tone: overviewTone(key)
+      };
+    }).sort(function (left, right) {
+      return right.count - left.count;
+    });
+  }
+
+  function renderOverviewTrend(trend) {
+    var container = byId("overview-trend");
+    if (!container) return;
+    clearChildren(container);
+    var days = Array.isArray(trend) ? trend : [];
+    var maxCount = 1;
+    days.forEach(function (day) {
+      maxCount = Math.max(maxCount, Number(day.created || 0), Number(day.closed || 0));
+    });
+    days.forEach(function (day) {
+      var item = element("div", undefined, "overview-trend-day");
+      var bars = element("div", undefined, "overview-trend-bars");
+      var createdBar = element("div", undefined, "overview-trend-bar");
+      createdBar.style.height = Math.max(2, Math.round(Number(day.created || 0) / maxCount * 68)) + "px";
+      if (!Number(day.created || 0)) createdBar.style.opacity = "0.25";
+      bars.appendChild(createdBar);
+      var closedBar = element("div", undefined, "overview-trend-bar is-closed");
+      closedBar.style.height = Math.max(2, Math.round(Number(day.closed || 0) / maxCount * 68)) + "px";
+      if (!Number(day.closed || 0)) closedBar.style.opacity = "0.25";
+      bars.appendChild(closedBar);
+      item.appendChild(bars);
+      item.appendChild(element("span", String(day.date || "").slice(5), "overview-trend-date"));
+      container.appendChild(item);
+    });
+    var legend = element("div", undefined, "overview-trend-legend");
+    var createdKey = element("span", undefined, "overview-trend-key");
+    createdKey.appendChild(element("span", undefined, "overview-trend-swatch"));
+    createdKey.appendChild(element("span", "新建"));
+    legend.appendChild(createdKey);
+    var closedKey = element("span", undefined, "overview-trend-key");
+    closedKey.appendChild(element("span", undefined, "overview-trend-swatch is-closed"));
+    closedKey.appendChild(element("span", "关闭"));
+    legend.appendChild(closedKey);
+    container.appendChild(legend);
+  }
+
+  function renderOverviewMachineRows(machines) {
+    var tbody = byId("agent-machine-rows");
+    if (!tbody) return;
+    clearChildren(tbody);
+    var items = (machines && Array.isArray(machines.items)) ? machines.items : [];
+    if (items.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "暂无机器 Agent 记录", "empty-cell");
+      emptyCell.colSpan = 8;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    items.forEach(function (machine) {
+      var row = element("tr");
+      var machineCell = element("td", undefined, "cell-id");
+      machineCell.appendChild(rowLink(machine.machine_id || "-", "/dashboard/machines/" + encodeURIComponent(machine.machine_id || "")));
+      row.appendChild(machineCell);
+      row.appendChild(element("td", machine.environment || "-", "cell-muted"));
+      var statusCell = element("td");
+      statusCell.appendChild(badge(machine.status || "unknown", normalizeClass(machine.status)));
+      row.appendChild(statusCell);
+      row.appendChild(element("td", formatTime(machine.last_seen_at), "cell-nowrap"));
+      row.appendChild(element("td", machine.inventory_ok === true ? "正常" : (machine.inventory_ok === false ? "需关注" : "未上报")));
+      row.appendChild(element("td", machine.runtime_ok === true ? "正常" : (machine.runtime_ok === false ? "异常" : "未上报")));
+      row.appendChild(element("td", machine.secret_findings_count === null || machine.secret_findings_count === undefined ? "-" : String(machine.secret_findings_count), "cell-num"));
+      var counts = machine.counts || {};
+      var countParts = [];
+      ["scanned", "managed", "ignored", "unmanaged"].forEach(function (key) {
+        if (counts[key] !== undefined && counts[key] !== null) countParts.push(key + " " + counts[key]);
+      });
+      row.appendChild(element("td", countParts.length ? countParts.join(" · ") : "-", "cell-muted"));
+      tbody.appendChild(row);
+    });
+  }
+
+  function renderOverview(data) {
+    state.overview = data;
+    var health = data.health || {};
+    var incidents = health.incidents || {};
+    var approvals = health.approvals || {};
+    var machines = health.machines || {};
+    var jobs = health.jobs || {};
+    var performance = data.performance || {};
+    var latency = performance.latency || {};
+    var resources = performance.resources || {};
+    var agents = data.agents || {};
+    var machineAgents = agents.machines || {};
+    var ai = agents.ai || {};
+
+    var stateValue = health.state === "healthy" ? "healthy" : "attention";
+    var banner = byId("overview-health-banner");
+    if (banner) banner.dataset.state = stateValue;
+    byId("overview-health-title").textContent = stateValue === "healthy" ? "健康" : "需关注";
+    var reasons = Array.isArray(health.reasons) ? health.reasons : [];
+    byId("overview-health-reasons").textContent = reasons.length
+      ? reasons.join(" · ")
+      : "未检测到离线机器、过期审批、升级故障或近期失败任务。";
+
+    setOverviewMetric(
+      "overview-kpi-machines",
+      String(machines.online || 0) + " / " + String(machines.enabled || 0),
+      "在线 / 启用 · 离线 " + String(machines.offline || 0) + " · 已登记 " + String(machines.registered || 0)
+    );
+    setOverviewMetric(
+      "overview-kpi-incidents",
+      String(incidents.active || 0),
+      "待人工 " + String(incidents.awaiting_human || 0) + " · 升级 " + String(incidents.escalated || 0) + " · 失败 " + String(incidents.failed || 0)
+    );
+    var decisions = approvals.decisions || {};
+    setOverviewMetric(
+      "overview-kpi-approvals",
+      String(approvals.pending || 0),
+      "已过期 " + String(approvals.expired_pending || 0) + " · 批准 " + String(decisions.approved || 0) + " · 拒绝 " + String(decisions.rejected || 0)
+    );
+    var recentJobs = jobs.last_24h || {};
+    setOverviewMetric(
+      "overview-kpi-jobs",
+      String(jobs.active || 0),
+      "活跃队列 · 近24h 成功 " + String(recentJobs.succeeded || 0) + " · 失败 " + String(recentJobs.failed || 0) + " · 成功率 " + formatRate(recentJobs.success_rate)
+    );
+
+    var statusOrder = ["RECEIVED", "REMEDIATING", "VERIFYING", "AI_ANALYZING", "AWAITING_HUMAN", "ESCALATED", "FAILED", "CLOSED", "SUPPRESSED"];
+    var byStatus = incidents.by_status || {};
+    renderOverviewBars("overview-status-rows", statusOrder.map(function (status) {
+      return { label: status, count: Number(byStatus[status] || 0), tone: overviewTone(status) };
+    }));
+    renderOverviewTrend(incidents.trend || []);
+
+    setOverviewLatency("perf-ai-diagnosis", latency.ai_diagnosis);
+    setOverviewLatency("perf-job-execution", latency.job_execution);
+    setOverviewLatency("perf-approval-wait", latency.approval_wait);
+    setOverviewLatency("perf-detection", latency.alert_detection);
+    setOverviewLatency("perf-incident-close", latency.incident_close);
+    setOverviewLatency("perf-queue-wait", latency.job_queue_wait);
+    setOverviewMetric(
+      "perf-memory",
+      resources.process_memory_mb === null || resources.process_memory_mb === undefined
+        ? "-"
+        : Number(resources.process_memory_mb).toFixed(1) + " MB",
+      "当前 API 进程 RSS"
+    );
+    setOverviewMetric(
+      "perf-cpu",
+      resources.process_cpu_seconds === null || resources.process_cpu_seconds === undefined
+        ? "-"
+        : Number(resources.process_cpu_seconds).toFixed(1) + " s",
+      "自进程启动累计"
+    );
+    setOverviewMetric("perf-uptime", formatUptime(resources.process_uptime_seconds), "自 API 启动");
+    setOverviewMetric("perf-db", resources.database_status === "ok" ? "正常" : "异常", "SELECT 1 检查");
+
+    var jobStatusOrder = ["QUEUED", "CLAIMED", "RUNNING", "SUCCEEDED", "FAILED", "CANCELED", "EXPIRED"];
+    var jobByStatus = jobs.by_status || {};
+    renderOverviewBars("overview-job-status-rows", jobStatusOrder.map(function (status) {
+      return { label: status, count: Number(jobByStatus[status] || 0), tone: overviewTone(status) };
+    }));
+    var sourceEntries = Object.keys(jobs.by_source || {}).map(function (source) {
+      var group = jobs.by_source[source] || {};
+      return { label: source, count: Number(group.total || 0), tone: source === "ai" ? "" : "muted" };
+    }).sort(function (left, right) { return right.count - left.count; });
+    renderOverviewBars("overview-job-source-rows", sourceEntries);
+
+    byId("agent-machine-summary").textContent =
+      "共 " + String(machineAgents.total || 0) + " 台 · 在线 " + String(machineAgents.online || 0) +
+      " · 离线 " + String(machineAgents.offline || 0) +
+      " · 盘点正常 " + String(machineAgents.inventory_ok || 0) +
+      " · runtime 正常 " + String(machineAgents.runtime_ok || 0) +
+      " · 凭据发现 " + String(machineAgents.secret_findings_total || 0);
+    renderOverviewMachineRows(machineAgents);
+
+    setOverviewMetric("ai-agent-diagnoses", String(ai.diagnoses_total || 0), "历史累计");
+    setOverviewMetric("ai-agent-recent", String(ai.diagnosis_events_30d || 0), "近 30 天诊断事件");
+    setOverviewMetric("ai-agent-human", String(ai.require_human || 0), "require_human 建议");
+    var aiJobs = ai.jobs || {};
+    setOverviewMetric(
+      "ai-agent-jobs",
+      String(aiJobs.total || 0),
+      "AI 来源任务 · 活跃 " + String(aiJobs.active || 0)
+    );
+    renderOverviewBars("ai-agent-providers", (Array.isArray(ai.providers) ? ai.providers : []).map(function (item) {
+      return { label: item.label || "-", count: Number(item.count || 0), tone: "" };
+    }));
+    renderOverviewBars("ai-agent-actions", (Array.isArray(ai.actions) ? ai.actions : []).map(function (item) {
+      return { label: item.action || "-", count: Number(item.count || 0), tone: "" };
+    }));
+    renderOverviewBars("ai-agent-risks", keyCountEntries(ai.risk_levels || {}, {
+      low: "low（低）",
+      medium: "medium（中）",
+      high: "high（高）",
+      critical: "critical（严重）",
+      unknown: "unknown"
+    }));
+    renderOverviewBars("ai-agent-approvals", keyCountEntries(ai.approval_decisions || {}, {
+      pending: "pending（待审批）",
+      approved: "approved（已批准）",
+      rejected: "rejected（已拒绝）",
+      superseded: "superseded（被替代）"
+    }));
+
+    setMessage("已更新 · " + formatTime(data.generated_at), "overview-status-message");
+  }
+
+  function loadOverview() {
+    setMessage("加载中...", "overview-status-message");
+    return apiRequest("/api/v1/dashboard/overview").then(function (data) {
+      renderOverview(data);
+    }).catch(function (error) {
+      setMessage("数据面板加载失败: " + error.message, "overview-status-message");
+    });
+  }
+
+  function initOverviewPage() {
+    var refresh = byId("refresh-overview");
+    if (refresh) refresh.addEventListener("click", loadOverview);
+    window.AIOPS_PAGE_REFRESH = loadOverview;
+    return loadOverview();
+  }
+
   // ---------------------------------------------------------------- users
 
   function setUserMessage(message) {
@@ -1662,6 +2760,7 @@
   // ---------------------------------------------------------------- boot
 
   function initPage() {
+    if (PAGE === "overview") return initOverviewPage();
     if (PAGE === "incidents") return initIncidentsPage();
     if (PAGE === "incident") return initIncidentPage();
     if (PAGE === "machines") return initMachinesPage();
@@ -1699,6 +2798,9 @@
 
   window.AIOPS_DASHBOARD = {
     approvalActionable: approvalActionable,
+    approvalBlockedReason: approvalBlockedReason,
+    buildGuidanceImpact: buildGuidanceImpact,
+    deriveIncidentView: deriveIncidentView,
     incidentMutable: incidentMutable,
     buildIncidentQuery: buildIncidentQuery,
     buildMachineScriptQuery: buildMachineScriptQuery,

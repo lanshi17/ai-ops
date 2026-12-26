@@ -1,0 +1,59 @@
+schema_version: 1
+id: CHANGE-047
+task: TASK-047
+owner: dsh-pi
+affected_entities:
+- MOD-AI
+- MOD-CORE
+- SPEC-001
+- TASK-047
+write_scope:
+- README.md
+- SPEC.md
+- docs/operations.md
+- docs/plans/TASK-047-triage-quota-backoff.md
+- deploy/triage-worker.env.example
+- src/aiops/infrastructure/config.py
+- src/aiops/infrastructure/integrations/ai/dsh_pi_sdk.py
+- src/aiops/workers/triage_worker.py
+- tests/test_triage_worker.py
+- tests/test_governance_status.py
+- engineering/tasks/TASK-047.yaml
+- engineering/tasks/TASK-047.json
+- engineering/changesets/CHANGE-047.yaml
+- engineering/changesets/CHANGE-047.json
+- engineering/changesets/CHANGE-047.baseline.json
+- engineering/evidence/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: ADR-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

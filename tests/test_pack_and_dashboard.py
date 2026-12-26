@@ -16,7 +16,7 @@ from aiops.validation_samples import (
     SAMPLE_CALLBACK_INPUT,
     SAMPLE_WRAPPER_OUTPUT,
 )
-from conftest import create_incident, transition
+from conftest import AI_VALID_OUTPUT, create_incident, transition
 
 REPO = Path(__file__).resolve().parents[1]
 PACKS = REPO / "stackstorm" / "packs"
@@ -157,6 +157,18 @@ def test_dashboard_assets_and_serving(client):
     assert "/dashboard/styles.css" in html
 
     pages = {
+        "/dashboard/overview/": (
+            "数据面板",
+            "overview-health-banner",
+            "overview-kpi-machines-value",
+            "overview-status-rows",
+            "overview-trend",
+            "perf-ai-diagnosis-value",
+            "perf-memory-value",
+            "agent-machine-rows",
+            "ai-agent-providers",
+            'data-page="overview"',
+        ),
         "/dashboard/incidents/": (
             "故障事件中心",
             "incident-rows",
@@ -171,11 +183,18 @@ def test_dashboard_assets_and_serving(client):
             "人工处置",
             "detail-title",
             "detail-status-badge",
+            "detail-next-step",
+            "detail-next-step-text",
             "detail-summary",
             "alert-payload",
             "incident-actions",
             "timeline",
+            "timeline-section",
             "approvals",
+            "decision-section",
+            "diagnosis-readable",
+            "guidance-impact",
+            "manual-forms",
             "ack-form",
             "ack-note",
             "close-form",
@@ -266,6 +285,15 @@ def test_dashboard_assets_and_serving(client):
     assert "close-form" in js_text
     assert "guidance-form" in js_text
     assert "/guidance" in js_text
+    assert "deriveIncidentView" in js_text
+    assert "buildGuidanceImpact" in js_text
+    assert "guidance-impact" in js_text
+    assert "diagnosis-readable" in js_text
+    assert "detail-next-step" in js_text
+    assert "不代表批准" in js_text
+    assert "superseded" in js_text
+    assert "等待 dsh-pi 重新分析" in js_text
+    assert "旧结论" in js_text
     assert "window.location.assign" in js_text
     assert "machine_id" in js_text
     assert "/scripts?" in js_text
@@ -297,6 +325,10 @@ def test_dashboard_assets_and_serving(client):
     assert "/api/v1/users" in js_text
     assert "/api/v1/audit/platform" in js_text
     assert "renderPlatformAudit" in js_text
+    assert "/api/v1/dashboard/overview" in js_text
+    assert "renderOverview" in js_text
+    assert "overview-kpi-machines" in js_text
+    assert "agent-machine-rows" in js_text
     assert "innerHTML" not in js_text
 
 
@@ -348,6 +380,71 @@ def test_dashboard_frontend_blocks_non_actionable_approvals():
     assert completed.returncode == 0, completed.stdout + completed.stderr
 
 
+def test_dashboard_frontend_derives_handoff_state_and_guidance_impact():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    app_js = REPO / "dashboard" / "app.js"
+    check = subprocess.run(
+        [node, "--check", str(app_js)],
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert check.returncode == 0, check.stderr
+
+    script = (
+        "const path=process.argv[1];"
+        "global.window={};"
+        "global.document={body:{getAttribute:()=>'login'},getElementById:()=>({addEventListener(){},value:''}),addEventListener(){},createElement(){return {}}};"
+        "require(path);"
+        "const d=window.AIOPS_DASHBOARD;"
+        "const future=new Date(Date.now()+600000).toISOString();"
+        "const hashA='sha256:'+'a'.repeat(64);"
+        "const hashB='sha256:'+'b'.repeat(64);"
+        "const oldDiagEvent={id:1,event_type:'ai_diagnosis_received',created_at:'2026-12-26T00:00:00Z',operator:'system',output:{proposed_action:'service.restart',risk_level:'medium',require_human:true,confidence:0.8}};"
+        "const guidanceEvent={id:2,event_type:'operator_guidance',created_at:'2026-12-26T00:01:00Z',operator:'oncall',output:{guidance:'先检查日志'}};"
+        "const newDiagEvent={id:3,event_type:'ai_diagnosis_received',created_at:'2026-12-26T00:02:00Z',operator:'system',output:{proposed_action:'service.status',risk_level:'low',require_human:false,confidence:0.9}};"
+        "const oldApproval={approval_id:'apr-old',approved_action:'service.restart',approved_params_hash:hashA,decision:'superseded',expires_at:future,created_at:'2026-12-26T00:00:10Z'};"
+        "const pendingApproval={...oldApproval,decision:'pending'};"
+        "const newApproval={approval_id:'apr-new',approved_action:'service.status',approved_params_hash:hashB,decision:'pending',expires_at:future,created_at:'2026-12-26T00:02:10Z'};"
+        "const guidance={guidance:'先检查日志',operator:'oncall',requested_at:'2026-12-26T00:01:00Z',request_id:'g1',previous_status:'AWAITING_HUMAN'};"
+        "const waitingIncident={status:'AI_ANALYZING',triage_guidance:guidance,ai_diagnosis:{diagnosis:'旧诊断结论',recommendation:'重启服务',proposed_action:'service.restart',risk_level:'medium'}};"
+        "const waiting=d.deriveIncidentView(waitingIncident,[oldDiagEvent,guidanceEvent],[pendingApproval]);"
+        "const pendingIncident={status:'AWAITING_HUMAN',ai_diagnosis:{diagnosis:'服务异常',recommendation:'重启服务',proposed_action:'service.restart',risk_level:'medium'}};"
+        "const pending=d.deriveIncidentView(pendingIncident,[oldDiagEvent],[pendingApproval]);"
+        "const answeredIncident={status:'AWAITING_HUMAN',triage_guidance:guidance,ai_diagnosis:{diagnosis:'新诊断结论',recommendation:'回滚发布',proposed_action:'service.status',risk_level:'medium'}};"
+        "const answered=d.deriveIncidentView(answeredIncident,[oldDiagEvent,guidanceEvent,newDiagEvent],[oldApproval,newApproval]);"
+        "const closed=d.deriveIncidentView({status:'CLOSED',ai_diagnosis:null},[], [{...oldApproval,decision:'approved'}]);"
+        "const checks=["
+        "waiting.waitingForReanalysis===true,"
+        "waiting.diagnosisIsOld===true,"
+        "waiting.diagnosisLabel.includes('旧结论')&&waiting.diagnosisLabel.includes('等待重新分析'),"
+        "waiting.nextStep.includes('重新分析')&&waiting.guidance.guidance==='先检查日志',"
+        "pending.actionableApprovals.length===1&&pending.activePendingApproval.approval_id==='apr-old',"
+        "pending.riskLevel==='medium'&&pending.nextStep.includes('批准')&&pending.nextStep.includes('拒绝'),"
+        "pending.guidanceImpact.includes('替代')&&pending.guidanceImpact.includes('superseded')&&pending.guidanceImpact.includes('不代表批准'),"
+        "answered.waitingForReanalysis===false&&answered.diagnosisIsOld===false&&answered.diagnosisAfterGuidance===true,"
+        "answered.diagnosisLabel.includes('最新诊断')&&answered.actionableApprovals.length===1,"
+        "answered.activePendingApproval.approval_id==='apr-new'&&answered.sortedApprovals[0].approval_id==='apr-new',"
+        "closed.mutable===false&&closed.actionableApprovals.length===0&&closed.nextStep.includes('已关闭')&&closed.nextStep.includes('无待办'),"
+        "closed.waitingForReanalysis===false,"
+        "d.approvalBlockedReason(pendingIncident,{...oldApproval,decision:'superseded'}).includes('提示词替代')"
+        "];"
+        "console.log(JSON.stringify(checks));"
+        "process.exit(checks.every(Boolean)?0:1);"
+    )
+    completed = subprocess.run(
+        [node, "-e", script, str(app_js)],
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
 def test_dashboard_serves_incident_api_audit_link(client, auth_headers):
     # The dashboard's data dependency (Incident API) remains authenticated.
     assert client.get("/api/v1/audit/events").status_code == 401
@@ -367,3 +464,191 @@ def test_metrics_expose_platform_counters(client, auth_headers):
     assert "aiops_incidents_deduplicated_total" in text
     assert "aiops_incident_transitions_total" in text
     assert "token" not in text.lower()
+
+
+def test_dashboard_overview_api_aggregates_health_performance_and_agents(
+    client, auth_headers
+):
+    assert client.get("/api/v1/dashboard/overview").status_code == 401
+    machine_id = "overview-host"
+    created_machine = client.post(
+        "/api/v1/machines",
+        json={
+            "machine_id": machine_id,
+            "name": "Overview Host",
+            "address": "127.0.0.1",
+            "transport": "local",
+            "environment": "production",
+        },
+        headers=auth_headers,
+    )
+    assert created_machine.status_code in {200, 201}, created_machine.text
+    heartbeat = client.post(
+        f"/api/v1/machines/{machine_id}/heartbeat", headers=auth_headers
+    )
+    assert heartbeat.status_code == 200, heartbeat.text
+    inventory = client.post(
+        f"/api/v1/machines/{machine_id}/inventory",
+        json={
+            "schema_version": 1,
+            "machine_id": machine_id,
+            "generated_at": "2026-12-26T00:00:00Z",
+            "roots": [],
+            "counts": {"scanned": 2, "managed": 1, "ignored": 0, "unmanaged": 1},
+            "manifest_scripts": [],
+            "scripts": [],
+            "ok": True,
+            "inventory_ok": True,
+            "runtime_ok": True,
+            "runtime_bindings": {
+                "schema_version": 1,
+                "generated_at": "2026-12-26T00:00:00Z",
+                "inventory": f"machine:{machine_id}",
+                "references_count": 0,
+                "classification_counts": {},
+                "uncovered_references": [],
+                "references": [],
+                "ok": True,
+            },
+        },
+        headers=auth_headers,
+    )
+    assert inventory.status_code == 200, inventory.text
+
+    incident = client.post(
+        "/api/v1/incidents",
+        json={
+            "source": "alertmanager",
+            "service": "payments",
+            "target": machine_id,
+            "machine_id": machine_id,
+            "severity": "high",
+            "fingerprint": "overview-fp-1",
+            "alert": {"alert_name": "HighErrorRate"},
+            "occurred_at": "2026-12-26T00:00:00Z",
+        },
+        headers=auth_headers,
+    )
+    assert incident.status_code == 201, incident.text
+    incident_id = incident.json()["incident_id"]
+    transition(client, auth_headers, incident_id, "REMEDIATING")
+    transition(client, auth_headers, incident_id, "AI_ANALYZING")
+    diagnosis_payload = dict(AI_VALID_OUTPUT)
+    diagnosis_payload["incident_id"] = incident_id
+    diagnosis = client.post(
+        f"/api/v1/incidents/{incident_id}/ai-diagnosis",
+        json=diagnosis_payload,
+        headers=auth_headers,
+    )
+    assert diagnosis.status_code == 200, diagnosis.text
+    job = client.post(
+        "/api/v1/jobs",
+        json={
+            "action": "service.restart",
+            "target": machine_id,
+            "machine_id": machine_id,
+            "incident_id": incident_id,
+            "params": {"service": "payments"},
+        },
+        headers=auth_headers,
+    )
+    assert job.status_code == 201, job.text
+
+    response = client.get("/api/v1/dashboard/overview", headers=auth_headers)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["generated_at"]
+    assert data["scope"] == {"restricted": False, "machine_ids": None}
+    health = data["health"]
+    assert health["incidents"]["total"] >= 1
+    assert health["incidents"]["active"] >= 1
+    assert health["incidents"]["by_status"]["AWAITING_HUMAN"] >= 1
+    assert health["approvals"]["pending"] >= 1
+    assert health["approvals"]["decisions"]["pending"] >= 1
+    assert health["machines"]["total"] == 1
+    assert health["machines"]["online"] == 1
+    assert health["machines"]["inventory_ok"] == 1
+    assert health["machines"]["runtime_ok"] == 1
+    assert health["jobs"]["total"] >= 1
+    assert health["jobs"]["by_status"]["QUEUED"] == 1
+    assert health["jobs"]["by_source"]["manual"]["total"] >= 1
+    assert health["state"] in {"healthy", "attention"}
+
+    performance = data["performance"]
+    for key in (
+        "ai_diagnosis",
+        "alert_detection",
+        "incident_close",
+        "approval_wait",
+        "job_execution",
+        "job_queue_wait",
+    ):
+        assert performance["latency"][key]["samples"] >= 0
+    assert performance["resources"]["database_status"] == "ok"
+    assert performance["resources"]["process_memory_mb"] is not None
+
+    machine_agents = data["agents"]["machines"]
+    assert machine_agents["items"][0]["machine_id"] == machine_id
+    assert machine_agents["items"][0]["inventory_ok"] is True
+    assert machine_agents["items"][0]["runtime_ok"] is True
+    assert machine_agents["items"][0]["counts"]["scanned"] == 2
+    ai_agents = data["agents"]["ai"]
+    assert ai_agents["diagnoses_total"] == 1
+    assert ai_agents["diagnosis_events_30d"] == 1
+    assert ai_agents["providers"][0]["count"] == 1
+    assert ai_agents["actions"][0]["action"] == "service.restart"
+    assert ai_agents["require_human"] >= 1
+
+
+def test_dashboard_overview_applies_machine_scope(client, auth_headers):
+    for machine_id in ("scope-a", "scope-b"):
+        response = client.post(
+            "/api/v1/machines",
+            json={
+                "machine_id": machine_id,
+                "address": f"{machine_id}.example.invalid",
+                "transport": "local",
+            },
+            headers=auth_headers,
+        )
+        assert response.status_code in {200, 201}, response.text
+    incident = client.post(
+        "/api/v1/incidents",
+        json={
+            "source": "alertmanager",
+            "service": "payments",
+            "target": "scope-a",
+            "machine_id": "scope-a",
+            "severity": "high",
+            "fingerprint": "overview-scope-a",
+            "alert": {"alert_name": "HighErrorRate"},
+        },
+        headers=auth_headers,
+    )
+    assert incident.status_code == 201, incident.text
+    user = client.post(
+        "/api/v1/users",
+        json={
+            "username": "overview-viewer",
+            "display_name": "Overview Viewer",
+            "role": "viewer",
+            "machine_scope": ["scope-b"],
+        },
+        headers=auth_headers,
+    )
+    assert user.status_code == 200, user.text
+    user_id = user.json()["user_id"]
+    created = client.post(
+        f"/api/v1/users/{user_id}/tokens",
+        json={"label": "overview-scope"},
+        headers=auth_headers,
+    )
+    assert created.status_code == 200, created.text
+    scoped_headers = {"Authorization": f"Bearer {created.json()['token']}"}
+    response = client.get("/api/v1/dashboard/overview", headers=scoped_headers)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["scope"] == {"restricted": True, "machine_ids": ["scope-b"]}
+    assert data["health"]["incidents"]["total"] == 0
+    assert data["health"]["machines"]["total"] == 1
+    assert data["agents"]["machines"]["items"][0]["machine_id"] == "scope-b"

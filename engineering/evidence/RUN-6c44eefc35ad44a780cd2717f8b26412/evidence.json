@@ -1,0 +1,1482 @@
+{
+  "artifacts": [
+    {
+      "path": "engineering/evidence/RUN-6c44eefc35ad44a780cd2717f8b26412/output.log",
+      "sha256": "b408db6473c77cc0918b17edd55bad48cf349a95e0fd31c8f50f6d971b72dda1"
+    }
+  ],
+  "changeset_id": "CHANGE-048",
+  "checker": "pytest-suite",
+  "checker_version": "1",
+  "command": [
+    ".venv/bin/pytest",
+    "-q"
+  ],
+  "cwd": "/mnt/data/Projects/Systems/03_aiops",
+  "environment": {
+    "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "python": "3.14.4"
+  },
+  "exit_code": 0,
+  "expected_exit_code": 0,
+  "finished_at": "2026-12-26T08:52:16.547395Z",
+  "id": "EVIDENCE-ac40b16436234b889d35a017cde9bdae",
+  "input_manifest": {
+    "digest": "e953e3cdb67a134e38f5117b196cca82a7480d09fbfaa76b48e25cdb74ef6786",
+    "entries": [
+      {
+        "path": "docs/operations.md",
+        "sha256": "56b53b521120a6a7867dbe9e898b60d3a8b9bd5ab12f93fa0a3afe02a1160b8d"
+      },
+      {
+        "path": "docs/plans/ADR.md",
+        "sha256": "4a05cf6c42c20197ad96f337016454c230211a1ee02513f55330a0ddb4e8c678"
+      },
+      {
+        "path": "docs/plans/TASK-002-aiops-implementation-plan.md",
+        "sha256": "b1603f095c12a264868a9c8e2e71fb143b23e20f1282aa5f8b95ae9d6e1313c1"
+      },
+      {
+        "path": "docs/plans/TASK-003-aiops-implementation.md",
+        "sha256": "98d33777ddefea0241d11ce1391df3bac52788d35bdbce89237efe1070b8b50b"
+      },
+      {
+        "path": "docs/plans/TASK-004-machine-script-management.md",
+        "sha256": "6c27350f0f347a8b9eee154604051afaf4bc73326e6fed25149e78602c5f7e9f"
+      },
+      {
+        "path": "docs/plans/TASK-005-multi-user-multi-machine.md",
+        "sha256": "6624a8d245357637147338896398c0a0f735dcda4d5daa50546184eaafb9892f"
+      },
+      {
+        "path": "docs/plans/TASK-006-local-machine-onboarding.md",
+        "sha256": "9aab5a7e96bf47f0234c8083ca7e08c0db87f888c8865544643a1ff99f9ab257"
+      },
+      {
+        "path": "docs/plans/TASK-007-script-audit-incidents.md",
+        "sha256": "cf5b25c2a89b00963d77559450ef468cca90a7e5706537d10cb2063f2364aae6"
+      },
+      {
+        "path": "docs/plans/TASK-008-local-script-dispositions.md",
+        "sha256": "68767613b748deed4eca10253033d8409f8e3c7ed60e8da47fabefb8540ea35c"
+      },
+      {
+        "path": "docs/plans/TASK-009-machine-script-catalog.md",
+        "sha256": "b9d5c4b49d7be05dfb28836fad144d08f65edaa0ccb1f65b66b5a0824814d664"
+      },
+      {
+        "path": "docs/plans/TASK-010-masked-secret-scan.md",
+        "sha256": "c846f35ab74c66bf385f217e45cd5dab5fc497c2e5122d2916152cf8d7a860b5"
+      },
+      {
+        "path": "docs/plans/TASK-011-incident-dashboard-disposition.md",
+        "sha256": "44e7373e924254cb6523d2b7aaea8b4ddcc52dba58730df6ffd8ae3f8ac2eb6f"
+      },
+      {
+        "path": "docs/plans/TASK-012-unreadable-duplicate-dispositions.md",
+        "sha256": "8b42f7d3a8987326b6ccf412897af3e0bfd33afd5af4d5ceb42a3b3c58219b6e"
+      },
+      {
+        "path": "docs/plans/TASK-013-dashboard-browser-e2e.md",
+        "sha256": "5065e3657cc2d63390fafbaf6c13f055a16a988dde5e8f2a396f23d71e01ab14"
+      },
+      {
+        "path": "docs/plans/TASK-014-machine-heartbeat.md",
+        "sha256": "ef67e559aafa9f7c7b48e1d314000b2f79f94d4d76e3854b18d48b54c3b8f18e"
+      },
+      {
+        "path": "docs/plans/TASK-015-machine-scoped-users.md",
+        "sha256": "3cbad000bb02b618f14efaedb73015fcaac510d77e2f99fdfc00634b62f7d7b0"
+      },
+      {
+        "path": "docs/plans/TASK-016-railway-docker-lab-lanshi-dev.md",
+        "sha256": "17e2ede28600bfc9b1710fe324d85b82f48d1d931f55b8dacd3c82a64aa8c247"
+      },
+      {
+        "path": "docs/plans/TASK-017-dashboard-user-admin.md",
+        "sha256": "2d88994d3abd83581cae40e83ad878b61e568c14e7367b8e6a63dacad4087b47"
+      },
+      {
+        "path": "docs/plans/TASK-018-action-catalog-upload.md",
+        "sha256": "b171638c6145a3462901b9a34f68464acb2e2dc18329c2a26986ece6e79f3f28"
+      },
+      {
+        "path": "docs/plans/TASK-019-machine-inventory-history.md",
+        "sha256": "a5b8f4901211a56718320d82fa7e9d064698bff1371270f7dec989b89d6db5bd"
+      },
+      {
+        "path": "docs/plans/TASK-020-inventory-snapshots-diff.md",
+        "sha256": "5fe5ba77b935790bd26d3e4378782fded175296283ce9a18173c4a8c278616aa"
+      },
+      {
+        "path": "docs/plans/TASK-021-inventory-diff-metadata.md",
+        "sha256": "c7a11b1be4a2ccc453f946984ed48bedcc12280c1de943d37e4d0bb5a52027c4"
+      },
+      {
+        "path": "docs/plans/TASK-022-manifest-scan-roots.md",
+        "sha256": "531a98fee11e999458a20c157d33b66b59b97292b68e4fe170f31e1920656489"
+      },
+      {
+        "path": "docs/plans/TASK-023-action-preflight-validation.md",
+        "sha256": "ac16ec589a7ab0ad70498113c15ab21d686e4fd72b1e5a5f3c17e32b4252f242"
+      },
+      {
+        "path": "docs/plans/TASK-024-dashboard-snapshot-diff.md",
+        "sha256": "20af25cebd21badfb6b48102bd05396262aa5c1d8cbf17d429d9e32c14247b85"
+      },
+      {
+        "path": "docs/plans/TASK-025-parent-child-container-plan.md",
+        "sha256": "b0256c2107b357eab249e7ec481cda2b35ee11210fd3651f5765a8964e51428e"
+      },
+      {
+        "path": "docs/plans/TASK-026-child-agent-container.md",
+        "sha256": "e074efb8baab7492e2df0011061fe45219040b3929c20f85c25681098ad745bc"
+      },
+      {
+        "path": "docs/plans/TASK-027-railway-parent-deployment.md",
+        "sha256": "18b7241787e754081d00f9be22139cfc5a64c409336436f976b76feedce8d14d"
+      },
+      {
+        "path": "docs/plans/TASK-028-lanshi-dev-railway-agent.md",
+        "sha256": "1cfc95624e80e0aca906a271c678dfb848d1b7acf21db9cad919f1d4a9952eb0"
+      },
+      {
+        "path": "docs/plans/TASK-029-child-container-run.md",
+        "sha256": "378d64ff1443519a38bd8198a0624ed6cbe203eb62c996766163abbf3d804315"
+      },
+      {
+        "path": "docs/plans/TASK-030-final-boundary-regression.md",
+        "sha256": "f712dc7dc2b4a3c777f828e1aba18dd9512d4940cd2f38fd297ea9c173433f68"
+      },
+      {
+        "path": "docs/plans/TASK-031-lab-container-onboarding.md",
+        "sha256": "5475a7da19b69c3d055729c738b42500731e73fee4c8890e56f0cbb7e75965dc"
+      },
+      {
+        "path": "docs/plans/TASK-032-lanshidev-ssh-reachability.md",
+        "sha256": "daff15d902638d2c4258a17cbb20009c88b08dbd0589c89e108f436fc7f9c409"
+      },
+      {
+        "path": "docs/plans/TASK-033-persistent-child-agents.md",
+        "sha256": "32297b006e27e33e09496a4a30c44c2471e488a1511d55ba71077cc71bf99051"
+      },
+      {
+        "path": "docs/plans/TASK-034-railway-owner-dashboard.md",
+        "sha256": "2ed1b42684ef4802124890378fc18e064f740b5de8605f440d9144056a36324f"
+      },
+      {
+        "path": "docs/plans/TASK-035-connect-notification-hub-dsh-pi.md",
+        "sha256": "1b9d15a385a20e4edd0a1d24e2bbabae6bc6eff660adc02bb04a717fb6efb4b5"
+      },
+      {
+        "path": "docs/plans/TASK-036-user-management-module.md",
+        "sha256": "af5019481a616a48c1e245be3ed51d6a4e114b247ff71245b4f44207ce9ab193"
+      },
+      {
+        "path": "docs/plans/TASK-037-child-container-redeploy.md",
+        "sha256": "7b1a424aac827230eaf04fcde08a9786c82cd657bbea70289ab8b6955fa630a9"
+      },
+      {
+        "path": "docs/plans/TASK-038-lab-runner-bin-mount.md",
+        "sha256": "ba69e586eee331af0b29660a649f17ef8ad9cb118dd0b0e61a27be54b9c9b750"
+      },
+      {
+        "path": "docs/plans/TASK-039-module-map-registration.md",
+        "sha256": "0141b4a8279065f339164ec8e16ead07b0d34caf2dbacf5f0c9366ff70d536bb"
+      },
+      {
+        "path": "docs/plans/TASK-040-audit-evidence-restore.md",
+        "sha256": "b547f3d07324e84ddf4f48211e4bf5824204ce092a75d5b00ff6133ae1f60559"
+      },
+      {
+        "path": "docs/plans/TASK-041-taskless-epe-check.md",
+        "sha256": "2469f740c97d845fcf596847c87f9d30e31bf6050c96d3af12867273ac9f6496"
+      },
+      {
+        "path": "docs/plans/TASK-042-p0-closed-loop.md",
+        "sha256": "6f8ebc4e9e9243317f85cc4961191a24b41c0e4518777ed9a1de4bbdbf003782"
+      },
+      {
+        "path": "docs/plans/TASK-043-lifecycle-ops-modules.md",
+        "sha256": "2297b8d4e90dbda036525b7c0ad604abf5d9b3bea734d60f08bff15ae6da8156"
+      },
+      {
+        "path": "docs/plans/TASK-044-realtime-stream-telemetry.md",
+        "sha256": "6cd66ff7d68b10d77a370687c2f509311ad960b40e08ed59133050d27f1c83fb"
+      },
+      {
+        "path": "docs/plans/TASK-045-feishu-approval-cards.md",
+        "sha256": "8abee7cf262a958323579565ed9679d5c7a4f9fa43fa4f3c8b14bc8a0814b5de"
+      },
+      {
+        "path": "docs/plans/TASK-046-architecture-convergence.md",
+        "sha256": "d983c6124609a4faa46088a32c9a23b9d77371d00f931f7649321d2fc86ec4b3"
+      },
+      {
+        "path": "docs/plans/TASK-047-triage-quota-backoff.md",
+        "sha256": "94d3555a9f13665eca857e309ee31d8ed57c7af18705bd9d311ad1122bb39bc4"
+      },
+      {
+        "path": "docs/plans/TASK-048-dashboard-data-overview.md",
+        "sha256": "388520792e9af9cf842af8713d23906777fd3a3ce0b35c6c99ff2e515a2285bb"
+      },
+      {
+        "path": "docs/plans/implementation/01-scope-and-governance.md",
+        "sha256": "e871d31373c278590c0da2ae1667fe8848b7d6469403e8dd953ee7e300a4da6e"
+      },
+      {
+        "path": "docs/plans/implementation/02-target-architecture.md",
+        "sha256": "598d85233758a804317a30dc8ef83d8cacb258e411ca44975d57627a16ae8dad"
+      },
+      {
+        "path": "docs/plans/implementation/03-contracts/README.md",
+        "sha256": "b27aeed478717264c263349973c56fc6d70148db29da07abb5a00ef998077a84"
+      },
+      {
+        "path": "docs/plans/implementation/03-contracts/action-wrapper.md",
+        "sha256": "dda7cf5de903bccae46d9af482f76eb9cd38d14d2ca6a2d29879128abf276dc7"
+      },
+      {
+        "path": "docs/plans/implementation/03-contracts/ai-adapter.md",
+        "sha256": "30f8013f336467a4d01b4500c992de1145edaca6feb301f7d915485fa5916171"
+      },
+      {
+        "path": "docs/plans/implementation/03-contracts/approval-callback.md",
+        "sha256": "a8b63a6bd77c90d44a127ea6e430d0a9c80bdc367c0b5f356b3ce5d74e1a0255"
+      },
+      {
+        "path": "docs/plans/implementation/03-contracts/incident-api.md",
+        "sha256": "7786f8a0bbc5c48a3cc9271d104c7280a3e924c0bd8a93cb1556ba4bd2ac5e7a"
+      },
+      {
+        "path": "docs/plans/implementation/04-components/README.md",
+        "sha256": "bd1ff7e156472a48643c3e1544e124cac126b6fa61b495361e0c5af9778320d5"
+      },
+      {
+        "path": "docs/plans/implementation/04-components/dashboard.md",
+        "sha256": "ba800cab1e36e03d61bcab32ac02839240e05ee5cef49aa9ac7a6db5e56c6792"
+      },
+      {
+        "path": "docs/plans/implementation/04-components/execution-runners.md",
+        "sha256": "6fde19fa3ab6908de15cdeab1d653ac447031f81281c17742ca0a0b8760b4c23"
+      },
+      {
+        "path": "docs/plans/implementation/04-components/incident-api.md",
+        "sha256": "4a4550c9af0a8fc7853faec799d9e3febdf1cf1ad29e883f2c83612b4617a251"
+      },
+      {
+        "path": "docs/plans/implementation/04-components/notification-approval.md",
+        "sha256": "b9488d27e13f6b756f903362150eabc36208012afe312708e33b99d8edda04a3"
+      },
+      {
+        "path": "docs/plans/implementation/04-components/openclaw-adapter.md",
+        "sha256": "9f928968107eb0612aa501b58492f34a9978892980e4cd67d9550ac5c8c3cf14"
+      },
+      {
+        "path": "docs/plans/implementation/04-components/stackstorm-pack.md",
+        "sha256": "043beaf480e33e6b4a8546b72823e14da2a27e0dfa74be3a49a99bb2885a4a0b"
+      },
+      {
+        "path": "docs/plans/implementation/05-delivery-phases.md",
+        "sha256": "35cacf9f3ae440c58509bbe138cfbdfddb3a1c542902972b4b7c4049ac559e0d"
+      },
+      {
+        "path": "docs/plans/implementation/06-verification-and-rollout.md",
+        "sha256": "ebc8a150c9fe7beb45f9a636ffe4311d08818b90c240671890f2d84cc750e6ed"
+      },
+      {
+        "path": "docs/plans/implementation/07-operations-and-governance.md",
+        "sha256": "f3797e2fbf97fcc9b1ca14bfeb13b005dcd370fd39afd198250733b6f8391ccb"
+      },
+      {
+        "path": "docs/plans/implementation/08-decisions/ADR-001-platform-boundaries.md",
+        "sha256": "3f490fc53e13a1cd79192bd2f900b8c730e15e84c4554550ff4d9f632e07fe32"
+      },
+      {
+        "path": "docs/plans/implementation/08-decisions/ADR-002-multi-user-multi-machine.md",
+        "sha256": "f6e11c4c14d80428f00b3e1ff7b667e47b233e7851cd179dd27b947754f3b3cf"
+      },
+      {
+        "path": "docs/plans/implementation/08-decisions/ADR-003-job-dispatch-and-pull-execution.md",
+        "sha256": "aed657ca2b9c3048d59da1544c38a2deab5eb9029cc1b98ca51a2d8e639be9db"
+      },
+      {
+        "path": "docs/plans/implementation/08-decisions/ADR-004-lifecycle-ops-modules.md",
+        "sha256": "91bf4f8f47a9b9a293a90ab024f979544348c16abde696ba34495a2c3f779916"
+      },
+      {
+        "path": "docs/plans/implementation/08-decisions/ADR-005-realtime-stream-telemetry.md",
+        "sha256": "5be388aa8f4d2bb7a4790fc35e6191e5fde9a18eb2e251567a9f2a1be1fb9d0a"
+      },
+      {
+        "path": "docs/plans/implementation/08-decisions/ADR-006-feishu-approval-cards.md",
+        "sha256": "fa187111430ba65a7985bd0631efe866d5148201f6d1b364e5815d9f77039c86"
+      },
+      {
+        "path": "docs/plans/implementation/08-decisions/ADR-007-architecture-convergence.md",
+        "sha256": "825d5bb54c06de05356bb8ff809bea3421a88e2fc0de4f7b7bee34da430042b2"
+      },
+      {
+        "path": "docs/plans/implementation/08-decisions/README.md",
+        "sha256": "1befb69c4d163a3ee53bdeb6b575d2f699c3e42ee339054e314be5b35e01c392"
+      },
+      {
+        "path": "docs/plans/implementation/README.md",
+        "sha256": "8d1f6448e0d163e4494e1458139f167f9d53b896a70c956b1357ba31c4e8b473"
+      },
+      {
+        "path": "docs/plans/implementation/SPEC-001.md",
+        "sha256": "37bca4bd9b49aad84224d03a9b4a6ce81c7202ab1543beea305d95ab379c1dec"
+      },
+      {
+        "path": "docs/plans/implementation/modules/MOD-AI.md",
+        "sha256": "eb39cd3f714d6ba876dd4b993ccf13295a3e9a773d1de8f7942b338710fd5fa9"
+      },
+      {
+        "path": "docs/plans/implementation/modules/MOD-APPROVAL.md",
+        "sha256": "e362f78d2330e8ad7df46497363eaf89e0eea1803fb791f935c2e257816cb864"
+      },
+      {
+        "path": "docs/plans/implementation/modules/MOD-CORE.md",
+        "sha256": "ae6a5b77d5dab99a6ce46be2d956df52f0167242a95bed93baedfa02b894c2aa"
+      },
+      {
+        "path": "docs/plans/implementation/modules/MOD-DASHBOARD.md",
+        "sha256": "3580664c377a949a2507b38f284168701132e799bd8869b7b1b851347ee7b5d9"
+      },
+      {
+        "path": "docs/plans/implementation/modules/MOD-EXECUTION.md",
+        "sha256": "483c6db44c1a20eff0e79ef2fd89b1c8a6e6b3757173f6937466d5240b77fb15"
+      },
+      {
+        "path": "docs/plans/implementation/modules/MOD-INCIDENT.md",
+        "sha256": "8673e9abea0e46df46ce583e9e95cf7a32c919365fd232540506d35c50f43c9f"
+      },
+      {
+        "path": "docs/plans/implementation/modules/MOD-INGEST.md",
+        "sha256": "bec431b1e2115139ab62755b5f0c467badbc88ea2af064263f94bbb4bec7ef3c"
+      },
+      {
+        "path": "docs/plans/implementation/modules/MOD-ORCHESTRATION.md",
+        "sha256": "2351fef7e980f0294b31491c0040d07f55112a7a36440e22f18032cd1d754ed2"
+      },
+      {
+        "path": "docs/plans/task-record.md",
+        "sha256": "92c39d2939ee3d3fae6f89b8246199675b00508de93c6107c51a83ea7d6d489b"
+      },
+      {
+        "path": "engineering/contracts/CONTRACT-ACTION-WRAPPER.yaml",
+        "sha256": "92239a7702803a0c283588b065fbf26456631d0bbb13856420cd9728596ca609"
+      },
+      {
+        "path": "engineering/contracts/CONTRACT-AI-ADAPTER.yaml",
+        "sha256": "d3b838669f07af577e94bb4a88296452cef44c8aed66439747065f8220d6f43e"
+      },
+      {
+        "path": "engineering/contracts/CONTRACT-APPROVAL-CALLBACK.yaml",
+        "sha256": "89a4843908b99c3c156e1a868c40629812264c31cfbddf4e0844942fffc61c58"
+      },
+      {
+        "path": "engineering/contracts/CONTRACT-INCIDENT-API.yaml",
+        "sha256": "0bef70599371ddfb48e2a008556840961efdcecf2abb2168c594a8d9c35e1537"
+      },
+      {
+        "path": "engineering/epe.yaml",
+        "sha256": "4de082cbab7037691c2aa5b8edb12b7a8300973249b5a2f1c6950d558da061d7"
+      },
+      {
+        "path": "engineering/policies/architecture.yaml",
+        "sha256": "5ce1abc7beb9f3aec2cff4105894ab36117468d238e16e5f81b0ad5cf3bb32ec"
+      },
+      {
+        "path": "engineering/policies/verification.yaml",
+        "sha256": "148d2566ffb596a2cc2139e7be2b81b361e63b40e18ce86044cee5b017ab741c"
+      },
+      {
+        "path": "src/aiops/__init__.py",
+        "sha256": "3c2dbf3c4980062c419a0fb8723457c05dcea308486545d2047a22f40b8f0fa7"
+      },
+      {
+        "path": "src/aiops/action_wrapper/__init__.py",
+        "sha256": "c5d44a3b7636999c9dda638835698e8d348a3af2e3266bfa31f341c8077d4376"
+      },
+      {
+        "path": "src/aiops/action_wrapper/__main__.py",
+        "sha256": "3b55c282ac2b72db0d7997bf829e7e1dc892df7179e73fa609577b6f7dede80d"
+      },
+      {
+        "path": "src/aiops/action_wrapper/idempotency.py",
+        "sha256": "19a40002737e92316f4d2a7ab117b6c113a10a96567ef9d68901ab149fbdfc1e"
+      },
+      {
+        "path": "src/aiops/action_wrapper/machine_router.py",
+        "sha256": "c8b4491e250d437b58bcda811de4b12f76bed2e5fd69d7d249388e531a5346a3"
+      },
+      {
+        "path": "src/aiops/action_wrapper/registry.py",
+        "sha256": "275d93d869d61ff0e4bed657b1a4a7e7afbbdefac99ea48d3f9f088cb3f6aa68"
+      },
+      {
+        "path": "src/aiops/action_wrapper/script_manifest.py",
+        "sha256": "e0c26ffa27703935a7685975032ab08bc689328e8ae88051258362464099aaa3"
+      },
+      {
+        "path": "src/aiops/action_wrapper/wrapper.py",
+        "sha256": "244689c1c0ae860673c140f225889d22822fa0387e11373faaf68beaadfc1a57"
+      },
+      {
+        "path": "src/aiops/ai/__init__.py",
+        "sha256": "8b92583317741942f2c09a44a2ce5d0e53553a811e816b66bfd554ea40abf625"
+      },
+      {
+        "path": "src/aiops/ai/adapter.py",
+        "sha256": "f04d738c74ee5c50502c387b8a1f37ce922c49d5f21b296d032c32f42ec7dadf"
+      },
+      {
+        "path": "src/aiops/ai/client.py",
+        "sha256": "cc322e78ef7e45ef6b21abe1931e4525a9d3da10833f55e802d6d6fdea22e147"
+      },
+      {
+        "path": "src/aiops/ai/context_collector.py",
+        "sha256": "39193814e68e287010dee170a130e73e62d9a5adc9fa9b5e6461c8b412477a7b"
+      },
+      {
+        "path": "src/aiops/ai/dsh_pi.py",
+        "sha256": "41ea631868b312d262243c0182640197e951bca20d2fdb69793f5ae24a7b1ee1"
+      },
+      {
+        "path": "src/aiops/ai/dsh_pi_sdk.py",
+        "sha256": "70843fe5e2670fb174a16d8cf2623c677d7ece7cb9aecaf913e8b0d9880f459e"
+      },
+      {
+        "path": "src/aiops/ai/policy.py",
+        "sha256": "82d6e038f365b436dd65f425f099fa4196d4aa0e8716591133c3856a90edf193"
+      },
+      {
+        "path": "src/aiops/ai/redact.py",
+        "sha256": "aad73a11a698467f5f81f685b87c24cfe362f56cf7499eb0ef714fd030e9392e"
+      },
+      {
+        "path": "src/aiops/ai/schema.py",
+        "sha256": "8ffd899ffd6329cb84ee59bed5fe4329bd253ca0cab9a2e094ce8f14b4542ccd"
+      },
+      {
+        "path": "src/aiops/api.py",
+        "sha256": "97f1a750586c5f6555afb1abf13a3cccf0af782cdaaacb73a6f3a71c66c5e8a5"
+      },
+      {
+        "path": "src/aiops/application/__init__.py",
+        "sha256": "e74c5646e6f8e5e170c63ab7bde9831c5db28b74ce757376bb8ab7fd2c84e000"
+      },
+      {
+        "path": "src/aiops/application/automation.py",
+        "sha256": "917930f30296f3e81f7c4ea41c25c7328d54d772be179b6ceccb46c3af2621de"
+      },
+      {
+        "path": "src/aiops/application/catalog.py",
+        "sha256": "de78b1c6ef88d06ef03dc9da52267996a0ade41450d8f0cf4ab70ba2e9827227"
+      },
+      {
+        "path": "src/aiops/application/changes.py",
+        "sha256": "8cee677561d61306da21ccff7b24c7cfcf943dfcc4afb25645d0845713d97723"
+      },
+      {
+        "path": "src/aiops/application/identity.py",
+        "sha256": "b36c38b16013c36296edf469f31ebad4974a993db02265c07f15bd7c0f0f1f49"
+      },
+      {
+        "path": "src/aiops/application/jobs.py",
+        "sha256": "05bf230907696ec8d0545a9f83a567de45cce74f315448c639950015234678d7"
+      },
+      {
+        "path": "src/aiops/application/knowledge.py",
+        "sha256": "ab55803dc9a3bee0308c238aa4addab94924569fe17bbbe288de5559e6107cb4"
+      },
+      {
+        "path": "src/aiops/application/machines.py",
+        "sha256": "23707b2f67c378e0e3e51ed5e47cdecf8c391ea2610deb5675491a24d0dfbbd1"
+      },
+      {
+        "path": "src/aiops/application/maintenance.py",
+        "sha256": "cef69349e23d6cb39ea3d8be9a6b9b67c1adf08418240cdc901f0ed47afb1c87"
+      },
+      {
+        "path": "src/aiops/application/metrics.py",
+        "sha256": "6d47aacdd01fdf1b63724f5505e8b92cf91b5fb5b7f7c7f0bd741fac1392e616"
+      },
+      {
+        "path": "src/aiops/application/outbox.py",
+        "sha256": "aede7d5e416374f20f588a44fee35d1f838fa28d3f598460d8cdee7fe9baa375"
+      },
+      {
+        "path": "src/aiops/application/overview.py",
+        "sha256": "da76ca1887c7845cc5cbb5be5bf37677b77ba5acb8c3f9abcae5be3617c1b4d8"
+      },
+      {
+        "path": "src/aiops/application/platform_audit.py",
+        "sha256": "8f4f402de24222301c61e740a99e94597fe178b4697dbea9d5d0dbae57ab9e84"
+      },
+      {
+        "path": "src/aiops/application/runbook.py",
+        "sha256": "aaea0122a2ddc4fb729838d9ced9aa890cdbc571f481e2eff839e0b065c97a2b"
+      },
+      {
+        "path": "src/aiops/application/secrets.py",
+        "sha256": "e7c70b3b822bae1268c5f1d1cf1648a2147cb0bbe4f554edca4d336e2e3ba61b"
+      },
+      {
+        "path": "src/aiops/application/services/__init__.py",
+        "sha256": "93fa93d765a11cdaec3c37d76595a76a750e03dca391352afd1830708971d255"
+      },
+      {
+        "path": "src/aiops/application/services/base.py",
+        "sha256": "c60ebfcb8f442fb12673093c78fe35a96d286f3f5ba8b2f6f1c92d0bf24aebe1"
+      },
+      {
+        "path": "src/aiops/application/services/callbacks.py",
+        "sha256": "e45efd5d10a7a2f9f5b29485493e85d48620ddf1fc453e1c12756efbadba3386"
+      },
+      {
+        "path": "src/aiops/application/services/common.py",
+        "sha256": "8a6aa5b3319cbefff954cc0ecda6a7994353746fbec16a25e36ccaf3a5d3eb2b"
+      },
+      {
+        "path": "src/aiops/application/services/execution.py",
+        "sha256": "c0bfcb54d4986d3c497d7a3e04376d3c4c2cd7f4659c85b5ae28922cea5bded6"
+      },
+      {
+        "path": "src/aiops/application/services/intake.py",
+        "sha256": "9060ee5bd852676a1b56394fb45adc12b8263fc5b0e31398397524e21d668c24"
+      },
+      {
+        "path": "src/aiops/application/services/lifecycle.py",
+        "sha256": "ac3f473bb62a6151f4d81ac51f2f5cd24af26f8d63048e3569c68443ea949129"
+      },
+      {
+        "path": "src/aiops/application/services/service.py",
+        "sha256": "56b6f7ef961de30aee1f6c234f04b9ebd4554588ccdf9825b8c7c8c9e839b55e"
+      },
+      {
+        "path": "src/aiops/application/stream.py",
+        "sha256": "68842bdfd3f1fe911e10e27c7774de7def353104e593e03344b6f77000005715"
+      },
+      {
+        "path": "src/aiops/application/watchdog.py",
+        "sha256": "c99ec5f7baced3aefea7bcf41eafade486b2ddda9bc131adc8068c2fc108cf22"
+      },
+      {
+        "path": "src/aiops/approvals/__init__.py",
+        "sha256": "cb7c7d5bd74959bad78717d635c73d4e3785c7c050aaacf49f15ce068d2a2a80"
+      },
+      {
+        "path": "src/aiops/approvals/callback.py",
+        "sha256": "088ed43ea17481b510d32cab3d979e17b1d7e9be4fe13fa80900cf48e9c7edad"
+      },
+      {
+        "path": "src/aiops/approvals/feishu_card.py",
+        "sha256": "eebc9de8a3d14e7cff60968d5096c63d869aee764b25e4e0fb12945ba4b90f33"
+      },
+      {
+        "path": "src/aiops/approvals/feishu_client.py",
+        "sha256": "ed67037aa9f1e5b0516e81e1a1b5f4a7c4a483d1c2a7967a1eda8f018f4aa94c"
+      },
+      {
+        "path": "src/aiops/approvals/notification.py",
+        "sha256": "0e5eb79f39b17949145bd8471545ecea00298cb0f0914ad72c99e5f35025b8f0"
+      },
+      {
+        "path": "src/aiops/audit_api.py",
+        "sha256": "6a06cb1af52f8b7dd13af3f779c3a53a8c46659c15ae3c59c0ab75288517731f"
+      },
+      {
+        "path": "src/aiops/automation.py",
+        "sha256": "a79b20ed2544438e4a7634702955707a798b204fadb2c8a7a47ed2e3349bc580"
+      },
+      {
+        "path": "src/aiops/catalog.py",
+        "sha256": "019a8db49b78c0bdbf594ed1f5566d0edc162f092701274e43f9798fe9500571"
+      },
+      {
+        "path": "src/aiops/changes.py",
+        "sha256": "4c8873c346dd7e38211cb8006c77c8db24ee243d464a8c7fa48501a0f6dcdd0b"
+      },
+      {
+        "path": "src/aiops/config.py",
+        "sha256": "e37e669e3da926d264d7d29aa8fa0551388c072476b3a9beb5789ce1bda36e22"
+      },
+      {
+        "path": "src/aiops/contracts/__init__.py",
+        "sha256": "965b62982a107d734e9edd45c5cbc0d72f45afc726a7eb97fa03eea89c6f51b6"
+      },
+      {
+        "path": "src/aiops/contracts/schemas.py",
+        "sha256": "05a82aefaa120f8a5f43982998804e67fb90689e3a75e0d2936cec9ccdafee2e"
+      },
+      {
+        "path": "src/aiops/db.py",
+        "sha256": "02f2c8095d644dc9687c0a1052b81f67460584a6e0b6d9190d56c6e30a5a5c39"
+      },
+      {
+        "path": "src/aiops/domain/__init__.py",
+        "sha256": "318f9b8bc7f1456b9bb747a757d92404844446dbd670f382326c7c793ed6695e"
+      },
+      {
+        "path": "src/aiops/domain/errors.py",
+        "sha256": "93dab171e4a7f60cae53bf15e57f05b84791ef99c6e9ff37dadd7c49d309738f"
+      },
+      {
+        "path": "src/aiops/domain/state_machine.py",
+        "sha256": "5dc00c25792ecf59d7dd156956e5391076861c7de8fc6427e5c4307724f31548"
+      },
+      {
+        "path": "src/aiops/domain/time.py",
+        "sha256": "3aec3c1369eec38de6dcef779c763286e87b90609914845797eb2bedcce70dc0"
+      },
+      {
+        "path": "src/aiops/errors.py",
+        "sha256": "151af27b04e465e8e19e3b4d427ff5c392a8fdf3042eddec2bc54bd254e59984"
+      },
+      {
+        "path": "src/aiops/feishu.py",
+        "sha256": "c6e16097f84e38fe2834ae29f6b5c9ff1e35a7257af44885cdb773e03c84119d"
+      },
+      {
+        "path": "src/aiops/host_catalog.py",
+        "sha256": "c4f9212cc0a31651838bdc8b94d525b00b291e81b0925dba768ae3f1cbefa481"
+      },
+      {
+        "path": "src/aiops/identity.py",
+        "sha256": "b8d0a98cdc2ac39b411e5fe554ff6faf68d48986d2369cff30457534df8a233b"
+      },
+      {
+        "path": "src/aiops/identity_api.py",
+        "sha256": "b293df7f8399e5fe3f7a2ba3cb8ca02303c2f9f3ee623809aa65f2d7fb0c2c3a"
+      },
+      {
+        "path": "src/aiops/incidents_api.py",
+        "sha256": "43163c01dfa0abbdbde9ad73a4d7a61790e552f82d112fe1638eff67a1c8242d"
+      },
+      {
+        "path": "src/aiops/infrastructure/__init__.py",
+        "sha256": "9e762927c49e267d35b01c3acb80b45834bfeb4341326d14773ddf0af3fb6242"
+      },
+      {
+        "path": "src/aiops/infrastructure/config.py",
+        "sha256": "7ace58b0b002bdf0d0c2f5c042ae79649c724db716ae1cb79dd5a4c123d73f09"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/__init__.py",
+        "sha256": "9ba16605f04f0c66fa46983fbb68360ebdb819cdbe662981a744e10d7fc68241"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/action_wrapper/__init__.py",
+        "sha256": "cf4fc859cc08012f09b2a6e9acf3c8849305698b74db7f1a15ecd425fdf57cb9"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/action_wrapper/__main__.py",
+        "sha256": "b804e6ae05bd81a6c8787f253c8583a6c26a24a6c6db52d495f064c4ff384e0a"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/action_wrapper/idempotency.py",
+        "sha256": "12e3bd1c112279a76d3b9560b7361376a2d696acd113cb3bafa02a28d641363b"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/action_wrapper/machine_router.py",
+        "sha256": "c365dde368ca0c1f23fa27294b02dab2a610e33c9b1391f2e584f07ec497f679"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/action_wrapper/registry.py",
+        "sha256": "5f7be37688c78dd9c298e8a4268e9fba1e7fe63c453cc9a6000b916bc6896adb"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/action_wrapper/script_manifest.py",
+        "sha256": "3fce816a9bcc96d201cc4f5cc9e1721f88a608d2dd1eb637c656c752d09fc24e"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/action_wrapper/wrapper.py",
+        "sha256": "75769f6c78873c0a72bf4eb3c473774c56cbdcbeebcf885e08fa0490e7d79a21"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/runners/__init__.py",
+        "sha256": "256c99baf9317e895cb34b092ae57b672fc5458c8e541f41ebd7178c039501ea"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/runners/base.py",
+        "sha256": "4c2892383ab5045ef2401a38a3d4ec41a78c8cfe4e1810aae4443e7bc55e28e5"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/runners/docker.py",
+        "sha256": "c8272d8bdd1b2f02dbf230b9f391532d5849de5ad79dff93d33dad43c6fd2817"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/runners/kubernetes.py",
+        "sha256": "d2ff7f1de8541aba220d95dcd6a1327207bf36a12755d9d429f73b546cc6bd93"
+      },
+      {
+        "path": "src/aiops/infrastructure/execution/runners/linux.py",
+        "sha256": "6d5a4df2f634c3c78c2e22e951122c4c84a3b00e7fd6103f2a57e9a92626a457"
+      },
+      {
+        "path": "src/aiops/infrastructure/host_catalog.py",
+        "sha256": "d0d40660b34c1bf40845d0c602334c8a287ed8fc3598b7a6098012f83df1ff30"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/__init__.py",
+        "sha256": "9f137d5f2274471026930e8f2421bb5041528d4afed6cac5e612a20b48d75349"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/ai/__init__.py",
+        "sha256": "abe7f2e5229e4fa64239bc87f5931885481da777c0199f19f5e9bb7c98c25338"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/ai/adapter.py",
+        "sha256": "73feacdaa10356f1b5356415984c84645a98eda45cdd12173c7a878ec0c38e0b"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/ai/client.py",
+        "sha256": "1b74e86461bf6480280e1276d4bfb531464aced13708ad290a2648a295ed7b36"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/ai/context_collector.py",
+        "sha256": "25391ccf838155dad5284123a324de12f516c497a75c509ad38ddf7fe4587702"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/ai/dsh_pi.py",
+        "sha256": "0a1fcc46718f42f74004e055d6886c2b9fc5f3249a7591a5678357de21419a97"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/ai/dsh_pi_sdk.py",
+        "sha256": "ceae4552c49da26cd8feb46954b1efc2ae4f67e5fb525717231ef4277cbcf1bf"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/ai/policy.py",
+        "sha256": "c790aa2b551497fc57f66c7641e5925861085d3b8e8dcb3fe56710e3e12296ed"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/ai/redact.py",
+        "sha256": "bb75a7041a7fcdc1de28f55d7d2e2d446b0301ddebda885b758ccc16abe5c6ea"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/ai/schema.py",
+        "sha256": "9b50ab427e9dc8c20abf7fa02c372d1293e553e58ddf3fc893c0a867e938e48c"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/approvals/__init__.py",
+        "sha256": "8e8d254e5c86cc1c95bbdb5e5cf22bcdad1f6e26a4454bb4c741448754a0aa5f"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/approvals/callback.py",
+        "sha256": "5fdc1ec98ed398ea01a0221ae5aa8cb017d75c55436c9f85637a94eac7edb8ce"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/approvals/feishu_card.py",
+        "sha256": "e96275c942fb6dff1673136d19e1513954884925c2adc57cd0455bfbf1b5a819"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/approvals/feishu_client.py",
+        "sha256": "8e55dd752fef2d9448875c9ffca155efe64e3fb5edf33e696b04eed82325f30d"
+      },
+      {
+        "path": "src/aiops/infrastructure/integrations/approvals/notification.py",
+        "sha256": "d413500066f37f137e4bfb975b741a5b9fa0585cc70253e9c3ec76c7ff2cac9f"
+      },
+      {
+        "path": "src/aiops/infrastructure/machine_config.py",
+        "sha256": "cbbbfcaac49c0ee99f1d13c0c92d3c8c8df96a2a939a7f27be6ce88f47d77847"
+      },
+      {
+        "path": "src/aiops/infrastructure/machine_report.py",
+        "sha256": "8cd221a08d2534ef7f38fc3e2c178c719bc7f6fa814deee9868f7dc99234e2c5"
+      },
+      {
+        "path": "src/aiops/infrastructure/passwords.py",
+        "sha256": "510660715313e03f9bd2c964397af528b0b4b22ebbea9a89e56a2abe116f4e8f"
+      },
+      {
+        "path": "src/aiops/infrastructure/persistence/__init__.py",
+        "sha256": "ddca860e5b2054c0a81dccfb8feca6c0956a0e58730bde07d198ae014a80dacf"
+      },
+      {
+        "path": "src/aiops/infrastructure/persistence/db.py",
+        "sha256": "504aa84f227e005a965d0a8ffc144b54956484c8934527b60fa47813ad2a4947"
+      },
+      {
+        "path": "src/aiops/infrastructure/persistence/migrate.py",
+        "sha256": "24b1c818ef8168be7f1ba98491a4f64c5959c4ce7ce394bb47cdbff96efb58e9"
+      },
+      {
+        "path": "src/aiops/infrastructure/persistence/models.py",
+        "sha256": "5b165a26f3995684edd3d092fec68a2f29a33d61ff640ef2266168a15da54d9b"
+      },
+      {
+        "path": "src/aiops/infrastructure/persistence/models_core.py",
+        "sha256": "c2679e6929e191b1012a5301293b5f8f0e6a44c938a8a611c4efef61695a2e60"
+      },
+      {
+        "path": "src/aiops/infrastructure/persistence/models_governance.py",
+        "sha256": "3bb5dabcd90a1b74df8fd97d5eb8b9d994211871314ee3425a8a3e19e9eac11f"
+      },
+      {
+        "path": "src/aiops/infrastructure/persistence/models_operations.py",
+        "sha256": "6a16d014c581f0b42acff49edda5fb74b376fdd4f89f9c00c8244e1dd8bf6bdb"
+      },
+      {
+        "path": "src/aiops/infrastructure/persistence/outbox.py",
+        "sha256": "6acace985140078686c8cabeda80a568d1c71f5beb5e7d68364e5f19678d0d67"
+      },
+      {
+        "path": "src/aiops/infrastructure/runtime_binding.py",
+        "sha256": "6aa7ed0c601a33edb0f9821a56c23e93e37391981d7b534a8fa89737e95f4f2e"
+      },
+      {
+        "path": "src/aiops/infrastructure/script_inventory.py",
+        "sha256": "f26256987628a9e1573bd0693f43659e7544f51ee668adbe5bbeef127e1b5a38"
+      },
+      {
+        "path": "src/aiops/infrastructure/script_paths.py",
+        "sha256": "feac65f9c8d03012d3ebbc01aa6f355dc1c90897544d7280babb2f2fe40ecf0b"
+      },
+      {
+        "path": "src/aiops/infrastructure/script_policy.py",
+        "sha256": "72d1876f0e5f08bdd99d70ff1263f840468cf3b70277b16dbe27821c5b31d3f7"
+      },
+      {
+        "path": "src/aiops/infrastructure/secret_scan.py",
+        "sha256": "08cf1e70f2daa2526762c17fd639dcffd9ba656c68393ee39369016b59b466be"
+      },
+      {
+        "path": "src/aiops/infrastructure/security.py",
+        "sha256": "1e7b5b4fcc565b07dfda35d2c196aaf975f1ec9edc862dfa73b2d3fda10bbdda"
+      },
+      {
+        "path": "src/aiops/ingest.py",
+        "sha256": "d184caf3a30f1d6c3552e44df79a13bf4bd66f2daf3e2d87fea49fe537fe2560"
+      },
+      {
+        "path": "src/aiops/integrations_api.py",
+        "sha256": "d4c2d02c702626bc25f4a01b1e58cbb963be3d1c481cc6480b51fae84da28388"
+      },
+      {
+        "path": "src/aiops/interfaces/__init__.py",
+        "sha256": "cc38df6aade41fcd9dcf026c8a3543c1642a412a1dcb0a705a1198c8b1a77134"
+      },
+      {
+        "path": "src/aiops/interfaces/http/__init__.py",
+        "sha256": "6cf37e9cb08443bc20ae0fe68e6d4a959dea6d527c66936a38febcb21392f5bf"
+      },
+      {
+        "path": "src/aiops/interfaces/http/api.py",
+        "sha256": "fde704bd613a4e543df46fcb6306460338f95c531753137ff9a1fb0f4c113c87"
+      },
+      {
+        "path": "src/aiops/interfaces/http/audit_api.py",
+        "sha256": "88f7cb0dec47a8063f2552fa80b1c3d1ee281370c9d61f46aeaf3dd6a411b9c3"
+      },
+      {
+        "path": "src/aiops/interfaces/http/identity_api.py",
+        "sha256": "ac6b64099c5a471c2bb2b2df7f0378320510e2d7d2bf89e24478cfb6c2274cf4"
+      },
+      {
+        "path": "src/aiops/interfaces/http/incidents_api.py",
+        "sha256": "668d8ac0be3beab97ab359902a6a674896347d07953191d6a28603de6215378c"
+      },
+      {
+        "path": "src/aiops/interfaces/http/ingest.py",
+        "sha256": "4918245dba9c281b9f82ba9765ff6bb9a2da65052042ac1795c8b6fee7526903"
+      },
+      {
+        "path": "src/aiops/interfaces/http/integrations_api.py",
+        "sha256": "637a7a022eb7913f31b1161e85b53bae0e5a7933e7c71cbfb809633b58b306d3"
+      },
+      {
+        "path": "src/aiops/interfaces/http/machines_api.py",
+        "sha256": "45cc18560fe1f478ea5f3a10e1be5bfc16b675cc2880e83313630d7fb6943484"
+      },
+      {
+        "path": "src/aiops/interfaces/http/main.py",
+        "sha256": "edf751edfc15e9a628a62b2640185e7a38db9355fdda7b5f5e59ac75b1fecba9"
+      },
+      {
+        "path": "src/aiops/interfaces/http/ops_api.py",
+        "sha256": "0c18ed411613876e9b5361d39b6c2666f6a8ec6f68684804325e941b95724d1a"
+      },
+      {
+        "path": "src/aiops/interfaces/http/schemas.py",
+        "sha256": "087b0992f3c0aecaa04f800616b34d6db5bf49c2251541cc94ed5ab11c3d10e3"
+      },
+      {
+        "path": "src/aiops/interfaces/http/validation_samples.py",
+        "sha256": "1a6804a43ae140ec823b3545eae35d3708eb58e9a6f433450cacae2132c443c1"
+      },
+      {
+        "path": "src/aiops/interfaces/integrations/__init__.py",
+        "sha256": "5d33bda89b2544642d902c50c6742c455980928f838f0f11158c79a677763be8"
+      },
+      {
+        "path": "src/aiops/interfaces/integrations/feishu.py",
+        "sha256": "39acd79b78e979b3b41bbc0fe8aa181870c01daf5b2866f513d89fc87f0d867e"
+      },
+      {
+        "path": "src/aiops/jobs.py",
+        "sha256": "63de213b4dbd777623478d56d67baa0599ea8d9ce6d8164f774ffcfcc0fe4a5f"
+      },
+      {
+        "path": "src/aiops/knowledge.py",
+        "sha256": "fa40b0d1ad2c47d1797a74bec8f89fee7cafb850088ab378c190d8954a8c7aac"
+      },
+      {
+        "path": "src/aiops/machine_agent.py",
+        "sha256": "d6bf9150aad0c7e4d5d7a3b093162847e1eaed89b9fa384a8341ea52d1862ca3"
+      },
+      {
+        "path": "src/aiops/machine_config.py",
+        "sha256": "90bc25b9fdfe9d5b3482c30faed0ab78529e7fe613fc9b2b8996559b1f1edf9e"
+      },
+      {
+        "path": "src/aiops/machine_heartbeat.py",
+        "sha256": "85dc725a95dfb35b72d7cb5498707aab14875012d136730ffa189e52eddb2aea"
+      },
+      {
+        "path": "src/aiops/machine_report.py",
+        "sha256": "683bb9f238aead0c0c1eeaa053748d35e2811f4cd2c8e236f3286135fe2b413d"
+      },
+      {
+        "path": "src/aiops/machines.py",
+        "sha256": "aaaf3447da967854cb372ab9cde4137aa673eb042621fdf85fdb2368885a48be"
+      },
+      {
+        "path": "src/aiops/machines_api.py",
+        "sha256": "69e87f6d7fbd76773a0d57391a42a74475834e3810c9f304d257039d32d5c21b"
+      },
+      {
+        "path": "src/aiops/main.py",
+        "sha256": "bc98b1aedb34e80e345ade5a2f5c9574c4f33a44647da19a9db8989c7ccea209"
+      },
+      {
+        "path": "src/aiops/maintenance.py",
+        "sha256": "284c37840bea15ab2c752d9a937c7ff183bf161d54da053c03339e99fa46598b"
+      },
+      {
+        "path": "src/aiops/metrics.py",
+        "sha256": "aab6da62684563075feb28161f79b2ec3b40f8748ada59a0ae3562d643ea398d"
+      },
+      {
+        "path": "src/aiops/migrate.py",
+        "sha256": "eadd75facb916024b5c5bc573b3b8b9f17b62460bb795ef55fd7bd67e3eb132a"
+      },
+      {
+        "path": "src/aiops/models.py",
+        "sha256": "0d4579d2f1db2456b69aadc3d02e8d7e39944aa8b158ef7bd2192150fe45fd6e"
+      },
+      {
+        "path": "src/aiops/models_core.py",
+        "sha256": "52fd1768a503d87a7a5c7eca091d01701935c4fe2967826940890860a974db2f"
+      },
+      {
+        "path": "src/aiops/models_governance.py",
+        "sha256": "fa9ab6c9e8dcabf425a734ed22109a9f6187c79f0df4da4c7a1fb9120abfd62c"
+      },
+      {
+        "path": "src/aiops/models_operations.py",
+        "sha256": "850ba08696435b9f8da6f5f982b5bc907be40a9af25f2e785f55793566b22533"
+      },
+      {
+        "path": "src/aiops/ops_api.py",
+        "sha256": "8f2c4a0eac0c38bfd195ee5bde9d7ea051655bc0dbdfc6b6cbf91b58476d0b2e"
+      },
+      {
+        "path": "src/aiops/outbox.py",
+        "sha256": "808d225d0a604765cb08e17939610ade4d09379e86ca6c7fe89da070b804ae55"
+      },
+      {
+        "path": "src/aiops/passwords.py",
+        "sha256": "a087e4e63c5c59365488329508a28d42bdf39dddd62ba9d3127bf49b52ba8842"
+      },
+      {
+        "path": "src/aiops/platform_audit.py",
+        "sha256": "53d09e3309861cc302338af8ab954d60ca79f43d46b276787699bc1ad437ae63"
+      },
+      {
+        "path": "src/aiops/runbook.py",
+        "sha256": "cb76f207ba21ec1bd7f5ef8a947197cbbbc6c605fe1ce4036a1b77202a973234"
+      },
+      {
+        "path": "src/aiops/runners/__init__.py",
+        "sha256": "3159915e60622bc51b6cc1ed34a1a49c8144e0c9b556507eb88da1001744a24e"
+      },
+      {
+        "path": "src/aiops/runners/base.py",
+        "sha256": "7ac7f0bc287dbe226e06066f08c6e3fcb66c4d4208f0f9dc05c60264d8128aa4"
+      },
+      {
+        "path": "src/aiops/runners/docker.py",
+        "sha256": "79d14280411068072bb6a27dc415270094928545b5844a042fc0c2606abfad00"
+      },
+      {
+        "path": "src/aiops/runners/kubernetes.py",
+        "sha256": "8696bce837aa5b176b89655e6f975746f4e97e47707d30b3150edeb2ee654353"
+      },
+      {
+        "path": "src/aiops/runners/linux.py",
+        "sha256": "0109359977aa6cae7fbf429ede84da311472f162679ece02271149f7127b9ee1"
+      },
+      {
+        "path": "src/aiops/runtime_binding.py",
+        "sha256": "0352463a7a6b02264f35c9da508051f37a811a8b1c4cfc1e5e13fdb17f2d267b"
+      },
+      {
+        "path": "src/aiops/schemas.py",
+        "sha256": "c494d5c50dcf996535e37cb166e3496237376c7fb06c60d28a0c7bbde19cd4ab"
+      },
+      {
+        "path": "src/aiops/script_inventory.py",
+        "sha256": "11441cdaffe2aef967fd193a0e368bba462ce1056e4d91de6bf281711fc19d56"
+      },
+      {
+        "path": "src/aiops/script_paths.py",
+        "sha256": "a283f6c4b2000ed2127beaed03c98846294baec1fe3ab4c4567e30d08c71edf8"
+      },
+      {
+        "path": "src/aiops/script_policy.py",
+        "sha256": "b1455db4e37baef88faaaa58ec93f2e34439cc6f7f3ca9c0198a1fdea79be5dd"
+      },
+      {
+        "path": "src/aiops/secret_scan.py",
+        "sha256": "4c05943917e1bb508b1febf4df48c6327ca1bbde61bd05790fc9add2a898dfea"
+      },
+      {
+        "path": "src/aiops/secrets.py",
+        "sha256": "8bc7faea564833fb6dd811233425c1bb44476f2b8fd21a684f59e83d04090b7f"
+      },
+      {
+        "path": "src/aiops/security.py",
+        "sha256": "287008e13e83ceaefc584c032e2a3c85a62f82a364682d10a1dc557cd7518082"
+      },
+      {
+        "path": "src/aiops/service.py",
+        "sha256": "6a7c19c37ce8a37b35eb6ad5ece1f3a2035eb6e8fe9a7b8d2de03e605d542725"
+      },
+      {
+        "path": "src/aiops/service_base.py",
+        "sha256": "de52d3f58802062ebeabd2f7e618258e6c7ed421d7385d0f8f03fb3b3ad63052"
+      },
+      {
+        "path": "src/aiops/service_callbacks.py",
+        "sha256": "4232fa5bb814e97413315d43c771e8824410007053e2bf1308b355139e775ebc"
+      },
+      {
+        "path": "src/aiops/service_common.py",
+        "sha256": "e461904a934f5d9260ac6be6e96ec07851c27c994c3204f22d41047523219b51"
+      },
+      {
+        "path": "src/aiops/service_execution.py",
+        "sha256": "22de3aa23c420591469d94bd63564020f60081ed0a9a6c62a6f7d655b8591ea0"
+      },
+      {
+        "path": "src/aiops/service_intake.py",
+        "sha256": "d99603a9a47cd48b7817027367dbe5c2a862fa32bf1bdc588b5e48dd351cb8a7"
+      },
+      {
+        "path": "src/aiops/service_lifecycle.py",
+        "sha256": "c3795f091a4f21851f6b1819668d67982d31c22ac2bd9dec4b6164fa38ad00b0"
+      },
+      {
+        "path": "src/aiops/state_machine.py",
+        "sha256": "8e33768c0628f79c715184c9fd3dcb0b465bfe4121ab8fddfd1cbed937f2aea0"
+      },
+      {
+        "path": "src/aiops/stream.py",
+        "sha256": "1257a6700c1ec7b4b299d29cde07a5ef0ed004c8dba654064d1aac122c35a7d3"
+      },
+      {
+        "path": "src/aiops/triage_worker.py",
+        "sha256": "8389bc896c179925f2376cbac0180faa59107f8d97bdc561576c9f7a4800d3be"
+      },
+      {
+        "path": "src/aiops/validation_samples.py",
+        "sha256": "79e60b53b2edab3d331126e4963f5493df3960986a8c06c16f17992b6a63463b"
+      },
+      {
+        "path": "src/aiops/watchdog.py",
+        "sha256": "a8f12d1349da442c835d2d3914156dec4438410b3abbf4f212bd88e93fbbf18f"
+      },
+      {
+        "path": "src/aiops/workers/__init__.py",
+        "sha256": "00462f9cbc0fb60c375d76c64fe82f0a9efdd7d69ed3e05d5060edc61d26971c"
+      },
+      {
+        "path": "src/aiops/workers/machine_agent.py",
+        "sha256": "4fc7d12db83c10bec41382ab2faf388ebdf65d559f8fc2b9fc8639d6421b3ae7"
+      },
+      {
+        "path": "src/aiops/workers/machine_heartbeat.py",
+        "sha256": "957ccbe608c72eb35d90b3bff1f0a2242bd6d858a2ce50c4009bd0ae463aae1a"
+      },
+      {
+        "path": "src/aiops/workers/triage_worker.py",
+        "sha256": "55497f1f58e2a3fba97c3faaf65d2ecaa6a999c13a90681c978696d0528ecc95"
+      },
+      {
+        "path": "tests/conftest.py",
+        "sha256": "204ac8ea53af2f5c2eca11d57ebb4c84f7d7e6c44412b90a389b8ea318cb11e9"
+      },
+      {
+        "path": "tests/test_action_catalog.py",
+        "sha256": "77d215c239344a940336c53f9249a7f64e0d3ca86b943b2a31fcea7a36c97e84"
+      },
+      {
+        "path": "tests/test_action_preflight.py",
+        "sha256": "5df1b4a0e77ff0e569864baf1d5232cfb8029f9da1fd96171b30d38104935163"
+      },
+      {
+        "path": "tests/test_action_wrapper.py",
+        "sha256": "33bafefbe3aa55ef991a3971d23f746cd54872c5828506c18528d1c79815d94a"
+      },
+      {
+        "path": "tests/test_admin_login.py",
+        "sha256": "3564af4333ca42a21f8813d07a28a48e03d1a66d7b639b36081414437af8f78d"
+      },
+      {
+        "path": "tests/test_ai_adapter.py",
+        "sha256": "b98303eb7569e92aa3d60469d2621a690a09880b7e8509b5bf0c56c60c648084"
+      },
+      {
+        "path": "tests/test_approval_callback.py",
+        "sha256": "4929e9db24c38a3a4a3022a0756d0193093172ebac4ceb834a5ef28a8ff30418"
+      },
+      {
+        "path": "tests/test_architecture_convergence.py",
+        "sha256": "ea6534fd643aec82c3e84b6547d1e4bc58432a2c35add64c700c44d5954a6e75"
+      },
+      {
+        "path": "tests/test_dashboard_browser.py",
+        "sha256": "2197204c09c1ac04745189fb660f957931e96173b7c8b98c34548dcd03a46918"
+      },
+      {
+        "path": "tests/test_dsh_pi.py",
+        "sha256": "260924eb6384f6cdeeff3c1f7f8d917e69e9cd4c6ff25e519552b44369828ac9"
+      },
+      {
+        "path": "tests/test_feishu_cards.py",
+        "sha256": "e0badc0ce00e76fe64940796e6a4f8e7bfb3dc6462de7aa73edaf7d128c5e693"
+      },
+      {
+        "path": "tests/test_feishu_events.py",
+        "sha256": "da2ab6f3c906f7fb03cb70cf5311f991e57c55481516301e69c8e5be25548f13"
+      },
+      {
+        "path": "tests/test_governance_status.py",
+        "sha256": "b16a5a42f3ecf055bf433dbea6d65be82110babb584588a301b96dd3b17b8c12"
+      },
+      {
+        "path": "tests/test_host_catalog.py",
+        "sha256": "c83604d9eca33b0da15a578d0f693530836444d31f4e258b7aad7c6bf7ef7d1b"
+      },
+      {
+        "path": "tests/test_incident_api.py",
+        "sha256": "8295e2aff77a7acc155516fd4f62d5b2d4234e227428ea45695be4c48f41ca81"
+      },
+      {
+        "path": "tests/test_ingest.py",
+        "sha256": "0c655198f52627b8282c67dbb01af5a3e040673fc492d4e38415f729a8f1f3b7"
+      },
+      {
+        "path": "tests/test_inventory_history.py",
+        "sha256": "5fac71fcb4a5b6b140b2883c5868275d14e3887a72260553599544309b6d7add"
+      },
+      {
+        "path": "tests/test_inventory_snapshots.py",
+        "sha256": "39c30949d9af162cfa52771abd908f96ad448b92478dc0fb5dcc45391394e596"
+      },
+      {
+        "path": "tests/test_layered_architecture.py",
+        "sha256": "bece9ed0dba25ad2423acb50b32ae5c666bf0af7b10f927bcac872ea8f8127df"
+      },
+      {
+        "path": "tests/test_machine_actions.py",
+        "sha256": "9b11684b4ca4a610f722d055d906e7a65be760072b0985be8585d216e8f2b543"
+      },
+      {
+        "path": "tests/test_machine_agent.py",
+        "sha256": "b995cf8b7af567645e25b44d64738e27a47c0b8c80a2abeccd41ca3e86a537c9"
+      },
+      {
+        "path": "tests/test_machine_heartbeat.py",
+        "sha256": "71eb711a9e93eca1a19950a6c63bcdc1b2ddbfeef130c1f730b354b8dd4eec92"
+      },
+      {
+        "path": "tests/test_machine_reporting.py",
+        "sha256": "62bea2f091470a78c798686cb4d4b3996e312f1b7e3769d777d1db2071f04fb1"
+      },
+      {
+        "path": "tests/test_machine_scope.py",
+        "sha256": "24da7cbadf41a87cb0e97de2061312c85a734d52d13021a638e7c780bd3e4bb0"
+      },
+      {
+        "path": "tests/test_machine_scripts_real.py",
+        "sha256": "f2f8a9e08b390a819fbd13a3b4944dca13d5f7d136a86db6a98ef802b88736a9"
+      },
+      {
+        "path": "tests/test_manifest_roots.py",
+        "sha256": "56d1f29440e8c0d9209e0034a1e4310b3de3188fe91c3f5616bfa69dd050a6e7"
+      },
+      {
+        "path": "tests/test_migration_baseline.py",
+        "sha256": "e6c25465fb91d11cdbb8132fd59ef125af1bc389b6c6f495e6fa52bd67ea045b"
+      },
+      {
+        "path": "tests/test_multi_user_machine.py",
+        "sha256": "9aef45198b237d26191949bea23bd9f588933ac13f8e84e15a185380cf941758"
+      },
+      {
+        "path": "tests/test_outbox_dispatch.py",
+        "sha256": "d7e70c35f1cfd3b4bd043a12c337d28102925c5b44545c5b8bc8cb52cfe74249"
+      },
+      {
+        "path": "tests/test_outbox_domain_events.py",
+        "sha256": "06d68cc7f670f1de791fa5452d8be128015dd43dedb3a712ca348e697d80dab9"
+      },
+      {
+        "path": "tests/test_p0_closed_loop.py",
+        "sha256": "929d990930e7ad9d3fbf2e0743443518fd9162393fb8ddb797fa8c098dcd7a48"
+      },
+      {
+        "path": "tests/test_p1_operations.py",
+        "sha256": "7ac8692ce3051852c2d18ca923898cdf88a744cd9896fabd81806a4070970ecb"
+      },
+      {
+        "path": "tests/test_p2_governance.py",
+        "sha256": "a102a80a6695f6f5350c6ce97b16ee95273dd2d09b22c5791805336e3d87dbdb"
+      },
+      {
+        "path": "tests/test_p3_realtime.py",
+        "sha256": "2b85d298a30ac3a4ae35acf71ea5fc8872e31b68d8168d9bb0adf4739da2b552"
+      },
+      {
+        "path": "tests/test_pack_and_dashboard.py",
+        "sha256": "f425424d2217066d866e34f7091573e6ac6a096410456f466862d1d18b55e1ca"
+      },
+      {
+        "path": "tests/test_persistence.py",
+        "sha256": "f6b297d4251457608770f1e2ada8f78e9c4c3d5c4e4b4ec275182ee8ca1baa58"
+      },
+      {
+        "path": "tests/test_railway_deploy.py",
+        "sha256": "07a45a824e0da98657dcb0ca943d94a477f17d58fa99688dfc20c31ee6250b51"
+      },
+      {
+        "path": "tests/test_runners.py",
+        "sha256": "94509ef131d80568a7f8480b17724710d7b7aa6441cc1e3ca117ac2c495812da"
+      },
+      {
+        "path": "tests/test_script_management.py",
+        "sha256": "41c6830af6ccde8986ef0d883c586f8992d43e24c63e438b666cec883c50ccdf"
+      },
+      {
+        "path": "tests/test_secret_scan.py",
+        "sha256": "161b2434a33c06deccff0fe35dffa739052dd632948af977120c2a9bf4bfae12"
+      },
+      {
+        "path": "tests/test_state_boundary.py",
+        "sha256": "e9d923559774fbdbe00972da0a06f1e1e288e9403976da56f137e4b6478b5448"
+      },
+      {
+        "path": "tests/test_triage_guidance.py",
+        "sha256": "1fb75453219d6751f4ab2e61ac6bd5595da561818bb23fd778cf69ba845bcb93"
+      },
+      {
+        "path": "tests/test_triage_worker.py",
+        "sha256": "eea0b2112487d717115aed5cde65348af20bfa75b38b32d600cf1ef6ae875685"
+      }
+    ]
+  },
+  "provenance": {
+    "allowed_env": null,
+    "effective_command": [
+      ".venv/bin/pytest",
+      "-q"
+    ],
+    "environment_mode": "inherited",
+    "executed_command": [
+      ".venv/bin/pytest",
+      "-q"
+    ],
+    "git": {
+      "commit": "4fe54316d7d35393a10ec4bf50852ae68ed7f0c7",
+      "dirty": true,
+      "git_available": true,
+      "renames": [],
+      "status": [
+        {
+          "code": " M",
+          "path": "README.md"
+        },
+        {
+          "code": " M",
+          "path": "SPEC.md"
+        },
+        {
+          "code": " M",
+          "path": "dashboard/app.js"
+        },
+        {
+          "code": " M",
+          "path": "dashboard/styles.css"
+        },
+        {
+          "code": " M",
+          "path": "deploy/triage-worker.env.example"
+        },
+        {
+          "code": " M",
+          "path": "docs/operations.md"
+        },
+        {
+          "code": " M",
+          "path": "engineering/audit/events.jsonl"
+        },
+        {
+          "code": " M",
+          "path": "src/aiops/infrastructure/config.py"
+        },
+        {
+          "code": " M",
+          "path": "src/aiops/infrastructure/integrations/ai/dsh_pi_sdk.py"
+        },
+        {
+          "code": " M",
+          "path": "src/aiops/interfaces/http/api.py"
+        },
+        {
+          "code": " M",
+          "path": "src/aiops/interfaces/http/ops_api.py"
+        },
+        {
+          "code": " M",
+          "path": "src/aiops/workers/triage_worker.py"
+        },
+        {
+          "code": " M",
+          "path": "tests/test_dashboard_browser.py"
+        },
+        {
+          "code": " M",
+          "path": "tests/test_governance_status.py"
+        },
+        {
+          "code": " M",
+          "path": "tests/test_pack_and_dashboard.py"
+        },
+        {
+          "code": " M",
+          "path": "tests/test_triage_worker.py"
+        },
+        {
+          "code": "??",
+          "path": "dashboard/overview/"
+        },
+        {
+          "code": "??",
+          "path": "docs/plans/TASK-047-triage-quota-backoff.md"
+        },
+        {
+          "code": "??",
+          "path": "docs/plans/TASK-048-dashboard-data-overview.md"
+        },
+        {
+          "code": "??",
+          "path": "engineering/changesets/CHANGE-047.baseline.json"
+        },
+        {
+          "code": "??",
+          "path": "engineering/changesets/CHANGE-047.json"
+        },
+        {
+          "code": "??",
+          "path": "engineering/changesets/CHANGE-047.yaml"
+        },
+        {
+          "code": "??",
+          "path": "engineering/changesets/CHANGE-048.baseline.json"
+        },
+        {
+          "code": "??",
+          "path": "engineering/changesets/CHANGE-048.json"
+        },
+        {
+          "code": "??",
+          "path": "engineering/changesets/CHANGE-048.yaml"
+        },
+        {
+          "code": "??",
+          "path": "engineering/evidence/RUN-54adff17e52d41e38bd62a8bf2093b21/"
+        },
+        {
+          "code": "??",
+          "path": "engineering/evidence/RUN-cf52b2e05998483f91dbdeaae3bb720e/"
+        },
+        {
+          "code": "??",
+          "path": "engineering/evidence/RUN-e4a155188b22422ead5043efb4ae4252/"
+        },
+        {
+          "code": "??",
+          "path": "engineering/tasks/TASK-047.json"
+        },
+        {
+          "code": "??",
+          "path": "engineering/tasks/TASK-047.yaml"
+        },
+        {
+          "code": "??",
+          "path": "engineering/tasks/TASK-048.json"
+        },
+        {
+          "code": "??",
+          "path": "engineering/tasks/TASK-048.yaml"
+        },
+        {
+          "code": "??",
+          "path": "figures/"
+        },
+        {
+          "code": "??",
+          "path": "src/aiops/application/overview.py"
+        }
+      ],
+      "untracked": [
+        "dashboard/overview/",
+        "docs/plans/TASK-047-triage-quota-backoff.md",
+        "docs/plans/TASK-048-dashboard-data-overview.md",
+        "engineering/changesets/CHANGE-047.baseline.json",
+        "engineering/changesets/CHANGE-047.json",
+        "engineering/changesets/CHANGE-047.yaml",
+        "engineering/changesets/CHANGE-048.baseline.json",
+        "engineering/changesets/CHANGE-048.json",
+        "engineering/changesets/CHANGE-048.yaml",
+        "engineering/evidence/RUN-54adff17e52d41e38bd62a8bf2093b21/",
+        "engineering/evidence/RUN-cf52b2e05998483f91dbdeaae3bb720e/",
+        "engineering/evidence/RUN-e4a155188b22422ead5043efb4ae4252/",
+        "engineering/tasks/TASK-047.json",
+        "engineering/tasks/TASK-047.yaml",
+        "engineering/tasks/TASK-048.json",
+        "engineering/tasks/TASK-048.yaml",
+        "figures/",
+        "src/aiops/application/overview.py"
+      ]
+    },
+    "output_truncated": {
+      "stderr": false,
+      "stdout": false
+    },
+    "verification_policy_sha256": "148d2566ffb596a2cc2139e7be2b81b361e63b40e18ce86044cee5b017ab741c"
+  },
+  "result": "passed",
+  "run_id": "RUN-6c44eefc35ad44a780cd2717f8b26412",
+  "schema_version": 1,
+  "started_at": "2026-12-26T08:51:47.765452Z",
+  "target_entities": [],
+  "task_id": "TASK-048",
+  "termination_reason": null,
+  "validity": "valid"
+}

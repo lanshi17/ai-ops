@@ -41,7 +41,7 @@ from aiops.application.outbox import OutboxWorker
 from aiops.application.platform_audit import list_platform_events
 from aiops.infrastructure.passwords import PasswordHashError, validate_password_hash
 from aiops.contracts.schemas import AdminLoginRequest, AckRequest, ApprovalCreateRequest, ApproveRequest, BatchRolloutCreate, BindNotificationActionRequest, BreakGlassCreate, ChangeRecordCreate, ExecutionReport, HealthCheckReport, IncidentCreate, JobCancelRequest, JobClaimRequest, JobCompleteRequest, JobCreate, JobFailRequest, JobHeartbeatRequest, JobLogCreate, KnowledgeEntryCreate, MachineCreate, MachineUpdate, MaintenanceWindowCreate, ScheduledOpCreate, SecretReferenceCreate, RejectRequest, ResolveRequest, TokenCreate, TriageGuidanceRequest, TransitionRequest, UserCreate, UserUpdate
-from aiops.infrastructure.security import constant_time_equal, isoformat_z, new_request_id, parse_datetime, verify_callback_signature
+from aiops.infrastructure.security import constant_time_equal, isoformat_z, new_request_id, parse_datetime, utcnow, verify_callback_signature
 from aiops.application.services.service import IncidentService
 from aiops.application.secrets import BreakGlassService, SecretReferenceService
 from aiops.application.stream import StreamService
@@ -213,6 +213,7 @@ def create_app(
     app.state.engine = engine
     app.state.session_factory = session_factory
     app.state.metrics = metrics
+    app.state.started_at = utcnow()
     app.state.registry = registry
     app.state.stackstorm_transport = stackstorm_transport
     app.state.feishu_client = None

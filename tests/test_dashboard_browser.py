@@ -14,10 +14,12 @@ import httpx
 import pytest
 
 from conftest import (
+    AI_VALID_OUTPUT,
     TEST_ADMIN_PASSWORD,
     TEST_ADMIN_PASSWORD_HASH,
     TEST_ADMIN_USERNAME,
     TEST_API_TOKEN,
+    transition,
 )
 
 REPO = Path(__file__).resolve().parents[1]
@@ -374,6 +376,16 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             assert page.locator('#nav-user-admin').is_visible()
             assert page.locator('a[data-nav="machines"]').is_visible()
 
+            page.click('a[data-nav="overview"]')
+            page.wait_for_url("**/dashboard/overview/", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#overview-health-title').textContent.length > 0"
+                " && document.querySelector('#agent-machine-rows').textContent.includes('ui-host')"
+                " && document.querySelector('#overview-kpi-incidents-value').textContent === '1'",
+                timeout=10000,
+            )
+            assert "RECEIVED" in page.locator("#overview-status-rows").inner_text()
+            assert page.locator("#overview-trend .overview-trend-day").count() == 7
             page.click('a[data-nav="machines"]')
             page.wait_for_url("**/dashboard/machines/", timeout=10000)
             page.wait_for_function(
@@ -602,6 +614,311 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 " && document.querySelector('#alert-payload').textContent.includes('missing_path')",
                 timeout=10000,
             )
+            assert not console_errors, console_errors
+            context.close()
+            browser.close()
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+
+
+def test_dashboard_incident_handoff_approval_and_prompt_browser_flow(
+    tmp_path, monkeypatch
+):
+    sync_api = pytest.importorskip("playwright.sync_api")
+    monkeypatch.setenv("TMPDIR", str(tmp_path / "handoff-browser-tmp"))
+    (tmp_path / "handoff-browser-tmp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "handoff-browser-tmp"))
+
+    server_db = tmp_path / "handoff-browser.db"
+    port = _free_port()
+    base = f"http://127.0.0.1:{port}"
+    log_path = tmp_path / "handoff-uvicorn.log"
+    env = {
+        **os.environ,
+        "AIOPS_DATABASE_URL": f"sqlite:///{server_db}",
+        "AIOPS_API_TOKEN": TEST_API_TOKEN,
+        "AIOPS_ADMIN_USERNAME": TEST_ADMIN_USERNAME,
+        "AIOPS_ADMIN_PASSWORD_HASH": TEST_ADMIN_PASSWORD_HASH,
+        "AIOPS_ADMIN_DISPLAY_NAME": "UI Admin",
+        "AIOPS_WEBHOOK_TOKEN": "",
+        "AIOPS_CALLBACK_SECRET": "browser-handoff-callback-secret",
+        "AIOPS_REPOSITORY_ROOT": str(REPO),
+        "AIOPS_ACTION_STATE_DB": str(tmp_path / "handoff-action-state.db"),
+        "AIOPS_ALLOWED_TARGETS": "local",
+        "AIOPS_LINUX_ALLOWED_HOSTS": "local",
+        "AIOPS_MACHINE_REGISTRY": "",
+        "AIOPS_SCRIPT_MANIFEST": "",
+    }
+    with log_path.open("w", encoding="utf-8") as log_file:
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "aiops.interfaces.http.main:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+            ],
+            cwd=REPO,
+            env=env,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+        )
+    headers = _headers(TEST_API_TOKEN)
+    try:
+        deadline = time.time() + 20
+        healthy = False
+        with httpx.Client(base_url=base, timeout=10, trust_env=False) as client:
+            while time.time() < deadline:
+                try:
+                    if client.get("/health").status_code == 200:
+                        healthy = True
+                        break
+                except Exception:
+                    time.sleep(0.2)
+            assert healthy, log_path.read_text(encoding="utf-8", errors="replace")[-2000:]
+            machine = client.post(
+                "/api/v1/machines",
+                json={
+                    "machine_id": "ui-handoff",
+                    "name": "UI Handoff Host",
+                    "address": "127.0.0.1",
+                    "transport": "local",
+                    "environment": "test",
+                },
+                headers=headers,
+            )
+            assert machine.status_code == 200, machine.text
+            incident = client.post(
+                "/api/v1/incidents",
+                json={
+                    "source": "alertmanager",
+                    "service": "payments",
+                    "target": "ui-handoff",
+                    "machine_id": "ui-handoff",
+                    "severity": "high",
+                    "fingerprint": "browser-handoff-1",
+                    "alert": {
+                        "alert_name": "HighErrorRate",
+                        "message": "payments 5xx 持续升高",
+                    },
+                    "occurred_at": "2026-12-26T00:00:00Z",
+                },
+                headers=headers,
+            )
+            assert incident.status_code == 201, incident.text
+            incident_id = incident.json()["incident_id"]
+            transition(client, headers, incident_id, "REMEDIATING")
+            transition(client, headers, incident_id, "AI_ANALYZING")
+            first_output = dict(AI_VALID_OUTPUT)
+            first_output.update(
+                {
+                    "incident_id": incident_id,
+                    "diagnosis": "旧诊断：payments 服务异常，建议重启",
+                    "recommendation": "重启 payments 服务并验证 active 状态",
+                    "proposed_action": "service.restart",
+                    "proposed_params": {"service": "payments"},
+                    "risk_level": "medium",
+                    "require_human": True,
+                }
+            )
+            first_diagnosis = client.post(
+                f"/api/v1/incidents/{incident_id}/ai-diagnosis",
+                json=first_output,
+                headers=headers,
+            )
+            assert first_diagnosis.status_code == 200, first_diagnosis.text
+            assert first_diagnosis.json()["status"] == "AWAITING_HUMAN"
+            first_approval_id = first_diagnosis.json()["approval"]["approval_id"]
+
+        with sync_api.sync_playwright() as playwright:
+            try:
+                browser = playwright.chromium.launch(headless=True)
+            except Exception as exc:  # pragma: no cover - optional browser runtime
+                pytest.skip(f"playwright chromium unavailable: {exc}")
+            context = browser.new_context()
+            page = context.new_page()
+            console_errors: list[str] = []
+            page.on(
+                "console",
+                lambda message: console_errors.append(message.text)
+                if message.type == "error"
+                and "status of 401 (Unauthorized)" not in message.text
+                else None,
+            )
+            page.goto(base + f"/dashboard/incidents/{incident_id}")
+            page.wait_for_selector("#login-form")
+            page.fill("#login-username", TEST_ADMIN_USERNAME)
+            page.fill("#login-password", TEST_ADMIN_PASSWORD)
+            page.click("#login-submit")
+            page.wait_for_url(
+                f"**/dashboard/incidents/{incident_id}", timeout=15000
+            )
+            page.wait_for_function(
+                "document.querySelector('#detail-status-badge').textContent.includes('AWAITING_HUMAN')"
+                " && document.querySelector('#diagnosis-readable').textContent.includes('旧诊断：payments 服务异常')"
+                " && document.querySelector('#approvals .approval-approve') !== null",
+                timeout=10000,
+            )
+            assert "批准" in page.locator("#detail-next-step").inner_text()
+            assert "拒绝" in page.locator("#detail-next-step").inner_text()
+            diagnosis_text = page.locator("#diagnosis-readable").inner_text()
+            assert "重启 payments 服务并验证 active 状态" in diagnosis_text
+            assert "风险等级" in diagnosis_text and "medium" in diagnosis_text
+            approval_text = page.locator(
+                f'.approval-card[data-approval-id="{first_approval_id}"]'
+            ).inner_text()
+            assert "service.restart" in approval_text
+            assert "medium" in approval_text
+            assert "批准" in approval_text and "拒绝" in approval_text
+            order = page.evaluate(
+                "() => {"
+                "const byId=(id)=>document.getElementById(id);"
+                "const before=(a,b)=>Boolean("
+                "byId(a).compareDocumentPosition(byId(b)) & Node.DOCUMENT_POSITION_FOLLOWING);"
+                "return {"
+                "approvalsBeforeLogs: before('approvals','alert-payload'),"
+                "diagnosisBeforeLogs: before('diagnosis-readable','alert-payload'),"
+                "guidanceBeforeManual: before('guidance-form','close-form'),"
+                "approvalsBeforeManual: before('approvals','close-form')"
+                "};}"
+            )
+            assert all(order.values()), order
+            impact_text = page.locator("#guidance-impact").inner_text()
+            assert "替代" in impact_text and "不代表批准" in impact_text
+            assert "service.restart" in impact_text and "superseded" in impact_text
+
+            def assert_superseded_history():
+                page.click("#approval-history-toggle")
+                old_card = page.locator(
+                    f'.approval-card[data-approval-id="{first_approval_id}"]'
+                )
+                old_text = old_card.inner_text()
+                assert "superseded" in old_text
+                assert "不可执行" in old_text
+                assert old_card.get_attribute("data-actionable") == "false"
+                assert old_card.locator(".approval-approve").count() == 0
+                assert old_card.locator(".approval-reject").count() == 0
+                assert "风险等级" not in old_text
+                assert old_card.locator(".risk-medium").count() == 0
+                assert "superseded" in page.locator("#approvals").inner_text()
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(150)
+            overflow = page.evaluate(
+                "() => document.documentElement.scrollWidth - window.innerWidth"
+            )
+            assert overflow <= 1, overflow
+            assert page.locator("#approvals .approval-approve").is_visible()
+            assert page.locator("#guidance-form textarea").is_visible()
+            page.click("#next-step-guidance-button")
+            assert page.locator("#guidance-note").evaluate(
+                "el => document.activeElement === el"
+            )
+            page.click("#next-step-approval-button")
+            assert page.locator(
+                f'.approval-card[data-approval-id="{first_approval_id}"] .approval-approve'
+            ).evaluate("el => document.activeElement === el")
+            page.set_viewport_size({"width": 1280, "height": 900})
+
+            prompt = "先检查最近发布和错误日志，暂不重启数据库"
+            page.fill("#guidance-note", prompt)
+            page.fill("#ack-note", "保留的确认草稿")
+            page.fill("#close-note", "保留的关闭草稿")
+            page.evaluate("() => window.AIOPS_PAGE_REFRESH()")
+            page.wait_for_function(
+                "document.querySelector('#detail-status-badge').textContent.includes('AWAITING_HUMAN')",
+                timeout=10000,
+            )
+            assert page.locator("#guidance-note").input_value() == prompt
+            assert page.locator("#ack-note").input_value() == "保留的确认草稿"
+            assert page.locator("#close-note").input_value() == "保留的关闭草稿"
+
+            page.click("#guidance-form button[type=submit]")
+            page.wait_for_function(
+                "document.querySelector('#detail-status-badge').textContent.includes('AI_ANALYZING')"
+                " && document.querySelector('#current-guidance').textContent.includes('先检查最近发布和错误日志')"
+                " && document.querySelector('#diagnosis-readable').textContent.includes('旧结论')"
+                " && document.querySelector('#detail-next-step').textContent.includes('等待')"
+                " && document.querySelector('#detail-next-step').textContent.includes('重新分析')"
+                " && document.querySelector('#timeline').textContent.includes('operator_guidance')",
+                timeout=10000,
+            )
+            assert_superseded_history()
+            assert page.locator("#approvals .approval-approve").count() == 0
+            assert prompt in page.locator("#timeline").inner_text()
+            assert "旧结论" in page.locator("#diagnosis-readable").inner_text()
+            assert "旧诊断：payments 服务异常" in page.locator("#ai-diagnosis").inner_text()
+
+            with httpx.Client(base_url=base, timeout=10, trust_env=False) as client:
+                second_output = dict(first_output)
+                second_output.update(
+                    {
+                        "diagnosis": "新诊断：最近发布引入配置错误",
+                        "recommendation": "先只读验证服务状态并回滚发布",
+                        "proposed_action": "service.status",
+                        "proposed_params": {"service": "payments"},
+                        "risk_level": "medium",
+                        "require_human": True,
+                        "confidence": 0.91,
+                    }
+                )
+                second_diagnosis = client.post(
+                    f"/api/v1/incidents/{incident_id}/ai-diagnosis",
+                    json=second_output,
+                    headers=headers,
+                )
+                assert second_diagnosis.status_code == 200, second_diagnosis.text
+                assert second_diagnosis.json()["status"] == "AWAITING_HUMAN"
+                second_approval_id = second_diagnosis.json()["approval"]["approval_id"]
+
+            page.evaluate("() => window.AIOPS_PAGE_REFRESH()")
+            page.wait_for_function(
+                "document.querySelector('#detail-status-badge').textContent.includes('AWAITING_HUMAN')"
+                " && document.querySelector('#diagnosis-readable').textContent.includes('新诊断：最近发布引入配置错误')"
+                " && document.querySelector('#diagnosis-readable').textContent.includes('最新诊断')"
+                " && document.querySelector('#timeline').textContent.includes('旧结论')"
+                " && document.querySelector('#timeline').textContent.includes('Agent 新回应')"
+                " && document.querySelector('#timeline').textContent.includes('新诊断：最近发布引入配置错误')",
+                timeout=10000,
+            )
+            assert "批准" in page.locator("#detail-next-step").inner_text()
+            assert_superseded_history()
+            assert page.locator(
+                f'.approval-card[data-approval-id="{second_approval_id}"] .approval-approve'
+            ).is_visible()
+            assert "新诊断：最近发布引入配置错误" in page.locator("#ai-diagnosis").inner_text()
+
+            page.set_viewport_size({"width": 1280, "height": 900})
+            page.wait_for_timeout(150)
+            page.screenshot(
+                path=str(tmp_path / "handoff-desktop.png"), full_page=True
+            )
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(150)
+            page.screenshot(
+                path=str(tmp_path / "handoff-mobile.png"), full_page=True
+            )
+            page.set_viewport_size({"width": 1280, "height": 900})
+            page.wait_for_timeout(150)
+
+            page.locator(
+                f'.approval-card[data-approval-id="{second_approval_id}"] .approval-approve'
+            ).click()
+            page.wait_for_function(
+                "document.querySelector('#detail-status-badge').textContent.includes('REMEDIATING')"
+                " && document.querySelector('#timeline').textContent.includes('approval_approved')"
+                " && document.querySelector('#detail-next-step').textContent.includes('修复 Job')",
+                timeout=10000,
+            )
+            assert page.locator("#action-forms").is_visible()
             assert not console_errors, console_errors
             context.close()
             browser.close()

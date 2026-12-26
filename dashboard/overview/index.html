@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>数据面板 · Unified AIOps</title>
+  <link rel="stylesheet" href="/dashboard/styles.css">
+</head>
+<body data-page="overview">
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <div id="auth-loading" class="auth-loading" role="status">正在验证管理员会话…</div>
+  <div id="login-view" class="login-view hidden"></div>
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar" aria-label="主导航"></aside>
+    <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
+    <div class="app-main">
+      <header id="topbar" class="topbar"></header>
+      <main id="main-content" tabindex="-1">
+        <div class="content-stack">
+          <section class="panel" aria-labelledby="overview-title">
+            <div class="panel-heading">
+              <div>
+                <h1 id="overview-title" class="page-title">数据面板</h1>
+                <p class="panel-caption">集中查看运维健康度、性能资源与机器/ AI Agent 使用情况；数据来自已持久化的 Incident、审批、任务和机器盘点记录。</p>
+              </div>
+              <button id="refresh-overview" type="button" class="secondary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 11a8 8 0 0 0-14.7-4.3L4 8"/><path d="M4 4v4h4"/>
+                  <path d="M4 13a8 8 0 0 0 14.7 4.3L20 16"/><path d="M20 20v-4h-4"/>
+                </svg>
+                刷新数据
+              </button>
+            </div>
+
+            <p id="overview-status-message" class="status-message" role="status">加载中...</p>
+
+            <section id="overview-health-banner" class="overview-health-banner" data-state="loading" aria-labelledby="overview-health-title">
+              <div class="overview-health-heading">
+                <span class="mini-label">运维健康度</span>
+                <strong id="overview-health-title">检查中…</strong>
+              </div>
+              <p id="overview-health-reasons" class="overview-health-reasons">正在汇总机器、故障、审批和任务状态。</p>
+            </section>
+
+            <div class="overview-kpi-grid">
+              <article class="overview-kpi-card">
+                <span class="mini-label">在线机器</span>
+                <strong id="overview-kpi-machines-value" class="overview-kpi-value">-</strong>
+                <span id="overview-kpi-machines-sub" class="overview-kpi-sub">在线 / 启用</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">活跃故障</span>
+                <strong id="overview-kpi-incidents-value" class="overview-kpi-value">-</strong>
+                <span id="overview-kpi-incidents-sub" class="overview-kpi-sub">待人工 / 升级 / 失败</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">待处理审批</span>
+                <strong id="overview-kpi-approvals-value" class="overview-kpi-value">-</strong>
+                <span id="overview-kpi-approvals-sub" class="overview-kpi-sub">已过期 / 已批准 / 已拒绝</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">活跃任务</span>
+                <strong id="overview-kpi-jobs-value" class="overview-kpi-value">-</strong>
+                <span id="overview-kpi-jobs-sub" class="overview-kpi-sub">近 24 小时成功 / 失败</span>
+              </article>
+            </div>
+
+            <div class="overview-grid">
+              <section class="overview-card" aria-labelledby="overview-incident-title">
+                <h2 id="overview-incident-title" class="section-title">故障健康分布</h2>
+                <p class="overview-card-caption">按当前状态统计 Incident，并展示最近 7 天新建/关闭趋势。</p>
+                <div id="overview-status-rows" class="overview-bar-list"></div>
+                <h3>近 7 天事件趋势</h3>
+                <div id="overview-trend" class="overview-trend" aria-label="近 7 天事件趋势"></div>
+              </section>
+
+              <section class="overview-card" aria-labelledby="overview-performance-title">
+                <h2 id="overview-performance-title" class="section-title">性能资源</h2>
+                <p class="overview-card-caption">P95 延迟来自控制面已记录的事件与任务时间戳；资源卡片为当前 API 进程快照。</p>
+                <div class="overview-latency-grid">
+                  <article class="overview-mini-card">
+                    <span class="mini-label">AI 诊断延迟</span>
+                    <strong id="perf-ai-diagnosis-value" class="overview-mini-value">-</strong>
+                    <span id="perf-ai-diagnosis-sub" class="overview-mini-sub">P95</span>
+                  </article>
+                  <article class="overview-mini-card">
+                    <span class="mini-label">任务执行耗时</span>
+                    <strong id="perf-job-execution-value" class="overview-mini-value">-</strong>
+                    <span id="perf-job-execution-sub" class="overview-mini-sub">P95</span>
+                  </article>
+                  <article class="overview-mini-card">
+                    <span class="mini-label">审批等待</span>
+                    <strong id="perf-approval-wait-value" class="overview-mini-value">-</strong>
+                    <span id="perf-approval-wait-sub" class="overview-mini-sub">P95</span>
+                  </article>
+                  <article class="overview-mini-card">
+                    <span class="mini-label">告警检测延迟</span>
+                    <strong id="perf-detection-value" class="overview-mini-value">-</strong>
+                    <span id="perf-detection-sub" class="overview-mini-sub">P95</span>
+                  </article>
+                  <article class="overview-mini-card">
+                    <span class="mini-label">故障关闭耗时</span>
+                    <strong id="perf-incident-close-value" class="overview-mini-value">-</strong>
+                    <span id="perf-incident-close-sub" class="overview-mini-sub">P95</span>
+                  </article>
+                  <article class="overview-mini-card">
+                    <span class="mini-label">任务队列等待</span>
+                    <strong id="perf-queue-wait-value" class="overview-mini-value">-</strong>
+                    <span id="perf-queue-wait-sub" class="overview-mini-sub">P95 · 认领等待</span>
+                  </article>
+                </div>
+                <h3>API 进程资源</h3>
+                <div class="overview-resource-grid">
+                  <article class="overview-mini-card">
+                    <span class="mini-label">内存占用</span>
+                    <strong id="perf-memory-value" class="overview-mini-value">-</strong>
+                    <span id="perf-memory-sub" class="overview-mini-sub">当前 RSS</span>
+                  </article>
+                  <article class="overview-mini-card">
+                    <span class="mini-label">CPU 累计时间</span>
+                    <strong id="perf-cpu-value" class="overview-mini-value">-</strong>
+                    <span id="perf-cpu-sub" class="overview-mini-sub">用户态 + 内核态</span>
+                  </article>
+                  <article class="overview-mini-card">
+                    <span class="mini-label">进程运行时长</span>
+                    <strong id="perf-uptime-value" class="overview-mini-value">-</strong>
+                    <span id="perf-uptime-sub" class="overview-mini-sub">自 API 启动</span>
+                  </article>
+                  <article class="overview-mini-card">
+                    <span class="mini-label">数据库状态</span>
+                    <strong id="perf-db-value" class="overview-mini-value">-</strong>
+                    <span id="perf-db-sub" class="overview-mini-sub">SELECT 1 检查</span>
+                  </article>
+                </div>
+              </section>
+            </div>
+
+            <section class="overview-card overview-card-spaced" aria-labelledby="overview-task-title">
+              <h2 id="overview-task-title" class="section-title">任务与队列</h2>
+              <div class="overview-grid">
+                <div>
+                  <h3>任务状态分布</h3>
+                  <p class="overview-card-caption">当前 Job 队列与历史执行状态。</p>
+                  <div id="overview-job-status-rows" class="overview-bar-list"></div>
+                </div>
+                <div>
+                  <h3>任务来源分布</h3>
+                  <p class="overview-card-caption">按来源统计，AI 来源任务与故障自动处置相关。</p>
+                  <div id="overview-job-source-rows" class="overview-bar-list"></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="overview-card overview-card-spaced" aria-labelledby="overview-agents-title">
+              <h2 id="overview-agents-title" class="section-title">Agent 使用情况</h2>
+              <div class="overview-agent-grid">
+                <div>
+                  <h3>机器 Agent</h3>
+                  <p id="agent-machine-summary" class="status-message" role="status">加载中...</p>
+                  <div class="table-wrap">
+                    <table class="data-table overview-agent-table">
+                      <caption class="sr-only">机器 Agent 状态</caption>
+                      <thead>
+                        <tr>
+                          <th>Machine</th>
+                          <th>环境</th>
+                          <th>Agent 状态</th>
+                          <th>最近心跳</th>
+                          <th>盘点</th>
+                          <th>Runtime</th>
+                          <th>凭据发现</th>
+                          <th>脚本计数</th>
+                        </tr>
+                      </thead>
+                      <tbody id="agent-machine-rows"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div>
+                  <h3>AI 分诊 Agent</h3>
+                  <div class="overview-kpi-grid overview-kpi-grid-compact">
+                    <article class="overview-mini-card">
+                      <span class="mini-label">AI 诊断总数</span>
+                      <strong id="ai-agent-diagnoses-value" class="overview-mini-value">-</strong>
+                      <span id="ai-agent-diagnoses-sub" class="overview-mini-sub">历史累计</span>
+                    </article>
+                    <article class="overview-mini-card">
+                      <span class="mini-label">近 30 天诊断事件</span>
+                      <strong id="ai-agent-recent-value" class="overview-mini-value">-</strong>
+                      <span id="ai-agent-recent-sub" class="overview-mini-sub">30 天窗口</span>
+                    </article>
+                    <article class="overview-mini-card">
+                      <span class="mini-label">需人工复核建议</span>
+                      <strong id="ai-agent-human-value" class="overview-mini-value">-</strong>
+                      <span id="ai-agent-human-sub" class="overview-mini-sub">require_human</span>
+                    </article>
+                    <article class="overview-mini-card">
+                      <span class="mini-label">AI 来源任务</span>
+                      <strong id="ai-agent-jobs-value" class="overview-mini-value">-</strong>
+                      <span id="ai-agent-jobs-sub" class="overview-mini-sub">总数 / 活跃</span>
+                    </article>
+                  </div>
+                  <h4 class="overview-list-title">Provider / Agent 调用</h4>
+                  <div id="ai-agent-providers" class="overview-bar-list"></div>
+                  <h4 class="overview-list-title">建议动作分布</h4>
+                  <div id="ai-agent-actions" class="overview-bar-list"></div>
+                  <h4 class="overview-list-title">风险等级分布</h4>
+                  <div id="ai-agent-risks" class="overview-bar-list"></div>
+                  <h4 class="overview-list-title">AI 建议审批结果</h4>
+                  <div id="ai-agent-approvals" class="overview-bar-list"></div>
+                </div>
+              </div>
+            </section>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/dashboard/app.js"></script>
+</body>
+</html>

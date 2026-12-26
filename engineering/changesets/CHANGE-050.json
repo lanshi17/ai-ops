@@ -1,0 +1,88 @@
+{
+  "affected_entities": [
+    "MOD-INCIDENT",
+    "MOD-DASHBOARD",
+    "MOD-CORE",
+    "SPEC-001",
+    "TASK-050"
+  ],
+  "baseline_manifest": "691eeb4a8ab97e8640e57c445115334449b4d78dca32e9c16b9448170574a22a",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ADR-001",
+      "version": "approved"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-050",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**",
+    "data/railway-parent.env",
+    "data/railway-owner.env",
+    "data/aiops-agent-worker.env",
+    "data/railway-notification-hub-vars.json",
+    "data/agent.env",
+    "data/docker-config/**"
+  ],
+  "revision": 2,
+  "schema_version": 1,
+  "status": "active",
+  "task": "TASK-050",
+  "write_scope": [
+    "docs/plans/TASK-050-feishu-incident-conversation.md",
+    "docs/operations.md",
+    "SPEC.md",
+    "src/aiops/interfaces/integrations/feishu.py",
+    "src/aiops/interfaces/http/incidents_api.py",
+    "src/aiops/application/services/execution.py",
+    "src/aiops/infrastructure/integrations/approvals/feishu_card.py",
+    "src/aiops/infrastructure/integrations/approvals/notification.py",
+    "src/aiops/infrastructure/integrations/ai/dsh_pi.py",
+    "src/aiops/infrastructure/integrations/ai/redact.py",
+    "src/aiops/workers/triage_worker.py",
+    "tests/test_feishu_events.py",
+    "tests/test_feishu_cards.py",
+    "tests/test_triage_guidance.py",
+    "tests/test_triage_worker.py",
+    "tests/test_incident_conversation.py",
+    "tests/test_recovery_feedback.py",
+    "data/dashboard-browser-incident-task013.png",
+    "data/dashboard-browser-machine-task013.png",
+    "data/dashboard-browser-users-task017.png",
+    "engineering/tasks/TASK-050.yaml",
+    "engineering/tasks/TASK-050.json",
+    "engineering/changesets/CHANGE-050.yaml",
+    "engineering/changesets/CHANGE-050.json",
+    "engineering/changesets/CHANGE-050.baseline.json",
+    "engineering/evidence/**",
+    "engineering/audit/events.jsonl"
+  ]
+}
