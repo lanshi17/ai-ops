@@ -1,9 +1,15 @@
-"""OpenClaw AI adapter, local schema validation, and risk policy review."""
+"""Compatibility shim package for ``aiops.ai`` -> ``aiops.infrastructure.integrations.ai``."""
 
-from .adapter import OpenClawAdapter
-from .client import OpenClawClient, OpenClawError
-from .policy import PolicyResult, review_ai_output
-from .schema import AIDiagnosisOutput, AIValidationError, validate_ai_output
+from aiops.infrastructure.integrations.ai import (
+    AIDiagnosisOutput,
+    AIValidationError,
+    OpenClawAdapter,
+    OpenClawClient,
+    OpenClawError,
+    PolicyResult,
+    review_ai_output,
+    validate_ai_output,
+)
 
 __all__ = [
     "AIDiagnosisOutput",
@@ -15,4 +21,3 @@ __all__ = [
     "review_ai_output",
     "validate_ai_output",
 ]
-

@@ -20,8 +20,22 @@
 - **人工审批回调与通知**：notification-hub 通知模板、可选 `actions + callback_url` 绑定、HMAC-SHA256 签名/时间窗/过期/幂等/绑定校验；confirm/cancel 映射 approve/reject，支持 takeover 与 close。Railway 现有 MagicPush 网关使用通用 `/notify` 契约（`AIOPS_NOTIFICATION_ACTIONS_ENABLED=false`，消息内 Dashboard 链接审批），已用真实诊断消息验证 `delivered=true`。
 - **StackStorm Pack**：`aiops`（Incident/动作/审批/Rules/Orquesta workflows）与 `ops_ai`（`ops_ai.openclaw_diagnose`），含契约 JSON Schema。
 - **Incident Dashboard**：管理员账号密码登录与 `HttpOnly` 会话 Cookie（无页面 API Token 输入、无 `sessionStorage`、无页面 Token 管理）；按页面拆分路由：`/dashboard/`（登录）、`/dashboard/incidents/`（故障列表）、`/dashboard/incidents/{id}`（Incident 日志/审批/人工处置表单）、`/dashboard/machines/`、`/dashboard/machines/{id}`、`/dashboard/users/`、`/dashboard/audit/`。通知链接直达 `/dashboard/incidents/{id}`，同时兼容旧的 `#incident/{id}` 登录后重定向；详情页展示告警载荷、时间线、审批卡片、AI 摘要/恢复记录、机器跳转，以及“给 dsh-pi 的处理方向”输入框、带说明输入的“确认告警”和“人工关闭（必填说明）”表单；处理方向通过 `/guidance` 写入 Incident 并触发 Worker 重新分析（旧待审批标记为 superseded）；终态隐藏表单；已拒绝/过期/非待审批动作不显示为可执行。
-- **部署与治理**：单镜像双角色 `lanshi47/unified-aiops`（Docker Hub tags `0.1.0`/`latest`；默认入口为 Incident API，`agent` 参数或 `AIOPS_ROLE=agent` 运行主机 Agent）、`deploy/docker-compose.yml`（Incident API + PostgreSQL，可按 `AIOPS_IMAGE` 拉取 Hub 镜像或 `--build` 本地构建）、Dockerfile、`railway.json` + `deploy/entrypoint.sh`（Railway Docker 构建、自动迁移、`$PORT` 监听、`DATABASE_URL`/`AIOPS_DATABASE_URL` 兼容）、`lanshi-dev`/`lab` 机器示例、StackStorm/OpenClaw/notification-hub 集成说明与迁移脚本；`docker run` 与 `docker compose` 两种部署命令见 [docs/operations.md](docs/operations.md#docker-hub-single-image-dual-role-lanshi47unified-aiops)。
+- **部署与治理**：单镜像多角色 `lanshi47/unified-aiops`（Docker Hub tags `0.1.0`/`latest`，含 Node 与 `[triage]` 依赖；默认入口为 Incident API，`agent` 参数或 `AIOPS_ROLE=agent` 运行主机 Agent，`triage` 参数或 `AIOPS_ROLE=triage` 运行自动分诊 Worker）、`deploy/docker-compose.yml`（Incident API + PostgreSQL，可按 `AIOPS_IMAGE` 拉取 Hub 镜像或 `--build` 本地构建）、Dockerfile、`railway.json` + `deploy/entrypoint.sh`（Railway Docker 构建、自动迁移、`$PORT` 监听、`DATABASE_URL`/`AIOPS_DATABASE_URL` 兼容）、`lanshi-dev`/`lab` 机器示例、StackStorm/OpenClaw/notification-hub 集成说明与迁移脚本；`docker run` 与 `docker compose` 两种部署命令见 [docs/operations.md](docs/operations.md#docker-hub-single-image-dual-role-lanshi47unified-aiops)。
+
 - **子容器本地 agent**：`deploy/agent/` 提供本地子容器示例（复用应用镜像）：本地 env 文件提供机器 ID/API URL/Token，独立 `data/agent-config/` 目录只读挂载清单/策略（不挂载父容器密钥目录）、脚本 roots 与 systemd/cron；`python -m aiops.machine_agent` 循环执行盘点/脱敏扫描/快照上报与心跳，输出单行脱敏 JSON 事件、不打印 Token；常驻 Compose 示例使用 `restart: unless-stopped`、禁用父镜像 HTTP healthcheck、JSON 日志轮转（10m×3）；不执行脚本/高风险 Action、不挂载 Docker socket、不使用 privileged。
+
+## 代码分层
+
+`src/aiops/` 按依赖方向分层：
+
+- `src/aiops/contracts/`：接口与用例共享的请求/响应契约（Pydantic 模型）。
+- `src/aiops/domain/`：纯领域规则（状态机、领域错误、时间工具）。
+- `src/aiops/application/`：应用服务与用例编排（`src/aiops/application/services/`、Job/Watchdog/Runbook/Automation/知识库/密钥引用等）。
+- `src/aiops/interfaces/`：HTTP API 路由、入口与 Feishu 入站适配。
+- `src/aiops/infrastructure/`：持久化模型/迁移/Outbox、配置、安全、脚本盘点、执行适配器（Action Wrapper/Runners）、AI 与审批集成。
+- `src/aiops/workers/`：`triage_worker`、`machine_agent`、`machine_heartbeat` 等主机侧工作进程。
+
+旧顶层模块路径保留为兼容 shim，转发到分层后的实现，因此既有 `python -m aiops.*` 命令、console scripts 与测试导入保持可用。分层依赖方向由 `tests/test_layered_architecture.py` 约束。
 
 ## 目录结构
 

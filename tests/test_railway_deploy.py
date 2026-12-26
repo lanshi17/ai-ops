@@ -244,7 +244,22 @@ def test_unified_entrypoint_agent_role_and_compose_images(tmp_path):
         check=False,
     )
     assert invalid.returncode == 2
-    assert "AIOPS_ROLE must be 'api' or 'agent'" in invalid.stderr
+    assert "AIOPS_ROLE must be 'api', 'agent' or 'triage'" in invalid.stderr
+
+    triage_log = tmp_path / "triage-env.log"
+    triage = subprocess.run(
+        ["/bin/sh", str(entrypoint), "triage", "--help"],
+        env={**env, "SHIM_LOG": str(triage_log)},
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert triage.returncode == 0, triage.stderr
+    assert triage_log.read_text(encoding="utf-8").startswith(
+        "python -m aiops.triage_worker --help|"
+    )
 
     parent = yaml.safe_load(
         (REPO / "deploy" / "docker-compose.yml").read_text(encoding="utf-8")

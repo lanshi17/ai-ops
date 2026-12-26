@@ -262,18 +262,20 @@ src/aiops/
 
 - 阶段 0：已建立现状清单，确认 `api.py` / `service.py` 大文件、混合状态存储、
   多执行入口和多份目录配置；未承诺功能开关清理的全部变更。
-- 阶段 1（进行中）：真实 Worker 的 `from_settings` 现在要求 `AIOPS_TRIAGE_MACHINE_ID`；
-   当控制面 Client 提供 Job 接口时，低风险修复统一走 `POST /api/v1/jobs` / claim
-   管线，不再在 Worker 内直接调用 Action Wrapper。没有 Job 接口的旧客户端保留
-   明确的兼容路径并计入 `legacy_direct_executions`，后续任务删除该路径。
-- 阶段 2（初步完成）：新增 `src/aiops/host_catalog.py` 与 inventory CLI `--catalog`，
+- 阶段 1（完成）：真实 Worker 的 `from_settings` 要求 `AIOPS_TRIAGE_MACHINE_ID`；
+   低风险修复统一走 `POST /api/v1/jobs` / claim 管线，不再在 Worker 内直接调用
+   Action Wrapper；无 Job 接口的旧直接执行代码路径已删除。
+- 阶段 2（初步完成）：新增 `src/aiops/infrastructure/host_catalog.py` 与 inventory CLI `--catalog`，
    统一加载 `roots` / `actions` / `ignored` 并复用旧 manifest/policy 校验；旧
    manifest/policy 双文件输入继续兼容，机器上报路径后续迁移。
-- 阶段 3（路由层和 service/models 初始拆分完成）：operations、identity/users、
+- 阶段 3（路由层、service/models 与目录分层完成）：operations、identity/users、
    machines/inventory、incidents/approval/transition、audit、webhooks/Feishu/callbacks
-   路由已从 `api.py` 拆到对应 `*_api.py`；`service.py` 按用例拆成 base/intake/
-   lifecycle/execution/callbacks mixin，`models.py` 按领域拆成 core/operations/
-   governance 并保持兼容重导出。
+   路由已拆到 `src/aiops/interfaces/http/*_api.py`；`service.py` 按用例拆成
+   `src/aiops/application/services/` 下的 base/intake/lifecycle/execution/callbacks mixin，
+   `models.py` 按领域拆成 `src/aiops/infrastructure/persistence/` 下的 core/operations/
+   governance。实现迁入 `src/aiops/contracts/`、`src/aiops/domain/`、`src/aiops/application/`、`src/aiops/interfaces/`、
+   `src/aiops/infrastructure/`、`src/aiops/workers/` 分层目录；旧顶层路径保留兼容 shim，依赖方向由
+   `tests/test_layered_architecture.py` 校验。
 - 阶段 4（初始切片）：新增 OutboxEvent 与迁移 `0012_outbox_events.sql`，Job 生命周期
    写入事务性 outbox 事件；本地 SQLite 收敛、迁移基线和消费端尚未实施。
 - 阶段 5（初始记录）：在 TASK-046 记录中列出 6 份 draft ADR 与 7 个 draft SPEC

@@ -1,9 +1,13 @@
-"""Controlled execution-domain runners."""
+"""Compatibility shim package for ``aiops.runners`` -> ``aiops.infrastructure.execution.runners``."""
 
-from .base import RunnerError, RunnerResult, run_with_timeout
-from .docker import DockerRunner
-from .kubernetes import KubernetesRunner
-from .linux import LinuxRunner
+from aiops.infrastructure.execution.runners import (
+    DockerRunner,
+    KubernetesRunner,
+    LinuxRunner,
+    RunnerError,
+    RunnerResult,
+    run_with_timeout,
+)
 
 __all__ = [
     "DockerRunner",
@@ -13,4 +17,3 @@ __all__ = [
     "RunnerResult",
     "run_with_timeout",
 ]
-

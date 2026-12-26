@@ -1,4 +1,8 @@
+FROM node:24-bookworm-slim AS node-runtime
+
 FROM python:3.12-slim
+
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -13,7 +17,7 @@ RUN groupadd --system aiops \
 
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir '.[triage]'
 # Keep a copy-based venv outside commonly bind-mounted host roots (/usr/local,
 # /opt, /srv, /home): host script mounts may shadow those image paths.
 RUN python -m venv --copies --system-site-packages /app/.venv

@@ -12,17 +12,17 @@ certificates or secret stores still require explicit authorization under
 
 | Unit | Path / dependency | Responsibility |
 | --- | --- | --- |
-| Incident API | `src/aiops/api.py`, `src/aiops/service.py` | Incident state, dedup, timeline, approvals, audit, callbacks |
-| Identity and machines | `src/aiops/identity.py`, `src/aiops/machines.py`, `src/aiops/machine_config.py` | Users/tokens/RBAC, machine registry, heartbeats, inventory reports, platform audit |
-| Action Wrapper | `src/aiops/action_wrapper/` | Contract JSON, registry, idempotency, existing script wrappers |
-| Execution runners | `src/aiops/runners/` | Allowlisted Linux/Local/SSH, Docker, Kubernetes operations |
-| AI diagnosis adapters | `src/aiops/ai/` | Redacted context, OpenResponses or local dsh-pi subprocess, schema and local risk policy |
-| Approval integration | `src/aiops/approvals/` | notification-hub payload, callback normalization |
+| Incident API | `src/aiops/interfaces/http/api.py`, `src/aiops/application/services/service.py` | Incident state, dedup, timeline, approvals, audit, callbacks |
+| Identity and machines | `src/aiops/application/identity.py`, `src/aiops/application/machines.py`, `src/aiops/infrastructure/machine_config.py` | Users/tokens/RBAC, machine registry, heartbeats, inventory reports, platform audit |
+| Action Wrapper | `src/aiops/infrastructure/execution/action_wrapper/` | Contract JSON, registry, idempotency, existing script wrappers |
+| Execution runners | `src/aiops/infrastructure/execution/runners/` | Allowlisted Linux/Local/SSH, Docker, Kubernetes operations |
+| AI diagnosis adapters | `src/aiops/infrastructure/integrations/ai/` | Redacted context, OpenResponses or local dsh-pi subprocess, schema and local risk policy |
+| Approval integration | `src/aiops/infrastructure/integrations/approvals/` | notification-hub payload, callback normalization |
 | StackStorm packs | `stackstorm/packs/aiops`, `stackstorm/packs/ops_ai` | Rules, actions and Orquesta workflows |
 | Dashboard | `dashboard/`, served at `/dashboard/` | Multi-page static app: login, incidents list/detail, machines list/detail, users, audit; clean detail routes |
-| Platform jobs/watchdog | `src/aiops/jobs.py`, `src/aiops/watchdog.py`, `src/aiops/runbook.py`, `src/aiops/maintenance.py` | Lease-based Job dispatch/claim, deterministic Runbook routing, maintenance windows, offline/approval/stalled watchdog |
-| Lifecycle modules | `src/aiops/automation.py`, `src/aiops/catalog.py`, `src/aiops/changes.py`, `src/aiops/knowledge.py`, `src/aiops/secrets.py`, `src/aiops/ai/context_collector.py` | Cron schedules + canary batch rollouts, asset/service catalog & drift, change tracking + rollback metadata, postmortems/KB, secret-reference metadata + break-glass audit, read-only diagnostic context collector |
-| Realtime/telemetry | `src/aiops/stream.py`, `src/aiops/jobs.py`, Dashboard SSE | SSE event stream (`incident_event`/`job`/`job_log`), Job execution log API, detection/close/AI-suggestion histograms and token/fallback telemetry |
+| Platform jobs/watchdog | `src/aiops/application/jobs.py`, `src/aiops/application/watchdog.py`, `src/aiops/application/runbook.py`, `src/aiops/application/maintenance.py` | Lease-based Job dispatch/claim, deterministic Runbook routing, maintenance windows, offline/approval/stalled watchdog |
+| Lifecycle modules | `src/aiops/application/automation.py`, `src/aiops/application/catalog.py`, `src/aiops/application/changes.py`, `src/aiops/application/knowledge.py`, `src/aiops/application/secrets.py`, `src/aiops/infrastructure/integrations/ai/context_collector.py` | Cron schedules + canary batch rollouts, asset/service catalog & drift, change tracking + rollback metadata, postmortems/KB, secret-reference metadata + break-glass audit, read-only diagnostic context collector |
+| Realtime/telemetry | `src/aiops/application/stream.py`, `src/aiops/application/jobs.py`, Dashboard SSE | SSE event stream (`incident_event`/`job`/`job_log`), Job execution log API, detection/close/AI-suggestion histograms and token/fallback telemetry |
 | PostgreSQL migration | `migrations/postgres/0001_initial.sql` … `0012_outbox_events.sql` | Incident/event/approval/idempotency/callback, users/tokens/sessions, machines/inventory/platform-audit, admin sessions, triage guidance, jobs/maintenance/active dedup/reminders, schedules/rollouts/changes, knowledge/secrets/break-glass, job logs, transactional outbox events |
 | Compose / Railway | `deploy/docker-compose.yml`, `railway.json`, `deploy/entrypoint.sh` | Incident API + PostgreSQL control plane; `lanshi-dev`/`lab` push reports/heartbeats; runners remain separate |
 
@@ -1110,14 +1110,16 @@ provides `docker-compose.example.yml`, `agent.env.example` and `README.md`.
 
 ### Docker Hub single image, dual role (`lanshi47/unified-aiops`)
 
-The parent API and child Agent share one application image published to Docker
-Hub as `lanshi47/unified-aiops` (tags `0.1.0` and `latest`). The image keeps
-the default parent API entrypoint; selecting the child role uses the same
-image with `agent` as the command (or `AIOPS_ROLE=agent`), which execs
-`/app/deploy/agent/entrypoint.sh`. Keep the roles in separate containers:
-the parent API needs PostgreSQL/network/8080 and service tokens, while the
-child Agent needs host-specific read-only mounts, a machine-scoped token,
-`read_only: true`, `cap_drop: ALL`, and no healthcheck.
+The parent API, child Agent and host-side triage worker share one application
+image published to Docker Hub as `lanshi47/unified-aiops` (tags `0.1.0` and
+`latest`). The image includes the Node runtime and `[triage]` SDK dependency,
+keeps the default parent API entrypoint, and selects other roles with `agent`
+or `triage` as the command (or `AIOPS_ROLE=agent|triage`). The triage role
+executes `python -m aiops.triage_worker`. Keep the roles in separate
+containers: the parent API needs PostgreSQL/network/8080 and service tokens,
+the child Agent needs host-specific read-only mounts, a machine-scoped token,
+`read_only: true`, `cap_drop: ALL`, and no healthcheck; the triage worker needs
+only its existing host-side runtime mounts and dsh-pi profile/binary.
 
 Parent via `docker run` (SQLite demo; use PostgreSQL env in production):
 
@@ -1133,9 +1135,10 @@ docker run -d --name aiops-api \
   lanshi47/unified-aiops:latest
 ```
 
-`data/api.env` is an untracked mode-600 file containing the parent service
-`AIOPS_API_TOKEN`, admin username/password hash and callback secret; never commit
-it or pass values on the command line.
+The parent env file passed with `--env-file` is an untracked mode-600 file at
+the deployment path, containing the parent service `AIOPS_API_TOKEN`, admin
+username/password hash and callback secret; never commit it or pass values on
+the command line.
 
 For PostgreSQL set `AIOPS_DATABASE_URL=postgresql+psycopg://...` and run the
 image on the same network as the database; the parent entrypoint applies
@@ -1178,6 +1181,19 @@ Child Compose defaults to the same Hub image (`AIOPS_AGENT_IMAGE`), while
 ```bash
 docker compose -f deploy/agent/docker-compose.example.yml pull aiops-agent
 docker compose -f deploy/agent/docker-compose.example.yml up -d --no-build
+```
+
+Triage worker via the same image (recreate only after confirming the existing
+host-side mounts/profile and keeping the existing container environment):
+
+```bash
+docker pull lanshi47/unified-aiops:0.1.0
+docker run -d --name aiops-triage-worker --restart unless-stopped \
+  --user 1000:1000 --network host --no-healthcheck \
+  --env-file /abs/path/to/data/aiops-triage-worker.env \
+  -v /home/lanshi/.bun:/home/lanshi/.bun:ro \
+  -v /mnt/data/Projects/OpenSource/Admin/dsh-pi:/mnt/data/Projects/OpenSource/Admin/dsh-pi:ro \
+  lanshi47/unified-aiops:0.1.0 triage
 ```
 
 ```bash

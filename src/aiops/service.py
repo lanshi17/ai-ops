@@ -1,27 +1,11 @@
-"""Incident API domain service composition (see service_* mixins)."""
+"""Compatibility shim for ``aiops.service`` -> ``aiops.application.services.service``."""
 
-from __future__ import annotations
+import importlib as _importlib
+import sys as _sys
 
-from .service_base import IncidentServiceBase
-from .service_callbacks import IncidentCallbackMixin
-from .service_common import (
-    ACTIVE_INCIDENT_STATUSES,
-    DEFAULT_APPROVAL_TTL,
-    STAGE_BY_STATUS,
-    UNBOUND_PARAMS_HASH,
-)
-from .service_execution import IncidentExecutionMixin
-from .service_intake import IncidentIntakeMixin
-from .service_lifecycle import IncidentLifecycleMixin
+if __name__ == "__main__":
+    import runpy as _runpy
 
-
-class IncidentService(
-    IncidentServiceBase,
-    IncidentIntakeMixin,
-    IncidentLifecycleMixin,
-    IncidentExecutionMixin,
-    IncidentCallbackMixin,
-):
-    """Composed application service preserving the original public API."""
-
-    pass
+    _runpy.run_module("aiops.application.services.service", run_name="__main__")
+else:
+    _sys.modules[__name__] = _importlib.import_module("aiops.application.services.service")

@@ -8,6 +8,9 @@ if [ "${1:-}" = "agent" ]; then
 elif [ "${1:-}" = "/app/deploy/agent/entrypoint.sh" ]; then
   ROLE=agent
   shift
+elif [ "${1:-}" = "triage" ]; then
+  ROLE=triage
+  shift
 elif [ "${1:-}" = "api" ]; then
   ROLE=api
   shift
@@ -23,10 +26,13 @@ case "$ROLE" in
     fi
     exec python -m aiops.machine_agent "$@"
     ;;
+  triage|TRIAGE)
+    exec python -m aiops.triage_worker "$@"
+    ;;
   api|API)
     ;;
   *)
-    echo "AIOPS_ROLE must be 'api' or 'agent' (got: $ROLE)" >&2
+    echo "AIOPS_ROLE must be 'api', 'agent' or 'triage' (got: $ROLE)" >&2
     exit 2
     ;;
 esac

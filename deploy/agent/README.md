@@ -79,12 +79,13 @@ over the image if it would shadow `/app`, `/usr/bin`, or `/usr/lib`.
 
 ### Published image (single image, dual role)
 
-The parent and child roles use the same Docker Hub image
+The parent, child and triage-worker roles use the same Docker Hub image
 `lanshi47/unified-aiops` (default tag `latest`, release tag `0.1.0`). The
 parent API runs the default entrypoint; the child Agent selects the agent role
-with `agent` as the command (or `AIOPS_ROLE=agent`). Keep the Agent as its own
-read-only container with the mounts described above; do not mount the parent
-data directory or Docker socket.
+with `agent` as the command (or `AIOPS_ROLE=agent`); the triage worker selects
+`triage` (or `AIOPS_ROLE=triage`). Keep the Agent as its own read-only container
+with the mounts described above; do not mount the parent data directory or
+Docker socket.
 
 ```bash
 # Run one Agent report + heartbeat cycle from Docker Hub; add the manifest
