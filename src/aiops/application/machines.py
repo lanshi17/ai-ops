@@ -53,6 +53,8 @@ INVENTORY_TOP_LEVEL_KEYS = {
     "docker_containers",
     "certificates",
     "tls_certificates",
+    "firewall_rules",
+    "network_firewall_rules",
     "dependencies",
     "service_dependencies",
 }
@@ -1237,6 +1239,8 @@ class MachineService:
             "docker_containers",
             "certificates",
             "tls_certificates",
+            "firewall_rules",
+            "network_firewall_rules",
             "dependencies",
             "service_dependencies",
         ):

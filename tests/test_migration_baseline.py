@@ -18,7 +18,7 @@ def test_postgres_migrations_are_contiguous_and_transactional():
     files = _migration_files()
     numbers = [int(path.name[:4]) for path in files]
     assert numbers == list(range(1, len(files) + 1))
-    assert len(files) == 13
+    assert len(files) == 14
     for path in files:
         sql = path.read_text(encoding="utf-8")
         assert sql.count("BEGIN;") == 1, path.name

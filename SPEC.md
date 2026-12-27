@@ -493,3 +493,69 @@ Acceptance conditions added:
 按机器范围检查。请求含 `chat_id` 和 `message_id`，目标群须与显式配置一致且在白名单。
 同一消息重复关联同一事件幂等，关联冲突返回 409。卡片发送成功后关联失败仅记警告，
 仍可通过群内新消息显式指定事件编号。机器事件追问要求明确的审批群和用户白名单。
+
+## Network security attack prevention and monitoring (TASK-052)
+
+Design status: reviewed (awaiting repository owner approval; implemented by explicit owner session request, 2026-12-27).
+Design record: [ADR-008](docs/plans/implementation/08-decisions/ADR-008-network-security-module.md)、
+[MOD-NETSEC](docs/plans/implementation/modules/MOD-NETSEC.md)、
+[TASK-052](docs/plans/TASK-052-network-security-module.md)。
+
+- REQ-044 新增 `MOD-NETSEC` 网络安全领域服务：提供带 Webhook Token 的网络攻击
+  告警接入（`POST /api/v1/webhooks/network-security`）与认证 operator 手工/API
+  录入（`POST /api/v1/network-security/events`）。事件字段白名单、输入大小/批次
+  限制、IP/端口/严重度/处置校验与 `details` 脱敏；按稳定 fingerprint 幂等去重并
+  累计 `occurrences`。高危（critical/high）新事件默认创建并关联
+  `source=network-security` 的 Incident，重复投递不重复创建；不自动阻断主机。
+- REQ-045 网络攻击事件支持分页/过滤查询（severity/status/sensor/source/
+  machine/from/to）与机器范围隔离；事件状态机为
+  `open -> acknowledged/mitigated -> closed/false_positive`，非法/终态流转与
+  越权操作被拒绝，状态变更、名单创建/批准/撤销均写平台审计。
+- REQ-046 复用机器盘点上报：新增 `firewall_rules`/`network_firewall_rules` 顶层
+  字段并纳入既有目录与快照漂移；`/api/v1/network-security/exposure`、
+  `/exposure/{machine_id}`、`/findings` 与
+  `/machines/{machine_id}/drift` 返回监听端口/服务/证书/防火墙规则暴露面、网络
+  漂移与风险发现（非回环监听高危端口、过期/30 天内到期证书、任意来源放行高危
+  端口或全部端口的防火墙规则），支持机器范围与分页。
+- REQ-047 提供受控预防封禁名单（`network_block_rules`）：operator 提议
+  IP/CIDR，admin 批准/撤销，支持到期 `expired` 有效状态，拒绝 IPv4 /8 以下或
+  IPv6 /16 以下的超大网段、重复活跃条目与过去时间；响应明确
+  `enforcement=requires_registered_action_job`，实际封禁必须通过已注册 Action 与
+  Job/人工审批执行，平台不自动修改主机防火墙。`GET /api/v1/network-security/
+  overview` 聚合事件、名单与暴露发现计数/安全状态；Dashboard 新增
+  `/dashboard/network-security/` 页面与侧栏“网络安全”。
+
+Contracts added by this task:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 网络攻击事件 | `POST /api/v1/network-security/events`、`POST /api/v1/webhooks/network-security` | Webhook Token / operator；字段白名单、校验、脱敏、fingerprint 去重与 Incident 关联 |
+| 事件查询处置 | `GET /api/v1/network-security/events`、`GET /events/{id}`、`POST /events/{id}/status` | 分页/过滤、`machine_scope`、状态机与平台审计 |
+| 暴露面与发现 | `GET /api/v1/network-security/exposure`、`/exposure/{machine_id}`、`/findings` | 基于最新盘点；风险发现支持 severity/kind/machine 过滤与分页 |
+| 网络漂移 | `GET /api/v1/network-security/machines/{machine_id}/drift` | 监听端口/服务/证书/防火墙规则快照差异 |
+| 预防封禁名单 | `POST/GET /api/v1/network-security/blocklist`、`GET /blocklist/{id}`、`POST /blocklist/{id}/approve|revoke` | 提议/批准/撤销/到期；`enforcement` 仅说明，不执行防火墙 |
+| 安全聚合 | `GET /api/v1/network-security/overview` | 事件/名单/暴露发现计数与综合状态；按 `machine_scope` 过滤 |
+| Dashboard 页面 | `/dashboard/network-security/` + `data-page="network-security"` | 总览、手工事件、封禁名单、风险发现、暴露面与漂移；无页面 Token、无 `innerHTML` |
+
+Acceptance conditions added:
+
+- AC-55: Webhook（Webhook Token）与 operator 手工/API 可记录网络攻击监控事件；
+  字段白名单、IP/端口/大小/批次校验与 `details` 脱敏生效；同 fingerprint 重复
+  投递返回 duplicate 并累计 `occurrences`；高/危新事件默认创建并关联
+  `source=network-security` 的 Incident，重复事件不重复创建；无效输入被拒绝。
+  — 验证：`tests/test_network_security.py`。
+- AC-56: 网络事件查询与状态流转支持分页/过滤、`machine_scope` 限制；状态遵守
+  `open -> acknowledged/mitigated -> closed/false_positive`，非法/终态流转被拒绝，
+  状态变更与名单操作写平台审计。— 验证：事件状态机、范围与审计测试。
+- AC-57: 盘点 `firewall_rules`（及别名）参与目录与快照漂移；网络暴露面、发现与
+  漂移 API 返回监听端口/服务/证书/防火墙规则、公网高危端口/证书临期或过期/
+  任意来源放行高危或全部端口规则与漂移，支持分页与机器范围。— 验证：
+  `test_network_security_exposure_findings_firewall_and_drift`。
+- AC-58: 封禁名单仅 operator 提议、admin 批准/撤销；校验 IP/CIDR、拒绝超大网段
+  与重复/过期时间冲突，提供 `expired` 有效状态与 `enforcement` 边界；总览聚合
+  事件/名单/暴露发现计数。— 验证：封禁名单与总览/范围测试。
+- AC-59: Dashboard `/dashboard/network-security/` 与侧栏“网络安全”入口可访问，
+  展示总览、事件、名单、发现、暴露面与漂移，满足无 Token 字样/无 `innerHTML`/
+  无 storage 静态约束；迁移 `0014_network_security.sql` 幂等且表覆盖与 ORM
+  一致。— 验证：`tests/test_pack_and_dashboard.py`、
+  `tests/test_migration_baseline.py`。

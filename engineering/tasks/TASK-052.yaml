@@ -1,0 +1,23 @@
+schema_version: 1
+id: TASK-052
+type: feature
+objective: 新增网络安全模块：网络攻击监控事件接入、暴露面与漂移风险发现、受控预防封禁名单、Dashboard 页面
+acceptance:
+- "AC-55 网络攻击事件 Webhook/手工接入、校验去重与高危 Incident 关联"
+- "AC-56 事件状态机、机器范围限制与审计"
+- "AC-57 网络暴露面、防火墙规则盘点/漂移与风险发现"
+- "AC-58 受控封禁名单提议/审批/撤销/到期与总览聚合"
+- "AC-59 Dashboard 网络安全页面、迁移与静态安全约束"
+risk: high
+target_entities:
+- MOD-NETSEC
+- COMP-NETSEC
+- MOD-INCIDENT
+- MOD-CORE
+- MOD-DASHBOARD
+- ADR-008
+- SPEC-001
+- TASK-052
+changeset: CHANGE-052
+status: planned
+revision: 1

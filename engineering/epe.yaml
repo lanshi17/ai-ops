@@ -31,6 +31,7 @@ managed:
     - src/aiops/models_core.py
     - src/aiops/models_operations.py
     - src/aiops/models_governance.py
+    - src/aiops/infrastructure/persistence/models_network_security.py
     MOD-INCIDENT:
     - src/aiops/api.py
     - src/aiops/automation.py
@@ -58,6 +59,7 @@ managed:
     - src/aiops/service_lifecycle.py
     - src/aiops/service_execution.py
     - src/aiops/service_callbacks.py
+    - src/aiops/interfaces/http/network_security_api.py
     MOD-ORCHESTRATION:
     - src/aiops/action_wrapper
     - src/aiops/host_catalog.py
@@ -80,6 +82,8 @@ managed:
     - src/aiops/runners
     MOD-DASHBOARD:
     - dashboard
+    MOD-NETSEC:
+    - src/aiops/application/network_security.py
 exclude:
 - .git
 - .engineering

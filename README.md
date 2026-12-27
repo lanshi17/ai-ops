@@ -23,6 +23,7 @@
 - **部署与治理**：单镜像多角色 `lanshi47/unified-aiops`（Docker Hub tags `0.1.0`/`latest`，含 Node 与 `[triage]` 依赖；默认入口为 Incident API，`agent` 参数或 `AIOPS_ROLE=agent` 运行主机 Agent，`triage` 参数或 `AIOPS_ROLE=triage` 运行自动分诊 Worker）、`deploy/docker-compose.yml`（Incident API + PostgreSQL，可按 `AIOPS_IMAGE` 拉取 Hub 镜像或 `--build` 本地构建）、Dockerfile、`railway.json` + `deploy/entrypoint.sh`（Railway Docker 构建、自动迁移、`$PORT` 监听、`DATABASE_URL`/`AIOPS_DATABASE_URL` 兼容）、`home`/`lanshi-dev`/`lab` 机器示例、StackStorm/OpenClaw/notification-hub 集成说明与迁移脚本；`docker run` 与 `docker compose` 两种部署命令见 [docs/operations.md](docs/operations.md#docker-hub-single-image-dual-role-lanshi47unified-aiops)。
 
 - **子容器本地 agent**：`deploy/agent/` 提供本地子容器示例（复用应用镜像）：本地 env 文件提供机器 ID/API URL/Token，独立 `data/agent-config/` 目录只读挂载清单/策略（不挂载父容器密钥目录）、脚本 roots 与 systemd/cron；`python -m aiops.workers.machine_agent` 循环执行盘点/脱敏扫描/快照上报与心跳，输出单行脱敏 JSON 事件、不打印 Token；常驻 Compose 示例使用 `restart: unless-stopped`、禁用父镜像 HTTP healthcheck、JSON 日志轮转（10m×3）；不执行脚本/高风险 Action、不挂载 Docker socket、不使用 privileged。
+- **网络安全模块（攻击预防与监控）**：新增 `MOD-NETSEC`（设计记录 [ADR-008](docs/plans/implementation/08-decisions/ADR-008-network-security-module.md) / `TASK-052`，draft）：`POST /api/v1/webhooks/network-security`（Webhook Token）与 operator 手工/API 事件录入支持字段白名单、IP/端口/大小校验与脱敏，按 fingerprint 幂等累计次数，critical/high 新事件默认创建并关联 `source=network-security` 的 Incident；事件支持分页/过滤、`machine_scope`、状态机（acknowledged/mitigated/closed/false_positive）与平台审计；盘点新增 `firewall_rules` 字段，`/api/v1/network-security/exposure|findings|machines/{id}/drift` 提供监听端口/服务/证书/防火墙规则暴露面、网络漂移与风险发现（公网高危端口、证书过期/30 天内到期、任意来源放行高危/全部端口规则）；预防封禁名单仅 operator 提议、admin 批准/撤销并支持到期与审计，响应明确 `enforcement=requires_registered_action_job`（平台不自动修改主机防火墙）；Dashboard 新增 `/dashboard/network-security/` 页面与侧栏“网络安全”；迁移 `migrations/postgres/0014_network_security.sql`，测试见 `tests/test_network_security.py`。
 
 ## 代码分层
 
@@ -46,7 +47,7 @@
 | `src/aiops/` | Incident API、Action Wrapper、Runners、AI Adapter、审批/回调、事件接入与迁移工具 |
 | `tests/` | 正向/负向契约测试、并发去重、签名/过期/幂等、重启恢复与 PostgreSQL 集成测试 |
 | `migrations/postgres/` | PostgreSQL 初始迁移（可重复执行） |
-| `dashboard/` | 轻量多页 Incident Dashboard 静态应用（登录、故障列表/详情、机器列表/详情、用户、审计；由 API 在 `/dashboard/` 托管并提供详情深链路由） |
+| `dashboard/` | 轻量多页 Incident Dashboard 静态应用（登录、数据面板、故障列表/详情、机器列表/详情、网络安全、用户、审计；由 API 在 `/dashboard/` 托管并提供详情深链路由） |
 | `stackstorm/packs/` | StackStorm `aiops` 与 `ops_ai` Pack（actions/rules/workflows/schemas） |
 | `deploy/` | Compose、Dockerfile、环境变量示例、机器注册/脚本清单示例与 StackStorm 集成说明 |
 | `railway.json` | Railway Dockerfile builder、`/health` 健康检查与失败重启策略 |

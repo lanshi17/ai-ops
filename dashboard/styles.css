@@ -2595,6 +2595,20 @@ main {
   margin-bottom: 8px;
 }
 
+.network-output {
+  max-height: 360px;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid var(--line-100);
+  border-radius: var(--radius-tip);
+  background: var(--n-150);
+  color: var(--n-800);
+  font: 12px/18px var(--font-code);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 @media (max-width: 760px) {
   .next-step-panel {
     padding: 14px;

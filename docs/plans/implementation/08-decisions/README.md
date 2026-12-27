@@ -14,6 +14,7 @@ Related: `SPEC-001`, `01-scope-and-governance.md`
 | [ADR-005 Dashboard 实时事件流与效能遥测](ADR-005-realtime-stream-telemetry.md) | Job 日志流、SSE 事件流、Dashboard 实时刷新、运维/AI 遥测指标 | approved | P2 |
 | [ADR-006 飞书交互式审批卡片](ADR-006-feishu-approval-cards.md) | 飞书卡片发送、绑定参数摘要的审批/拒绝按钮、卡片 action 回调与白名单校验 | approved | P2 |
 | [ADR-007 架构收敛](ADR-007-architecture-convergence.md) | 模块化单体、单执行管线、统一目录模型与控制面/执行面边界 | approved | P0 后续重构 |
+| [ADR-008 网络安全预防与监控模块](ADR-008-network-security-module.md) | 网络攻击事件接入/去重、暴露面与防火墙漂移风险、受控封禁名单与 Dashboard | reviewed | P3 网络安全 |
 
 后续候选 ADR 包括首批脚本清单、OpenClaw API 版本、审批语义映射、备份恢复目标、指标命名和灰度回退阈值。
 

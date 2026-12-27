@@ -1,0 +1,81 @@
+schema_version: 1
+id: CHANGE-052
+task: TASK-052
+owner: dsh-pi
+affected_entities:
+- MOD-NETSEC
+- COMP-NETSEC
+- MOD-INCIDENT
+- MOD-CORE
+- MOD-DASHBOARD
+- ADR-008
+- SPEC-001
+- TASK-052
+write_scope:
+- SPEC.md
+- README.md
+- docs/operations.md
+- docs/plans/TASK-052-network-security-module.md
+- docs/plans/implementation/02-target-architecture.md
+- docs/plans/implementation/04-components/README.md
+- docs/plans/implementation/04-components/network-security.md
+- docs/plans/implementation/modules/MOD-NETSEC.md
+- docs/plans/implementation/08-decisions/README.md
+- docs/plans/implementation/08-decisions/ADR-008-network-security-module.md
+- migrations/postgres/README.md
+- migrations/postgres/0014_network_security.sql
+- src/aiops/infrastructure/persistence/models_network_security.py
+- src/aiops/infrastructure/persistence/models.py
+- src/aiops/contracts/schemas.py
+- src/aiops/application/network_security.py
+- src/aiops/application/machines.py
+- src/aiops/application/catalog.py
+- src/aiops/interfaces/http/network_security_api.py
+- src/aiops/interfaces/http/api.py
+- dashboard/app.js
+- dashboard/network-security/index.html
+- dashboard/styles.css
+- tests/test_network_security.py
+- tests/test_migration_baseline.py
+- tests/test_pack_and_dashboard.py
+- tests/test_dashboard_browser.py
+- engineering/epe.yaml
+- engineering/tasks/TASK-052.yaml
+- engineering/tasks/TASK-052.json
+- engineering/changesets/CHANGE-052.yaml
+- engineering/changesets/CHANGE-052.json
+- engineering/changesets/CHANGE-052.baseline.json
+- engineering/evidence/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: ADR-007
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

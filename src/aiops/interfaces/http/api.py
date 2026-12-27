@@ -547,6 +547,23 @@ def create_app(
         )
     )
 
+    from aiops.interfaces.http.network_security_api import (
+        build_network_security_router,
+    )
+
+    app.include_router(
+        build_network_security_router(
+            authenticate=authenticate,
+            require_role=require_role,
+            require_webhook_auth=require_webhook_auth,
+            get_service=get_service,
+            get_session=get_session,
+            _machine_scope=_machine_scope,
+            _require_machine_access=_require_machine_access,
+            _request_id=_request_id,
+        )
+    )
+
     # ---------------------------------------------------------------- dashboard
 
     dashboard_dir = Path(config.repository_root) / "dashboard"

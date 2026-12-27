@@ -23,6 +23,11 @@
     currentApprovals: [],
     guidanceSubmitting: false,
     machineSection: "overview",
+    networkEvents: [],
+    networkBlocks: [],
+    networkFindings: [],
+    networkExposure: [],
+    networkOverview: null,
     pagers: {}
   };
   var realtimeSource = null;
@@ -34,6 +39,7 @@
     incident: { label: "Incident 详情", href: "/dashboard/incidents/" },
     machines: { label: "机器中心", href: "/dashboard/machines/" },
     machine: { label: "机器详情", href: "/dashboard/machines/" },
+    "network-security": { label: "网络安全", href: "/dashboard/network-security/" },
     users: { label: "用户管理", href: "/dashboard/users/" },
     audit: { label: "审计查询", href: "/dashboard/audit/" }
   };
@@ -219,6 +225,7 @@
     if (hash === "#incidents") return "/dashboard/incidents/";
     if (hash === "#machines") return "/dashboard/machines/";
     if (hash === "#overview") return "/dashboard/overview/";
+    if (hash === "#network-security") return "/dashboard/network-security/";
     if (hash === "#audit") return "/dashboard/audit/";
     if (hash === "#users") return "/dashboard/users/";
     return "";
@@ -333,6 +340,12 @@
         href: "/dashboard/machines/",
         text: "机器中心",
         icon: ["M4 5h16v5H4z", "M4 14h16v5H4z", "M7 7.5h.01", "M7 16.5h.01"]
+      },
+      {
+        key: "network-security",
+        href: "/dashboard/network-security/",
+        text: "网络安全",
+        icon: ["M12 3 4.5 6v5.5c0 4.4 3.1 8.1 7.5 9.5 4.4-1.4 7.5-5.1 7.5-9.5V6L12 3Z", "M9 12.2l2.2 2.2L15.2 10"]
       },
       {
         key: "audit",
@@ -3314,6 +3327,477 @@
     return loadAudit();
   }
 
+  // ---------------------------------------------------------------- network security
+
+  var networkLoadErrors = [];
+
+  function setNetworkMessage(message) {
+    setNodeMessage(byId("network-security-message"), message);
+  }
+
+  function networkQueryValue(id) {
+    var node = byId(id);
+    return node ? String(node.value || "").trim() : "";
+  }
+
+  function pushNetworkError(prefix, error) {
+    networkLoadErrors.push(prefix + ": " + error.message);
+    setNetworkMessage("部分数据加载失败: " + networkLoadErrors.join("；"));
+  }
+
+  function renderNetworkOverview(data) {
+    state.networkOverview = data || {};
+    var events = state.networkOverview.events || {};
+    var blocklist = state.networkOverview.blocklist || {};
+    var exposure = state.networkOverview.exposure || {};
+    byId("network-kpi-status-value").textContent = stringValue(state.networkOverview.status);
+    byId("network-kpi-status-sub").textContent = "综合攻击监控与暴露面";
+    byId("network-kpi-events-value").textContent = stringValue(events.active);
+    byId("network-kpi-events-sub").textContent =
+      "共 " + stringValue(events.total) + " · 高危活跃 " + stringValue(events.high_risk_active);
+    byId("network-kpi-high-value").textContent = stringValue(events.high_risk_active);
+    byId("network-kpi-high-sub").textContent =
+      "critical " + stringValue(events.active_critical) + " / high " + stringValue(events.active_high);
+    byId("network-kpi-blocks-value").textContent = stringValue(blocklist.active);
+    byId("network-kpi-blocks-sub").textContent =
+      "待批准 " + stringValue(blocklist.proposed) + " · 已过期 " + stringValue(blocklist.expired);
+    byId("network-kpi-findings-value").textContent = stringValue(exposure.high_risk_findings);
+    byId("network-kpi-findings-sub").textContent =
+      "全部 " + stringValue(exposure.findings_total) + " · 有盘点机器 " + stringValue(exposure.machines_with_inventory);
+  }
+
+  function loadNetworkOverview() {
+    return apiRequest("/api/v1/network-security/overview").then(function (data) {
+      renderNetworkOverview(data);
+    }).catch(function (error) {
+      pushNetworkError("总览", error);
+    });
+  }
+
+  function renderNetworkEvents() {
+    var tbody = byId("network-event-rows");
+    clearChildren(tbody);
+    var pager = pagerFor("networkEvents", 20);
+    byId("network-event-total").textContent = "共 " + pager.total + " 条网络攻击监控事件";
+    if (state.networkEvents.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "暂无网络攻击监控事件", "empty-cell");
+      emptyCell.colSpan = 11;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    state.networkEvents.forEach(function (event) {
+      var row = element("tr");
+      row.dataset.eventId = event.event_id;
+      row.appendChild(element("td", event.event_id || "-", "cell-id"));
+      var severityCell = element("td");
+      severityCell.appendChild(badge(event.severity || "-", normalizeClass(event.severity)));
+      row.appendChild(severityCell);
+      row.appendChild(element("td", (event.sensor || "-") + " / " + (event.event_type || "-"), "cell-resource"));
+      var traffic = (event.src_ip || "-") + " → " + (event.dst_ip || "-");
+      if (event.dst_port !== null && event.dst_port !== undefined) traffic += ":" + event.dst_port;
+      if (event.protocol) traffic += " / " + event.protocol;
+      row.appendChild(element("td", traffic, "cell-code"));
+      row.appendChild(element("td", event.action || "-", "cell-muted"));
+      var statusCell = element("td");
+      statusCell.appendChild(badge(event.status || "-", normalizeClass(event.status)));
+      row.appendChild(statusCell);
+      row.appendChild(element("td", stringValue(event.occurrences), "cell-num"));
+      var machineCell = element("td");
+      if (event.machine_id) {
+        machineCell.appendChild(rowLink(event.machine_id, "/dashboard/machines/" + encodeURIComponent(event.machine_id)));
+      } else {
+        machineCell.textContent = "-";
+      }
+      row.appendChild(machineCell);
+      var incidentCell = element("td");
+      if (event.incident_id) {
+        incidentCell.appendChild(rowLink(event.incident_id, "/dashboard/incidents/" + encodeURIComponent(event.incident_id)));
+      } else {
+        incidentCell.textContent = "-";
+      }
+      row.appendChild(incidentCell);
+      row.appendChild(element("td", formatTime(event.occurred_at), "cell-nowrap"));
+      var actionCell = element("td", undefined, "cell-actions");
+      function addStatusButton(label, className, targetStatus) {
+        var button = element("button", label, "secondary " + className);
+        button.type = "button";
+        button.addEventListener("click", function () {
+          updateNetworkEventStatus(event.event_id, targetStatus);
+        });
+        actionCell.appendChild(button);
+      }
+      if (event.status === "open") addStatusButton("确认", "network-event-ack", "acknowledged");
+      if (event.status === "open" || event.status === "acknowledged") {
+        addStatusButton("处置", "network-event-mitigate", "mitigated");
+      }
+      if (event.status === "open" || event.status === "acknowledged" || event.status === "mitigated") {
+        addStatusButton("关闭", "network-event-close", "closed");
+      }
+      if (event.status === "open" || event.status === "acknowledged") {
+        addStatusButton("误报", "network-event-false-positive", "false_positive");
+      }
+      if (!actionCell.firstChild) actionCell.appendChild(element("span", "-", "cell-muted"));
+      row.appendChild(actionCell);
+      tbody.appendChild(row);
+    });
+  }
+
+  function loadNetworkEvents() {
+    var pager = pagerFor("networkEvents", 20);
+    var params = new URLSearchParams();
+    var severity = networkQueryValue("network-event-filter-severity");
+    var status = networkQueryValue("network-event-filter-status");
+    var sensor = networkQueryValue("network-event-filter-sensor");
+    if (severity) params.set("severity", severity);
+    if (status) params.set("status", status);
+    if (sensor) params.set("sensor", sensor);
+    params.set("limit", String(pager.limit));
+    params.set("offset", String(pager.offset));
+    return apiRequest("/api/v1/network-security/events?" + params.toString()).then(function (data) {
+      state.networkEvents = Array.isArray(data.items) ? data.items : [];
+      pager.total = Number(data.total || state.networkEvents.length);
+      renderNetworkEvents();
+      renderPager("network-event-pagination", pager, loadNetworkEvents);
+    }).catch(function (error) {
+      pushNetworkError("网络事件", error);
+    });
+  }
+
+  function createNetworkEvent(event) {
+    event.preventDefault();
+    var payload = {
+      sensor: networkQueryValue("network-event-sensor"),
+      event_type: networkQueryValue("network-event-type"),
+      severity: byId("network-event-severity").value,
+      action: byId("network-event-action").value,
+      create_incident: byId("network-event-create-incident").checked
+    };
+    var srcIp = networkQueryValue("network-event-src-ip");
+    var dstIp = networkQueryValue("network-event-dst-ip");
+    var dstPort = networkQueryValue("network-event-dst-port");
+    var protocol = networkQueryValue("network-event-protocol");
+    var machineId = networkQueryValue("network-event-machine");
+    if (srcIp) payload.src_ip = srcIp;
+    if (dstIp) payload.dst_ip = dstIp;
+    if (dstPort) payload.dst_port = Number(dstPort);
+    if (protocol) payload.protocol = protocol;
+    if (machineId) payload.machine_id = machineId;
+    setNetworkMessage("正在记录网络事件...");
+    apiRequest("/api/v1/network-security/events", { method: "POST", body: payload }).then(function (data) {
+      var linked = data.incident_id ? "，Incident " + data.incident_id : "";
+      var duplicate = data.duplicate ? "（重复事件，已累计次数）" : "";
+      setNetworkMessage("事件已记录: " + data.event_id + linked + duplicate);
+      byId("network-event-form").reset();
+      byId("network-event-create-incident").checked = true;
+      return Promise.all([loadNetworkEvents(), loadNetworkOverview()]);
+    }).catch(function (error) {
+      setNetworkMessage("记录网络事件失败: " + error.message);
+    });
+  }
+
+  function updateNetworkEventStatus(eventId, targetStatus) {
+    setNetworkMessage("正在更新事件状态...");
+    apiRequest(
+      "/api/v1/network-security/events/" + encodeURIComponent(eventId) + "/status",
+      { method: "POST", body: { status: targetStatus } }
+    ).then(function () {
+      setNetworkMessage("事件状态已更新: " + eventId + " -> " + targetStatus);
+      return Promise.all([loadNetworkEvents(), loadNetworkOverview()]);
+    }).catch(function (error) {
+      setNetworkMessage("更新事件状态失败: " + error.message);
+    });
+  }
+
+  function renderNetworkBlocks() {
+    var tbody = byId("network-block-rows");
+    clearChildren(tbody);
+    var pager = pagerFor("networkBlocks", 20);
+    byId("network-block-total").textContent = "共 " + pager.total + " 条预防封禁记录";
+    var isAdmin = state.principal && state.principal.role === "admin";
+    if (state.networkBlocks.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "暂无预防封禁记录", "empty-cell");
+      emptyCell.colSpan = 9;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    state.networkBlocks.forEach(function (rule) {
+      var row = element("tr");
+      row.dataset.ruleId = rule.rule_id;
+      var effective = rule.effective_status || rule.status || "-";
+      row.appendChild(element("td", rule.rule_id || "-", "cell-id"));
+      row.appendChild(element("td", (rule.indicator || "-") + " (" + (rule.indicator_type || "-") + ")", "cell-code"));
+      row.appendChild(element("td", rule.reason || "-", "cell-resource"));
+      var statusCell = element("td");
+      statusCell.appendChild(badge(effective, normalizeClass(effective)));
+      row.appendChild(statusCell);
+      row.appendChild(element("td", rule.expires_at ? formatTime(rule.expires_at) : "无", "cell-nowrap"));
+      row.appendChild(element("td", rule.created_by || "-", "cell-operator"));
+      row.appendChild(element("td", rule.approved_by || "-", "cell-operator"));
+      row.appendChild(element(
+        "td",
+        rule.enforcement === "requires_registered_action_job"
+          ? "需受控 Action/Job"
+          : stringValue(rule.enforcement),
+        "cell-muted"
+      ));
+      var actionCell = element("td", undefined, "cell-actions");
+      if (isAdmin && effective === "proposed") {
+        var approveButton = element("button", "批准", "secondary network-block-approve");
+        approveButton.type = "button";
+        approveButton.addEventListener("click", function () {
+          decideNetworkBlock(rule.rule_id, "approve");
+        });
+        actionCell.appendChild(approveButton);
+      }
+      if (isAdmin && (effective === "proposed" || effective === "active")) {
+        var revokeButton = element("button", "撤销", "danger network-block-revoke");
+        revokeButton.type = "button";
+        revokeButton.addEventListener("click", function () {
+          decideNetworkBlock(rule.rule_id, "revoke");
+        });
+        actionCell.appendChild(revokeButton);
+      }
+      if (!actionCell.firstChild) actionCell.appendChild(element("span", isAdmin ? "-" : "仅管理员", "cell-muted"));
+      row.appendChild(actionCell);
+      tbody.appendChild(row);
+    });
+  }
+
+  function loadNetworkBlocks() {
+    var pager = pagerFor("networkBlocks", 20);
+    return apiRequest(
+      "/api/v1/network-security/blocklist?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
+      state.networkBlocks = Array.isArray(data.items) ? data.items : [];
+      pager.total = Number(data.total || state.networkBlocks.length);
+      renderNetworkBlocks();
+      renderPager("network-block-pagination", pager, loadNetworkBlocks);
+    }).catch(function (error) {
+      pushNetworkError("封禁名单", error);
+    });
+  }
+
+  function createNetworkBlock(event) {
+    event.preventDefault();
+    var payload = {
+      indicator: networkQueryValue("network-block-indicator"),
+      reason: networkQueryValue("network-block-reason")
+    };
+    var expiresInput = networkQueryValue("network-block-expires");
+    if (expiresInput) {
+      var parsedDate = new Date(expiresInput);
+      if (Number.isNaN(parsedDate.getTime())) {
+        setNodeMessage(byId("network-block-message"), "到期时间格式无效");
+        return;
+      }
+      payload.expires_at = parsedDate.toISOString();
+    }
+    setNodeMessage(byId("network-block-message"), "正在提交封禁提议...");
+    apiRequest("/api/v1/network-security/blocklist", { method: "POST", body: payload }).then(function (data) {
+      setNodeMessage(byId("network-block-message"), "封禁提议已创建: " + data.rule_id + "（等待管理员批准）");
+      byId("network-block-form").reset();
+      return Promise.all([loadNetworkBlocks(), loadNetworkOverview()]);
+    }).catch(function (error) {
+      setNodeMessage(byId("network-block-message"), "创建封禁提议失败: " + error.message);
+    });
+  }
+
+  function decideNetworkBlock(ruleId, decision) {
+    setNodeMessage(byId("network-block-message"), "正在更新封禁状态...");
+    apiRequest(
+      "/api/v1/network-security/blocklist/" + encodeURIComponent(ruleId) + "/" + decision,
+      { method: "POST" }
+    ).then(function (data) {
+      setNodeMessage(byId("network-block-message"), "封禁状态已更新: " + ruleId + " -> " + data.effective_status);
+      return Promise.all([loadNetworkBlocks(), loadNetworkOverview()]);
+    }).catch(function (error) {
+      setNodeMessage(byId("network-block-message"), "更新封禁状态失败: " + error.message);
+    });
+  }
+
+  function renderNetworkFindings() {
+    var tbody = byId("network-finding-rows");
+    clearChildren(tbody);
+    var pager = pagerFor("networkFindings", 20);
+    byId("network-finding-total").textContent = "共 " + pager.total + " 条网络暴露风险发现";
+    if (state.networkFindings.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "暂无网络暴露风险发现", "empty-cell");
+      emptyCell.colSpan = 6;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    state.networkFindings.forEach(function (finding) {
+      var row = element("tr");
+      row.dataset.findingId = finding.finding_id;
+      var severityCell = element("td");
+      severityCell.appendChild(badge(finding.severity || "-", normalizeClass(finding.severity)));
+      row.appendChild(severityCell);
+      row.appendChild(element("td", finding.kind || "-", "cell-code"));
+      var machineCell = element("td");
+      machineCell.appendChild(rowLink(finding.machine_id || "-", "/dashboard/machines/" + encodeURIComponent(finding.machine_id || "")));
+      row.appendChild(machineCell);
+      row.appendChild(element("td", finding.title || "-", "cell-resource"));
+      row.appendChild(element("td", finding.recommendation || "-", "cell-resource"));
+      row.appendChild(element("td", finding.key || "-", "cell-code"));
+      tbody.appendChild(row);
+    });
+  }
+
+  function loadNetworkFindings() {
+    var pager = pagerFor("networkFindings", 20);
+    var params = new URLSearchParams();
+    var severity = networkQueryValue("network-finding-filter-severity");
+    if (severity) params.set("severity", severity);
+    params.set("limit", String(pager.limit));
+    params.set("offset", String(pager.offset));
+    return apiRequest("/api/v1/network-security/findings?" + params.toString()).then(function (data) {
+      state.networkFindings = Array.isArray(data.items) ? data.items : [];
+      pager.total = Number(data.total || state.networkFindings.length);
+      renderNetworkFindings();
+      renderPager("network-finding-pagination", pager, loadNetworkFindings);
+    }).catch(function (error) {
+      pushNetworkError("暴露发现", error);
+    });
+  }
+
+  function renderNetworkExposure() {
+    var tbody = byId("network-exposure-rows");
+    clearChildren(tbody);
+    var pager = pagerFor("networkExposure", 20);
+    byId("network-exposure-total").textContent = "共 " + pager.total + " 台机器";
+    if (state.networkExposure.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "暂无机器网络暴露面", "empty-cell");
+      emptyCell.colSpan = 9;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    state.networkExposure.forEach(function (item) {
+      var row = element("tr");
+      row.dataset.machineId = item.machine_id;
+      var machineCell = element("td");
+      machineCell.appendChild(rowLink(item.machine_id || "-", "/dashboard/machines/" + encodeURIComponent(item.machine_id || "")));
+      row.appendChild(machineCell);
+      row.appendChild(element("td", item.address || "-", "cell-muted"));
+      row.appendChild(element("td", item.available ? formatTime(item.inventory_received_at) : "未上报盘点", "cell-nowrap"));
+      var counts = item.counts || {};
+      row.appendChild(element("td", stringValue(counts.listening_ports), "cell-num"));
+      row.appendChild(element("td", stringValue(counts.services), "cell-num"));
+      row.appendChild(element("td", stringValue(counts.certificates), "cell-num"));
+      row.appendChild(element("td", stringValue(counts.firewall_rules), "cell-num"));
+      var findingCounts = item.finding_counts || {};
+      row.appendChild(element(
+        "td",
+        "高危 " + stringValue(findingCounts.high_risk) + " / 全部 " + stringValue(findingCounts.total),
+        "cell-num"
+      ));
+      var actionCell = element("td", undefined, "cell-actions");
+      var driftButton = element("button", "查看漂移", "secondary network-exposure-drift");
+      driftButton.type = "button";
+      driftButton.addEventListener("click", function () {
+        loadNetworkDrift(item.machine_id);
+      });
+      actionCell.appendChild(driftButton);
+      var detailButton = element("button", "暴露明细", "secondary network-exposure-detail");
+      detailButton.type = "button";
+      detailButton.addEventListener("click", function () {
+        loadNetworkExposureDetail(item.machine_id);
+      });
+      actionCell.appendChild(detailButton);
+      row.appendChild(actionCell);
+      tbody.appendChild(row);
+    });
+  }
+
+  function loadNetworkExposure() {
+    var pager = pagerFor("networkExposure", 20);
+    return apiRequest(
+      "/api/v1/network-security/exposure?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
+      state.networkExposure = Array.isArray(data.items) ? data.items : [];
+      pager.total = Number(data.total || state.networkExposure.length);
+      renderNetworkExposure();
+      renderPager("network-exposure-pagination", pager, loadNetworkExposure);
+    }).catch(function (error) {
+      pushNetworkError("暴露面", error);
+    });
+  }
+
+  function loadNetworkDrift(machineId) {
+    setNodeMessage(byId("network-drift-message"), "正在加载 " + machineId + " 网络漂移...");
+    apiRequest(
+      "/api/v1/network-security/machines/" + encodeURIComponent(machineId) + "/drift"
+    ).then(function (data) {
+      byId("network-drift").textContent = JSON.stringify(data, null, 2);
+      setNodeMessage(
+        byId("network-drift-message"),
+        data.available === false
+          ? "暂无前序快照，无法计算漂移"
+          : (data.drift ? "检测到网络漂移" : "与上一快照无漂移")
+      );
+    }).catch(function (error) {
+      byId("network-drift").textContent = "-";
+      setNodeMessage(byId("network-drift-message"), "漂移加载失败: " + error.message);
+    });
+  }
+
+  function loadNetworkExposureDetail(machineId) {
+    setNodeMessage(byId("network-exposure-detail-message"), "正在加载 " + machineId + " 暴露明细...");
+    apiRequest(
+      "/api/v1/network-security/exposure/" + encodeURIComponent(machineId)
+    ).then(function (data) {
+      byId("network-exposure-detail").textContent = JSON.stringify(data, null, 2);
+      setNodeMessage(
+        byId("network-exposure-detail-message"),
+        data.available ? "暴露明细已加载: " + machineId : "机器尚无盘点数据: " + machineId
+      );
+    }).catch(function (error) {
+      byId("network-exposure-detail").textContent = "-";
+      setNodeMessage(byId("network-exposure-detail-message"), "暴露明细加载失败: " + error.message);
+    });
+  }
+
+  function loadNetworkSecurity() {
+    networkLoadErrors = [];
+    setNetworkMessage("加载中...");
+    return Promise.all([
+      loadNetworkOverview(),
+      loadNetworkEvents(),
+      loadNetworkBlocks(),
+      loadNetworkFindings(),
+      loadNetworkExposure()
+    ]).then(function () {
+      if (!networkLoadErrors.length) setNetworkMessage("网络安全数据已刷新");
+    });
+  }
+
+  function initNetworkSecurityPage() {
+    byId("network-refresh-overview").addEventListener("click", loadNetworkSecurity);
+    byId("network-event-form").addEventListener("submit", createNetworkEvent);
+    byId("network-event-filters").addEventListener("submit", function (event) {
+      event.preventDefault();
+      pagerFor("networkEvents", 20).offset = 0;
+      loadNetworkEvents();
+    });
+    byId("network-block-form").addEventListener("submit", createNetworkBlock);
+    byId("network-finding-filters").addEventListener("submit", function (event) {
+      event.preventDefault();
+      pagerFor("networkFindings", 20).offset = 0;
+      loadNetworkFindings();
+    });
+    window.AIOPS_PAGE_REFRESH = loadNetworkSecurity;
+    return loadNetworkSecurity();
+  }
+
   // ---------------------------------------------------------------- boot
 
   function initPage() {
@@ -3322,6 +3806,7 @@
     if (PAGE === "incident") return initIncidentPage();
     if (PAGE === "machines") return initMachinesPage();
     if (PAGE === "machine") return initMachinePage();
+    if (PAGE === "network-security") return initNetworkSecurityPage();
     if (PAGE === "users") return initUsersPage();
     if (PAGE === "audit") return initAuditPage();
     return Promise.resolve();

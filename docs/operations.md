@@ -23,7 +23,7 @@ certificates or secret stores still require explicit authorization under
 | Platform jobs/watchdog | `src/aiops/application/jobs.py`, `src/aiops/application/watchdog.py`, `src/aiops/application/runbook.py`, `src/aiops/application/maintenance.py` | Lease-based Job dispatch/claim, deterministic Runbook routing, maintenance windows, offline/approval/stalled watchdog |
 | Lifecycle modules | `src/aiops/application/automation.py`, `src/aiops/application/catalog.py`, `src/aiops/application/changes.py`, `src/aiops/application/knowledge.py`, `src/aiops/application/secrets.py`, `src/aiops/infrastructure/integrations/ai/context_collector.py` | Cron schedules + canary batch rollouts, asset/service catalog & drift, change tracking + rollback metadata, postmortems/KB, secret-reference metadata + break-glass audit, read-only diagnostic context collector |
 | Realtime/telemetry | `src/aiops/application/stream.py`, `src/aiops/application/jobs.py`, Dashboard SSE | SSE event stream (`incident_event`/`job`/`job_log`), Job execution log API, detection/close/AI-suggestion histograms and token/fallback telemetry |
-| PostgreSQL migration | `migrations/postgres/0001_initial.sql` … `0012_outbox_events.sql` | Incident/event/approval/idempotency/callback, users/tokens/sessions, machines/inventory/platform-audit, admin sessions, triage guidance, jobs/maintenance/active dedup/reminders, schedules/rollouts/changes, knowledge/secrets/break-glass, job logs, transactional outbox events |
+| PostgreSQL migration | `migrations/postgres/0001_initial.sql` … `0014_network_security.sql` | Incident/event/approval/idempotency/callback, users/tokens/sessions, machines/inventory/platform-audit, admin sessions, triage guidance, jobs/maintenance/active dedup/reminders, schedules/rollouts/changes, knowledge/secrets/break-glass, job logs, transactional outbox events, dsh-pi permissions, network security events/block rules |
 | Compose / Railway | `deploy/docker-compose.yml`, `railway.json`, `deploy/entrypoint.sh` | Incident API + PostgreSQL control plane; `home`/`lanshi-dev`/`lab` push reports/heartbeats; runners remain separate |
 
 The notification-hub service is an external deployment unit; integrate through its
@@ -148,6 +148,53 @@ evidence.
   chat/sender allowlists, and mapped to `approve_incident` / `reject_incident` with
   the same approval binding and expiry checks.
 
+## Network security prevention and monitoring
+
+- Network attack events: `POST /api/v1/webhooks/network-security` (Webhook
+  token via `X-AIOPS-Webhook-Token`/`X-Webhook-Token`/Bearer; same
+  `AIOPS_WEBHOOK_TOKEN` as other webhooks) accepts
+  `{"schema_version":1,"sensor":"firewall","events":[...]}` with up to 100
+  events and bounded payload size. Authenticated operators can post the same
+  event object to `POST /api/v1/network-security/events`. Inputs are validated
+  (sensor/type/severity/IP/port/protocol/action/machine), `details` are redacted,
+  and stable fingerprints deduplicate repeated deliveries while incrementing
+  `occurrences`. Critical/high new events create and link an Incident with
+  `source=network-security` unless `create_incident` is false; duplicate
+  deliveries never create another Incident.
+- Event triage: `GET /api/v1/network-security/events` (filters `severity`,
+  `status`, `sensor`, `source`, `machine_id`, `from`, `to`, pagination),
+  `GET /api/v1/network-security/events/{event_id}`, and
+  `POST /api/v1/network-security/events/{event_id}/status` with
+  `{"status":"acknowledged|mitigated|closed|false_positive","note":"..."}`.
+  All reads/writes respect `machine_scope`; status changes and block-list
+  actions write `platform_audit_events` (`network_security_event_*`,
+  `network_block_rule_*`).
+- Exposure and prevention findings: inventory reports may include
+  `firewall_rules` (or `network_firewall_rules`) alongside the existing
+  `listening_ports`, `services`, `certificates` and `dependencies`. Use
+  `GET /api/v1/network-security/exposure`, `/exposure/{machine_id}`,
+  `/findings` (`machine_id`, `severity`, `kind`, pagination) and
+  `/machines/{machine_id}/drift` to inspect network exposure and snapshot drift
+  for listening ports, services, certificates and firewall rules. Findings
+  highlight non-loopback listeners on high-risk ports, expired certificates or
+  certificates expiring within 30 days, and any-source firewall allow rules for
+  high-risk or all ports. They are advisory, redacted and never execute changes.
+- Controlled block list: `POST /api/v1/network-security/blocklist` (operator)
+  proposes an IPv4/IPv6 address or CIDR (`/8` IPv4 or `/16` IPv6 minimum
+  prefix), `POST /blocklist/{rule_id}/approve|revoke` (admin only) transitions
+  it, and `GET /api/v1/network-security/blocklist` returns `effective_status`
+  including `expired`. The API returns `enforcement=requires_registered_action_job`;
+  the platform only records the approved list and never modifies host firewalls
+  directly. Actual blocking must use a registered Action and Job (with existing
+  risk/approval checks) after owner authorization.
+- Overview/dashboard: `GET /api/v1/network-security/overview` aggregates
+  events, block-list and exposure finding counts in scope, and
+  `/dashboard/network-security/` provides the network security page (manual
+  event entry, event triage actions, block-list propose/approve/revoke,
+  findings filters, exposure list with drift/detail views). It requires the
+  existing admin session login and does not accept or store an API token in the
+  page.
+
 ## Local development and tests
 
 ```bash
@@ -191,6 +238,7 @@ Dashboard routes are intentionally split per view:
 | `/dashboard/machines/{machine_id}/notes` | Paginated unreadable files and duplicate groups |
 | `/dashboard/machines/{machine_id}/history` | Paginated inventory history and snapshot diff |
 | `/dashboard/machines/{machine_id}/actions` | Paginated registered Actions |
+| `/dashboard/network-security/` | Network attack monitoring, exposure/findings, drift and controlled block list |
 | `/dashboard/users/` | Admin-only user management and platform audit |
 | `/dashboard/audit/` | Audit event query |
 

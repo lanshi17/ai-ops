@@ -11,5 +11,6 @@ Related: [目标架构](../02-target-architecture.md)、[契约目录](../03-con
 | notification-hub 集成 | `COMP-NOTIFICATION-APPROVAL` | 通知模板、callback adapter、回调测试 | 审批契约、已跟踪服务 |
 | 执行域 | `COMP-EXECUTION-RUNNERS` | Linux、Docker、Kubernetes Runner | Action 契约、权限清单 |
 | Incident Dashboard | `COMP-INCIDENT-DASHBOARD` | 只读故障中心、审批和审计视图 | Incident API |
+| Network security | `COMP-NETSEC` | 网络攻击事件接入、暴露面/漂移风险发现、受控封禁名单与 Dashboard 网络安全页 | Incident 契约、机器盘点 |
 
 每个组件文档都包含建议目录、依赖、接口、测试、证据和停止条件。实现前必须把未决选项写入 ADR，并在任务记录中声明实际写入范围。

@@ -18,6 +18,7 @@ CATALOG_SECTIONS = (
     "containers",
     "certificates",
     "dependencies",
+    "firewall_rules",
 )
 
 
@@ -37,6 +38,9 @@ def extract_catalog(report: dict[str, Any] | None) -> dict[str, list[Any]]:
         "containers": _list_field(source, "containers", "docker_containers"),
         "certificates": _list_field(source, "certificates", "tls_certificates"),
         "dependencies": _list_field(source, "dependencies", "service_dependencies"),
+        "firewall_rules": _list_field(
+            source, "firewall_rules", "network_firewall_rules"
+        ),
     }
 
 

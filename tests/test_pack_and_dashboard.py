@@ -266,6 +266,20 @@ def test_dashboard_assets_and_serving(client):
             "machine-action-pagination",
             'data-page="machine"',
         ),
+        "/dashboard/network-security/": (
+            "网络安全",
+            "network-kpi-status-value",
+            "network-event-form",
+            "network-event-rows",
+            "network-event-pagination",
+            "network-block-form",
+            "network-block-rows",
+            "network-finding-rows",
+            "network-exposure-rows",
+            "network-drift",
+            "network-exposure-detail",
+            'data-page="network-security"',
+        ),
         "/dashboard/users/": (
             "用户管理",
             "user-admin-panel",
@@ -368,6 +382,14 @@ def test_dashboard_assets_and_serving(client):
     assert "dsh-pi/permission-requests" in js_text
     assert "submitDshPiPermissionDecision" in js_text
     assert "submitDshPiPermissionMode" in js_text
+    assert "/api/v1/network-security/events" in js_text
+    assert "/api/v1/network-security/overview" in js_text
+    assert "/api/v1/network-security/blocklist/" in js_text
+    assert "/api/v1/network-security/machines/" in js_text
+    assert "network-event-rows" in js_text
+    assert "network-block-approve" in js_text
+    assert "network-exposure-drift" in js_text
+    assert "loadNetworkSecurity" in js_text
     assert "innerHTML" not in js_text
 
 

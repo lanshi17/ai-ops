@@ -861,6 +861,183 @@ class BreakGlassCreate(StrictModel):
         return as_utc(value)
 
 
+class NetworkSecurityEventCreate(StrictModel):
+    sensor: str = Field(min_length=1, max_length=64)
+    event_type: str = Field(min_length=1, max_length=128)
+    severity: str = Field(min_length=1, max_length=32)
+    src_ip: str | None = Field(default=None, max_length=64)
+    dst_ip: str | None = Field(default=None, max_length=64)
+    dst_port: int | None = Field(default=None, ge=1, le=65535)
+    protocol: str | None = Field(default=None, max_length=16)
+    action: str = Field(default="detected", min_length=1, max_length=32)
+    machine_id: str | None = Field(default=None, max_length=64)
+    target: str | None = Field(default=None, max_length=256)
+    rule_id: str | None = Field(default=None, max_length=128)
+    occurred_at: datetime | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+    external_id: str | None = Field(default=None, max_length=128)
+    create_incident: bool = True
+
+    @field_validator("sensor")
+    @classmethod
+    def validate_sensor(cls, value: str) -> str:
+        text = _strip_nonempty(value, "sensor").lower()
+        import re
+
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_.:-]{0,63}", text):
+            raise ValueError("sensor has invalid format")
+        return text
+
+    @field_validator("event_type", "target", "rule_id", "external_id")
+    @classmethod
+    def clean_text(cls, value: str | None, info: Any) -> str | None:
+        if value is None:
+            return None
+        text = value.strip()
+        return _strip_nonempty(text, info.field_name) if text else None
+
+    @field_validator("severity")
+    @classmethod
+    def validate_severity(cls, value: str) -> str:
+        text = value.strip().lower()
+        if text not in ALLOWED_SEVERITIES:
+            raise ValueError(f"severity must be one of {sorted(ALLOWED_SEVERITIES)}")
+        return text
+
+    @field_validator("src_ip", "dst_ip")
+    @classmethod
+    def validate_ip(cls, value: str | None, info: Any) -> str | None:
+        if value is None:
+            return None
+        text = value.strip()
+        if not text:
+            return None
+        import ipaddress
+
+        try:
+            return str(ipaddress.ip_address(text))
+        except ValueError as exc:
+            raise ValueError(f"{info.field_name} must be a valid IP address") from exc
+
+    @field_validator("protocol")
+    @classmethod
+    def validate_protocol(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = value.strip().lower()
+        if not text:
+            return None
+        import re
+
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_+.-]{0,15}", text):
+            raise ValueError("protocol has invalid format")
+        return text
+
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, value: str) -> str:
+        text = _strip_nonempty(value, "action").lower()
+        if text not in {"detected", "blocked", "allowed", "unknown"}:
+            raise ValueError("action must be one of detected, blocked, allowed, unknown")
+        return text
+
+    @field_validator("machine_id")
+    @classmethod
+    def validate_machine_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = value.strip().lower()
+        if not text:
+            return None
+        import re
+
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,63}", text):
+            raise ValueError("machine_id has invalid format")
+        return text
+
+    @field_validator("details")
+    @classmethod
+    def validate_details(cls, value: dict[str, Any]) -> dict[str, Any]:
+        try:
+            size = len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("details must be JSON-serializable") from exc
+        if size > 16384:
+            raise ValueError("details must not exceed 16 KiB")
+        return value
+
+    @field_validator("occurred_at")
+    @classmethod
+    def validate_occurred_at(cls, value: datetime | None) -> datetime | None:
+        return as_utc(value) if value is not None else None
+
+
+class NetworkSecurityEventStatusRequest(StrictModel):
+    status: str = Field(min_length=1, max_length=32)
+    note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("status")
+    @classmethod
+    def validate_status(cls, value: str) -> str:
+        text = value.strip().lower()
+        if text not in {"acknowledged", "mitigated", "closed", "false_positive"}:
+            raise ValueError(
+                "status must be one of acknowledged, mitigated, closed, false_positive"
+            )
+        return text
+
+    @field_validator("note")
+    @classmethod
+    def clean_note(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = value.strip()
+        return _strip_nonempty(text, "note") if text else None
+
+
+class NetworkBlockRuleCreate(StrictModel):
+    indicator: str = Field(min_length=1, max_length=64)
+    reason: str = Field(min_length=1, max_length=500)
+    expires_at: datetime | None = None
+    source_event_id: str | None = Field(default=None, max_length=80)
+
+    @field_validator("indicator")
+    @classmethod
+    def validate_indicator(cls, value: str) -> str:
+        text = _strip_nonempty(value, "indicator")
+        import ipaddress
+
+        try:
+            if "/" in text:
+                network = ipaddress.ip_network(text, strict=False)
+                canonical = str(network)
+            else:
+                canonical = str(ipaddress.ip_address(text))
+        except ValueError as exc:
+            raise ValueError("indicator must be a valid IPv4/IPv6 address or CIDR") from exc
+        if len(canonical) > 64:
+            raise ValueError("indicator is too long")
+        return canonical
+
+    @field_validator("reason")
+    @classmethod
+    def clean_reason(cls, value: str) -> str:
+        return _strip_nonempty(value, "reason")
+
+    @field_validator("source_event_id")
+    @classmethod
+    def clean_source_event_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = value.strip()
+        return _strip_nonempty(text, "source_event_id") if text else None
+
+    @field_validator("expires_at")
+    @classmethod
+    def clean_expires_at(cls, value: datetime | None) -> datetime | None:
+        return as_utc(value) if value is not None else None
+
+
 def parse_occurred_at(value: str | None) -> datetime:
     parsed = parse_datetime(value)
     return parsed or as_utc(datetime.now().astimezone())
