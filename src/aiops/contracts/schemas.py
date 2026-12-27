@@ -256,6 +256,38 @@ class TriageGuidanceRequest(StrictModel):
         return text
 
 
+class DshPiPermissionModeRequest(StrictModel):
+    permission_mode: Literal["read-only", "workspace-write", "danger-full-access"]
+
+
+class DshPiPermissionRequestCreate(StrictModel):
+    request_id: str | None = Field(default=None, max_length=80)
+    session_id: str | None = Field(default=None, max_length=128)
+    tool_name: str = Field(min_length=1, max_length=128)
+    call_id: str | None = Field(default=None, max_length=128)
+    reason: str | None = Field(default=None, max_length=2000)
+    ttl_seconds: int = Field(default=600, ge=5, le=86400)
+
+    @field_validator("request_id", "session_id", "call_id", "reason")
+    @classmethod
+    def clean_optional_text(cls, value: str | None, info: Any) -> str | None:
+        if value is None:
+            return None
+        text = value.strip()
+        if not text:
+            return None
+        return _reject_control_chars(text, info.field_name)
+
+    @field_validator("tool_name")
+    @classmethod
+    def clean_tool_name(cls, value: str) -> str:
+        return _strip_nonempty(value, "tool_name")
+
+
+class DshPiPermissionDecisionRequest(StrictModel):
+    decision: Literal["approved", "rejected", "cancelled"]
+
+
 class ExecutionReport(StrictModel):
     request_id: str = Field(min_length=1, max_length=128)
     action: str = Field(min_length=1, max_length=128)

@@ -16,6 +16,10 @@ from typing import Any, Callable, Iterator, Sequence
 from aiops.infrastructure.security import redact_text
 from aiops.infrastructure.integrations.ai.client import OpenClawError
 from aiops.infrastructure.integrations.ai.dsh_pi import _secret_env_key, build_dsh_pi_prompt
+from aiops.domain.dsh_pi import (
+    DEFAULT_DSH_PI_PERMISSION_MODE,
+    normalize_dsh_pi_permission_mode,
+)
 
 _ENV_LOCK = threading.Lock()
 _FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
@@ -260,6 +264,7 @@ class DshPiSdkClient:
         max_output_bytes: int = 65536,
         allowed_actions: Sequence[str] | None = None,
         action_catalog: Sequence[dict[str, Any]] | None = None,
+        permission_mode: str = "danger-full-access",
         harness_factory: Callable[[Any], Any] | None = None,
     ) -> None:
         self.dsh_home = dsh_home
@@ -284,13 +289,43 @@ class DshPiSdkClient:
         self.max_output_bytes = int(max_output_bytes)
         self.allowed_actions = list(allowed_actions or ())
         self.action_catalog = list(action_catalog or ())
+        self.permission_mode = normalize_dsh_pi_permission_mode(
+            permission_mode, default="danger-full-access"
+        )
         self._harness_factory = harness_factory
         self._harness: Any | None = None
         self._harness_route: tuple[str, str] | None = None
+        self._configured_permission_key: tuple[Any, ...] | None = None
+        self._harness_key: tuple[Any, ...] | None = None
+        self._approval_handler: Callable[[dict[str, Any]], str] | None = None
+        self._request_stop = threading.Event()
+        self._request_thread: threading.Thread | None = None
         self._lock = threading.Lock()
         self.last_route: tuple[str, str] | None = None
         self.last_fallback_used = False
         self.last_usage: dict[str, int] | None = None
+
+    def configure_permission(
+        self,
+        *,
+        incident_id: str,
+        permission_mode: str | None = None,
+        approval_handler: Callable[[dict[str, Any]], str] | None = None,
+    ) -> None:
+        """Configure the per-incident permission mode and one-shot approval handler."""
+
+        self.permission_mode = normalize_dsh_pi_permission_mode(
+            permission_mode,
+            default=DEFAULT_DSH_PI_PERMISSION_MODE,
+        )
+        self._approval_handler = approval_handler
+        self._configured_permission_key = (
+            incident_id,
+            self.permission_mode,
+            approval_handler,
+        )
+        if self._harness is not None:
+            self._reset_harness()
 
     def _build_harness(self) -> Any:
         if not self.dsh_home:
@@ -300,6 +335,7 @@ class DshPiSdkClient:
         if self._harness_factory is not None:
             return self._harness_factory(self)
         sdk_env = _sdk_env_overrides()
+        sdk_env["DSH_PERMISSION_MODE"] = self.permission_mode
         requirement_error = _sdk_runtime_requirement_error(self.dsh_bin, sdk_env)
         if requirement_error:
             raise OpenClawError(
@@ -328,31 +364,103 @@ class DshPiSdkClient:
                 patches=self.patches,
                 dsh_home=self.dsh_home,
                 env=sdk_env,
+                approval_requests=bool(self._approval_handler),
                 initialize_timeout_seconds=self.initialize_timeout_seconds,
                 request_timeout_seconds=self.timeout_seconds,
                 shutdown_timeout_seconds=1.0,
             )
             harness.start()
+        if self._approval_handler is not None:
+            self._start_request_handler(harness)
         return harness
+
+    @staticmethod
+    def _handle_runtime_request(
+        request: Any,
+        handler: Callable[[dict[str, Any]], str],
+    ) -> dict[str, Any] | None:
+        method = getattr(request, "method", "")
+        if method != "approval/request":
+            return None
+        payload = getattr(request, "payload", {})
+        try:
+            outcome = handler(payload if isinstance(payload, dict) else {})
+        except Exception:  # noqa: BLE001 - fail closed on handler errors
+            outcome = "rejected"
+        if outcome not in {"allowed-once", "rejected", "cancelled"}:
+            outcome = "rejected"
+        return {"outcome": outcome}
+
+    def _start_request_handler(self, harness: Any) -> None:
+        client = getattr(harness, "client", None)
+        if client is None or not callable(getattr(client, "next_request", None)):
+            return
+        handler = self._approval_handler
+        if handler is None:
+            return
+        stop = threading.Event()
+        self._request_stop = stop
+
+        def loop() -> None:
+            while not stop.is_set():
+                try:
+                    request = client.next_request()
+                except Exception:  # noqa: BLE001 - runtime closed
+                    return
+                method = getattr(request, "method", "")
+                if method == "approval/request":
+                    response = self._handle_runtime_request(request, handler)
+                    try:
+                        client.respond(getattr(request, "id", None), response)
+                    except Exception:  # noqa: BLE001
+                        return
+                else:
+                    try:
+                        client.respond_error(
+                            getattr(request, "id", None),
+                            code=-32601,
+                            message="Unsupported client request",
+                        )
+                    except Exception:  # noqa: BLE001
+                        return
+
+        thread = threading.Thread(
+            target=loop, name="aiops-dsh-sdk-requests", daemon=True
+        )
+        self._request_thread = thread
+        thread.start()
 
     def _ensure_harness(self) -> Any:
         route = (self.provider, self.model)
-        if self._harness is not None and self._harness_route != route:
+        harness_key = (
+            route,
+            self._configured_permission_key,
+            self.permission_mode,
+            self._approval_handler,
+        )
+        if self._harness is not None and self._harness_key != harness_key:
             self._reset_harness()
         if self._harness is None:
             self._harness = self._build_harness()
             self._harness_route = route
+            self._harness_key = harness_key
         return self._harness
 
     def _reset_harness(self) -> None:
         harness = self._harness
+        thread = self._request_thread
+        self._request_stop.set()
         self._harness = None
         self._harness_route = None
+        self._harness_key = None
+        self._request_thread = None
         if harness is not None:
             try:
                 harness.close()
             except Exception:
                 pass
+        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+            thread.join(timeout=0.5)
 
     def close(self) -> None:
         with self._lock:

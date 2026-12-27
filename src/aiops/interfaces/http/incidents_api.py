@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from aiops.domain.errors import ApiError
 from aiops.application.identity import Principal
-from aiops.contracts.schemas import AckRequest, ApprovalCreateRequest, ApproveRequest, BindNotificationActionRequest, ExecutionReport, HealthCheckReport, IncidentCreate, RejectRequest, ResolveRequest, TriageGuidanceRequest, TransitionRequest
+from aiops.contracts.schemas import AckRequest, ApprovalCreateRequest, ApproveRequest, BindNotificationActionRequest, DshPiPermissionDecisionRequest, DshPiPermissionModeRequest, DshPiPermissionRequestCreate, ExecutionReport, HealthCheckReport, IncidentCreate, RejectRequest, ResolveRequest, TriageGuidanceRequest, TransitionRequest
 from aiops.application.services.service import IncidentService
 from aiops.infrastructure.persistence.models import FeishuMessageReceipt
 from aiops.infrastructure.security import utcnow
@@ -230,6 +230,88 @@ def build_incidents_router(
     ) -> dict[str, Any]:
         _get_scoped_incident(principal, api, incident_id)
         return api.get_approvals(incident_id)
+
+    @router.patch("/api/v1/incidents/{incident_id}/dsh-pi/permission-mode")
+    def set_dsh_pi_permission_mode(
+        incident_id: str,
+        payload: DshPiPermissionModeRequest,
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        api: IncidentService = Depends(get_service),
+    ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
+        return api.set_dsh_pi_permission_mode(
+            incident_id,
+            payload.permission_mode,
+            actor=principal.username,
+            request_id=_request_id(request),
+        )
+
+    @router.get("/api/v1/incidents/{incident_id}/dsh-pi/permission-requests")
+    def list_dsh_pi_permission_requests(
+        incident_id: str,
+        status: str | None = Query(default=None),
+        limit: int = Query(default=50, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        api: IncidentService = Depends(get_service),
+    ) -> dict[str, Any]:
+        _get_scoped_incident(principal, api, incident_id)
+        return api.list_dsh_pi_permission_requests(
+            incident_id, status=status, limit=limit, offset=offset
+        )
+
+    @router.get(
+        "/api/v1/incidents/{incident_id}/dsh-pi/permission-requests/{request_id}"
+    )
+    def get_dsh_pi_permission_request(
+        incident_id: str,
+        request_id: str,
+        principal: Principal = Depends(authenticate),
+        api: IncidentService = Depends(get_service),
+    ) -> dict[str, Any]:
+        _get_scoped_incident(principal, api, incident_id)
+        return api.get_dsh_pi_permission_request(incident_id, request_id)
+
+    @router.post("/api/v1/incidents/{incident_id}/dsh-pi/permission-requests")
+    def create_dsh_pi_permission_request(
+        incident_id: str,
+        payload: DshPiPermissionRequestCreate,
+        principal: Principal = Depends(authenticate),
+        api: IncidentService = Depends(get_service),
+    ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
+        return api.create_dsh_pi_permission_request(
+            incident_id,
+            request_id=payload.request_id,
+            session_id=payload.session_id,
+            tool_name=payload.tool_name,
+            call_id=payload.call_id,
+            reason=payload.reason,
+            ttl_seconds=payload.ttl_seconds,
+            actor=principal.username,
+        )
+
+    @router.post(
+        "/api/v1/incidents/{incident_id}/dsh-pi/permission-requests/{request_id}/decision"
+    )
+    def decide_dsh_pi_permission_request(
+        incident_id: str,
+        request_id: str,
+        payload: DshPiPermissionDecisionRequest,
+        principal: Principal = Depends(authenticate),
+        api: IncidentService = Depends(get_service),
+    ) -> dict[str, Any]:
+        require_role(principal, "operator")
+        _get_scoped_incident(principal, api, incident_id)
+        return api.decide_dsh_pi_permission_request(
+            incident_id,
+            request_id,
+            decision=payload.decision,
+            actor=principal.username,
+        )
 
     # ---------------------------------------------------------------- workflow/service endpoints
 

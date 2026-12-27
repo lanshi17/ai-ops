@@ -6,7 +6,7 @@ and idempotent so repeated deployment runs are safe.
 
 ## Baseline
 
-- `0001_initial.sql` … `0012_outbox_events.sql` are the current baseline.
+- `0001_initial.sql` … `0013_dsh_pi_permissions.sql` are the current baseline.
 - Table/column/index definitions must stay in sync with the SQLAlchemy models;
   `tests/test_migration_baseline.py` checks numbering, transaction wrappers,
   table coverage, and outbox schema/indexes.

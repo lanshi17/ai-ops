@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from aiops.application.services.common import hashlib, logging, secrets, uuid, datetime, timedelta, Any, httpx, func, select, update, IntegrityError, Session, ActionRegistry, build_default_registry, PolicyResult, review_ai_output, CallbackEnvelope, Settings, ApiError, JobService, MachineService, Metrics, CallbackDelivery, IdempotencyRecord, Incident, IncidentApproval, IncidentEvent, Job, Machine, MaintenanceWindow, match_runbook_rule, load_runbook_rules, safe_rule_error, validate_runbook_action, AckRequest, ApprovalCreateRequest, ApproveRequest, BindNotificationActionRequest, ExecutionReport, HealthCheckReport, IncidentCreate, RejectRequest, ResolveRequest, TriageGuidanceRequest, TransitionRequest, as_utc, canonical_json, isoformat_z, normalize_params_hash, params_hash, redact_data, redact_text, utcnow, AI_ANALYZING, AWAITING_HUMAN, CLOSED, ESCALATED, FAILED, RECEIVED, REMEDIATING, SUPPRESSED, VERIFYING, is_terminal, validate_transition, UNBOUND_PARAMS_HASH, DEFAULT_APPROVAL_TTL, ACTIVE_INCIDENT_STATUSES, logger, STAGE_BY_STATUS, _json_safe
+from aiops.domain.dsh_pi import DEFAULT_DSH_PI_PERMISSION_MODE, normalize_dsh_pi_permission_mode
 from aiops.infrastructure.persistence.outbox import append_outbox
 
 
@@ -76,6 +77,9 @@ class IncidentServiceBase:
             "alert": incident.alert,
             "triage_guidance": incident.triage_guidance,
             "ai_diagnosis": incident.ai_diagnosis,
+            "dsh_pi_permission_mode": normalize_dsh_pi_permission_mode(
+                incident.dsh_pi_permission_mode
+            ),
             "resolution": incident.resolution,
             "occurred_at": isoformat_z(incident.occurred_at),
             "created_at": isoformat_z(incident.created_at),

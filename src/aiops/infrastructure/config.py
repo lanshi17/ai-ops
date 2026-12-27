@@ -141,6 +141,9 @@ class Settings:
     dsh_pi_reasoning_effort: str | None = None
     dsh_pi_max_tokens: int | None = None
     dsh_pi_patches: tuple[str, ...] = ()
+    dsh_pi_permission_mode: str = "workspace-write"
+    dsh_pi_permission_timeout_seconds: float = 300.0
+    dsh_pi_permission_poll_seconds: float = 1.0
     api_base_url: str = "http://127.0.0.1:8080"
     triage_poll_interval_seconds: float = 15.0
     triage_max_age_seconds: int = 3600
@@ -324,6 +327,18 @@ class Settings:
                 _env_int("AIOPS_DSH_PI_MAX_TOKENS", 0) or None
             ),
             dsh_pi_patches=_env_tuple("AIOPS_DSH_PI_PATCHES", ()),
+            dsh_pi_permission_mode=(
+                os.environ.get("AIOPS_DSH_PI_PERMISSION_MODE", "workspace-write")
+                or "workspace-write"
+            ),
+            dsh_pi_permission_timeout_seconds=max(
+                1.0,
+                _env_float("AIOPS_DSH_PI_PERMISSION_TIMEOUT_SECONDS", 300.0),
+            ),
+            dsh_pi_permission_poll_seconds=max(
+                0.05,
+                _env_float("AIOPS_DSH_PI_PERMISSION_POLL_SECONDS", 1.0),
+            ),
             api_base_url=(
                 os.environ.get("AIOPS_TRIAGE_API_URL")
                 or os.environ.get("AIOPS_API_URL")

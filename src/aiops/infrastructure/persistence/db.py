@@ -85,3 +85,10 @@ def ensure_sqlite_compatibility(engine: Engine) -> None:
             connection.execute(
                 text("ALTER TABLE incidents ADD COLUMN triage_guidance JSON")
             )
+    if "dsh_pi_permission_mode" not in columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "ALTER TABLE incidents ADD COLUMN dsh_pi_permission_mode VARCHAR(32)"
+                )
+            )

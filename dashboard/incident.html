@@ -59,6 +59,27 @@
               <div id="approvals" class="approvals"></div>
             </section>
 
+            <section id="dsh-pi-permission-section" class="detail-subsection" aria-labelledby="dsh-pi-permission-title">
+              <h2 id="dsh-pi-permission-title" class="section-title">dsh-pi 权限与授权</h2>
+              <form id="dsh-pi-permission-mode-form" class="filters" aria-label="切换 dsh-pi 权限模式">
+                <label class="field field-wide">权限模式
+                  <select id="dsh-pi-permission-mode">
+                    <option value="workspace-write">workspace-write（工作区可写，越权需批准）</option>
+                    <option value="read-only">read-only（只读）</option>
+                    <option value="danger-full-access">danger-full-access（完全访问）</option>
+                  </select>
+                </label>
+                <div class="filter-actions">
+                  <button id="save-dsh-pi-permission-mode" type="submit" class="secondary">切换权限模式</button>
+                </div>
+              </form>
+              <p id="dsh-pi-permission-mode-hint" class="panel-caption">切换后对下一次 dsh-pi 诊断生效。</p>
+              <p id="dsh-pi-permission-message" class="status-message" role="status"></p>
+              <h3 id="dsh-pi-permission-requests-title">dsh-pi 权限请求</h3>
+              <div id="dsh-pi-permissions" class="approvals"></div>
+              <div id="dsh-pi-permissions-pagination" class="pagination"></div>
+            </section>
+
             <section id="handling-section" class="detail-subsection" aria-labelledby="handling-title">
               <h2 id="handling-title" class="section-title">人工处置与继续排查</h2>
               <p id="handling-hint" class="panel-caption"></p>

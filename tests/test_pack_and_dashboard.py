@@ -206,6 +206,10 @@ def test_dashboard_assets_and_serving(client):
             "ai-diagnosis",
             "resolution",
             "detail-message",
+            "dsh-pi-permission-mode-form",
+            "dsh-pi-permission-mode",
+            "dsh-pi-permissions",
+            "dsh-pi-permissions-pagination",
             'data-page="incident"',
         ),
         "/dashboard/machines/": (
@@ -360,6 +364,10 @@ def test_dashboard_assets_and_serving(client):
     assert "renderOverview" in js_text
     assert "overview-kpi-machines" in js_text
     assert "agent-machine-rows" in js_text
+    assert "dsh-pi/permission-mode" in js_text
+    assert "dsh-pi/permission-requests" in js_text
+    assert "submitDshPiPermissionDecision" in js_text
+    assert "submitDshPiPermissionMode" in js_text
     assert "innerHTML" not in js_text
 
 

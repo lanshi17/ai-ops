@@ -656,6 +656,20 @@
     superseded: "已失效（被提示词替代）"
   };
 
+  var DSH_PI_PERMISSION_LABELS = {
+    "read-only": "read-only（只读）",
+    "workspace-write": "workspace-write（工作区可写，越权需批准）",
+    "danger-full-access": "danger-full-access（完全访问）"
+  };
+
+  var DSH_PI_PERMISSION_STATUS_LABELS = {
+    pending: "待批准",
+    approved: "已批准（单次）",
+    rejected: "已拒绝",
+    cancelled: "已取消",
+    expired: "已过期"
+  };
+
   var EVENT_LABELS = {
     operator_guidance: "用户提示词",
     ai_diagnosis_received: "Agent 诊断回应",
@@ -669,7 +683,10 @@
     recovery_workflow_requested: "恢复工作流请求",
     notification_action_bound: "通知动作绑定审批",
     health_check_passed: "健康检查通过",
-    health_check_failed: "健康检查失败"
+    health_check_failed: "健康检查失败",
+    dsh_pi_permission_mode_changed: "dsh-pi 权限模式切换",
+    dsh_pi_permission_requested: "dsh-pi 权限请求",
+    dsh_pi_permission_decided: "dsh-pi 权限决策"
   };
 
   function asObject(value) {
@@ -1332,6 +1349,159 @@
     }
   }
 
+  function renderDshPiPermissionMode(incident) {
+    var select = byId("dsh-pi-permission-mode");
+    var button = byId("save-dsh-pi-permission-mode");
+    var hint = byId("dsh-pi-permission-mode-hint");
+    if (!select) return;
+    var mode = incident.dsh_pi_permission_mode || "workspace-write";
+    if (!DSH_PI_PERMISSION_LABELS[mode]) mode = "workspace-write";
+    select.value = mode;
+    var mutable = incidentMutable(incident);
+    select.disabled = !mutable;
+    if (button) button.disabled = !mutable;
+    if (hint) {
+      hint.textContent = mutable
+        ? "当前：" + (DSH_PI_PERMISSION_LABELS[mode] || mode) +
+          "。切换后对下一次 dsh-pi 诊断生效；workspace-write/read-only 下的权限请求可在下方批准一次或拒绝。"
+        : "Incident 已处于终态，不能切换 dsh-pi 权限模式。";
+    }
+  }
+
+  function renderDshPiPermissions(data) {
+    var container = byId("dsh-pi-permissions");
+    if (!container) return;
+    clearChildren(container);
+    var pager = pagerFor("dshPiPermissions", 20);
+    var items = Array.isArray(data && data.items) ? data.items : [];
+    pager.total = Number(data && data.total ? data.total : items.length);
+    renderPager("dsh-pi-permissions-pagination", pager, loadDshPiPermissions);
+    if (items.length === 0) {
+      container.appendChild(element("p", "暂无 dsh-pi 权限请求。", "empty-state"));
+      return;
+    }
+    var incident = state.currentIncident;
+    var mutable = incidentMutable(incident);
+    items.forEach(function (item) {
+      if (!item) return;
+      var status = String(item.status || "pending");
+      var expiry = Date.parse(item.expires_at || "");
+      var expired = status === "pending" && Number.isFinite(expiry) && expiry <= Date.now();
+      var displayStatus = expired ? "expired" : status;
+      var card = element("article", undefined, "approval-card dsh-pi-permission-card " + normalizeClass(displayStatus));
+      card.dataset.dshPiPermissionId = item.request_id || "";
+      card.dataset.status = displayStatus;
+      var heading = element("div", undefined, "approval-heading");
+      heading.appendChild(element("span", "工具权限", "approval-kicker"));
+      heading.appendChild(element("strong", item.tool_name || "unknown", "approval-action"));
+      card.appendChild(heading);
+      var badges = element("div", undefined, "approval-badges");
+      badges.appendChild(element(
+        "span",
+        "状态：" + (DSH_PI_PERMISSION_STATUS_LABELS[displayStatus] || displayStatus),
+        "badge decision-" + normalizeClass(displayStatus)
+      ));
+      card.appendChild(badges);
+      if (item.reason) card.appendChild(element("div", "原因: " + item.reason, "meta"));
+      card.appendChild(element("div", "Session: " + (item.session_id || "-"), "meta"));
+      card.appendChild(element("div", "Call ID: " + (item.call_id || "-"), "meta"));
+      card.appendChild(element("div", "请求时间: " + formatTime(item.created_at), "meta"));
+      card.appendChild(element("div", "过期时间: " + formatTime(item.expires_at), "meta"));
+      if (item.decided_at) {
+        card.appendChild(element("div", "决定时间: " + formatTime(item.decided_at), "meta"));
+      }
+      if (item.operator) card.appendChild(element("div", "处理人: " + item.operator, "meta"));
+      if (status === "pending" && !expired) {
+        if (!mutable) {
+          card.appendChild(element("div", "Incident 已终态，不能处理权限请求。", "meta"));
+          container.appendChild(card);
+          return;
+        }
+        var actions = element("div", undefined, "actions");
+        var approveButton = element("button", "批准一次", "approval-approve");
+        approveButton.type = "button";
+        approveButton.addEventListener("click", function () {
+          submitDshPiPermissionDecision(item.request_id, "approved");
+        });
+        var rejectButton = element("button", "拒绝", "danger approval-reject");
+        rejectButton.type = "button";
+        rejectButton.addEventListener("click", function () {
+          submitDshPiPermissionDecision(item.request_id, "rejected");
+        });
+        actions.appendChild(approveButton);
+        actions.appendChild(rejectButton);
+        card.appendChild(actions);
+      }
+      container.appendChild(card);
+    });
+  }
+
+  function loadDshPiPermissions() {
+    if (!state.incidentId) return Promise.resolve();
+    var pager = pagerFor("dshPiPermissions", 20);
+    return apiRequest(
+      "/api/v1/incidents/" + encodeURIComponent(state.incidentId) +
+      "/dsh-pi/permission-requests?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
+      renderDshPiPermissions(data);
+    }).catch(function (error) {
+      var container = byId("dsh-pi-permissions");
+      if (container) {
+        clearChildren(container);
+        container.appendChild(element("p", "dsh-pi 权限请求加载失败: " + error.message, "empty-state"));
+      }
+    });
+  }
+
+  function submitDshPiPermissionMode(event) {
+    event.preventDefault();
+    if (!state.currentIncident || !incidentMutable(state.currentIncident)) {
+      setNodeMessage(byId("dsh-pi-permission-message"), "Incident 已处于终态，不能切换权限模式。");
+      return;
+    }
+    var select = byId("dsh-pi-permission-mode");
+    if (!select) return;
+    setNodeMessage(byId("dsh-pi-permission-message"), "正在切换权限模式...");
+    apiRequest(
+      "/api/v1/incidents/" + encodeURIComponent(state.incidentId) + "/dsh-pi/permission-mode",
+      { method: "PATCH", body: { permission_mode: select.value } }
+    ).then(function () {
+      return loadIncidentPage().then(function () {
+        setNodeMessage(
+          byId("dsh-pi-permission-message"),
+          "dsh-pi 权限模式已切换为 " + select.value + "，对下一次诊断生效。"
+        );
+      });
+    }).catch(function (error) {
+      setNodeMessage(byId("dsh-pi-permission-message"), "切换权限模式失败: " + error.message);
+    });
+  }
+
+  function submitDshPiPermissionDecision(requestId, decision) {
+    if (!requestId) return;
+    if (!state.currentIncident || !incidentMutable(state.currentIncident)) {
+      setNodeMessage(byId("dsh-pi-permission-message"), "Incident 已处于终态，不能处理权限请求。");
+      return;
+    }
+    var actionText = decision === "approved" ? "批准一次" : "拒绝";
+    setNodeMessage(byId("dsh-pi-permission-message"), "正在提交权限决策（" + actionText + "）...");
+    apiRequest(
+      "/api/v1/incidents/" + encodeURIComponent(state.incidentId) +
+      "/dsh-pi/permission-requests/" + encodeURIComponent(requestId) + "/decision",
+      { method: "POST", body: { decision: decision } }
+    ).then(function () {
+      return loadIncidentPage().then(function () {
+        setNodeMessage(
+          byId("dsh-pi-permission-message"),
+          "dsh-pi 权限请求已处理：" + actionText + "。"
+        );
+      });
+    }).catch(function (error) {
+      setNodeMessage(byId("dsh-pi-permission-message"), "权限决策提交失败: " + error.message);
+    });
+  }
+
   function renderDiagnosis(incident, events, approvals, view) {
     var container = byId("diagnosis-readable");
     if (!container) return;
@@ -1536,6 +1706,18 @@
       if (typeof output.passed === "boolean") {
         details.push("健康检查：" + (output.passed ? "通过" : "失败"));
       }
+    } else if (type === "dsh_pi_permission_mode_changed") {
+      if (output.permission_mode) {
+        details.push("权限模式：" + (input.previous_mode || "-") + " → " + output.permission_mode);
+      }
+    } else if (type === "dsh_pi_permission_requested") {
+      if (input.tool_name) details.push("工具：" + input.tool_name);
+      if (output.reason) details.push("原因：" + output.reason);
+      if (output.expires_at) details.push("过期时间：" + formatTime(output.expires_at));
+    } else if (type === "dsh_pi_permission_decided") {
+      if (input.tool_name) details.push("工具：" + input.tool_name);
+      if (output.status) details.push("结果：" + (DSH_PI_PERMISSION_STATUS_LABELS[output.status] || output.status));
+      if (output.operator) details.push("处理人：" + output.operator);
     }
     return { label: label, details: details };
   }
@@ -1570,7 +1752,7 @@
     });
   }
 
-  function renderIncidentDetail(incident, events, approvals, jobLogs) {
+  function renderIncidentDetail(incident, events, approvals, jobLogs, permissions) {
     var eventList = Array.isArray(events) ? events : [];
     var approvalList = Array.isArray(approvals) ? approvals : [];
     var view = deriveIncidentView(incident, eventList, approvalList);
@@ -1610,6 +1792,8 @@
     renderNextStep(incident, view);
     renderIncidentActions(incident);
     renderApprovals(incident, approvalList, view);
+    renderDshPiPermissionMode(incident);
+    renderDshPiPermissions(permissions || { items: [], total: 0 });
     renderDiagnosis(incident, eventList, approvalList, view);
     renderHandlingForms(incident, eventList, view);
     renderTimeline(incident, eventList, view);
@@ -1647,13 +1831,25 @@
       return Promise.resolve();
     }
     setMessage("加载中...", "detail-message");
+    var permissionPager = pagerFor("dshPiPermissions", 20);
     return Promise.all([
       apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId)),
       apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId) + "/timeline"),
       apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId) + "/approvals"),
-      apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId) + "/job-logs")
+      apiRequest("/api/v1/incidents/" + encodeURIComponent(incidentId) + "/job-logs"),
+      apiRequest(
+        "/api/v1/incidents/" + encodeURIComponent(incidentId) +
+        "/dsh-pi/permission-requests?limit=" + encodeURIComponent(String(permissionPager.limit)) +
+        "&offset=" + encodeURIComponent(String(permissionPager.offset))
+      )
     ]).then(function (results) {
-      renderIncidentDetail(results[0], results[1].events || [], results[2].approvals || [], results[3].items || []);
+      renderIncidentDetail(
+        results[0],
+        results[1].events || [],
+        results[2].approvals || [],
+        results[3].items || [],
+        results[4] || { items: [], total: 0 }
+      );
       setNodeMessage(byId("detail-message"), "");
     }).catch(function (error) {
       setMessage("读取 Incident 详情失败: " + error.message, "detail-message");
@@ -1825,6 +2021,10 @@
     byId("guidance-form").addEventListener("submit", submitGuidanceForm);
     byId("ack-form").addEventListener("submit", submitAckForm);
     byId("close-form").addEventListener("submit", submitManualCloseForm);
+    var permissionModeForm = byId("dsh-pi-permission-mode-form");
+    if (permissionModeForm) {
+      permissionModeForm.addEventListener("submit", submitDshPiPermissionMode);
+    }
     var guidanceJump = byId("next-step-guidance-button");
     if (guidanceJump) guidanceJump.addEventListener("click", focusGuidanceInput);
     var approvalJump = byId("next-step-approval-button");

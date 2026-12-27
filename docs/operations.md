@@ -87,6 +87,8 @@ evidence.
 | `AIOPS_DSH_PI_TIMEOUT_SECONDS` / `AIOPS_DSH_PI_MAX_OUTPUT_BYTES` | Local dsh-pi AI agent | Bounded subprocess timeout (default 120s) and output size (65536) |
 | `AIOPS_DSH_PI_BACKEND` | Host auto-triage worker | `sdk` (DeepSeek Harness Python SDK) or `cli` fallback; default `cli` |
 | `AIOPS_DSH_PI_DSH_BIN` / `AIOPS_DSH_PI_PROFILE` | SDK auto-triage worker | Path to a dsh-pi build exposing `dsh-pi sdk` / `--profile sdk`; profile defaults to `sdk` |
+| `AIOPS_DSH_PI_PERMISSION_MODE` | SDK auto-triage worker | Fallback dsh-pi permission mode when an Incident has no explicit mode: `read-only`, `workspace-write` (default) or `danger-full-access`; Dashboard can switch it per Incident |
+| `AIOPS_DSH_PI_PERMISSION_TIMEOUT_SECONDS` / `AIOPS_DSH_PI_PERMISSION_POLL_SECONDS` | SDK auto-triage worker | Wait/poll bounds for Dashboard approval of dsh-pi `approval/request` permissions (defaults 300s / 1s) |
 | `AIOPS_DSH_PI_DSH_HOME` | SDK auto-triage worker | Explicit writable home required by the Python SDK handshake; dsh-pi still owns its private data directory for sessions/credentials |
 | `AIOPS_DSH_PI_PROVIDER` / `AIOPS_DSH_PI_MODEL` | SDK auto-triage worker | Provider/model route, e.g. `opencode-go` / `deepseek-v4.1-flash` matching the configured dsh-pi profile |
 | `AIOPS_DSH_PI_FALLBACK_MODELS` | SDK auto-triage worker | Optional comma-separated `provider:model` fallback routes tried in order on model exhaustion/upstream error/timeout; each output still passes local schema, policy and approval |
@@ -984,7 +986,14 @@ both the Bun and Node installation directories (as in
 `deploy/triage-worker.env.example`); the unified `deploy/entrypoint.sh` triage
 role also prepends `$HOME/.bun/bin` or `$BUN_INSTALL/bin` when present, and the
 SDK client adds Bun's standard `$HOME/.bun/bin` directory to the subprocess
-`PATH` before startup. For a persistent Docker worker, build
+`PATH` before startup. Each Incident exposes a `dsh_pi_permission_mode`
+selector in the Dashboard (`read-only`, `workspace-write` or
+`danger-full-access`); the worker reads it for the next dsh-pi diagnosis. When
+the selected mode makes dsh-pi request tool permission, the worker creates a
+pending permission request and waits up to
+`AIOPS_DSH_PI_PERMISSION_TIMEOUT_SECONDS` while the Dashboard shows
+one-shot **批准一次 / 拒绝** controls. Decisions are scoped to the Incident,
+operator-authenticated and recorded on its timeline. For a persistent Docker worker, build
 `deploy/triage-worker.Dockerfile` (it copies Node into the Python image and
 installs `.[triage]`), mount the dsh-pi checkout and its data directory, and
 run with `--user "$(id -u):$(id -g)"` matching the mounted dsh-pi data owner

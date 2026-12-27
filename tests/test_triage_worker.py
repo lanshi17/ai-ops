@@ -1035,6 +1035,93 @@ def test_dsh_pi_sdk_preflight_reports_missing_bun(tmp_path, monkeypatch):
     assert "commandcode" not in exc_info.value.message
 
 
+def test_dsh_pi_permission_approval_poll_and_fail_closed(tmp_path):
+    settings = make_settings(
+        tmp_path,
+        dsh_pi_permission_timeout_seconds=1.0,
+        dsh_pi_permission_poll_seconds=0.05,
+    )
+
+    class ApprovalApi:
+        def __init__(self, decisions):
+            self.decisions = list(decisions)
+            self.created = []
+            self.cancelled = []
+
+        def create_dsh_pi_permission_request(self, incident_id, **kwargs):
+            self.created.append((incident_id, kwargs))
+            return {"request_id": "perm-test", "status": "pending"}
+
+        def get_dsh_pi_permission_request(self, incident_id, request_id):
+            decision = self.decisions.pop(0) if self.decisions else "pending"
+            return {"request_id": request_id, "status": decision}
+
+        def decide_dsh_pi_permission_request(self, incident_id, request_id, *, decision):
+            self.cancelled.append((incident_id, request_id, decision))
+            return {"request_id": request_id, "status": decision}
+
+    worker = TriageWorker.__new__(TriageWorker)
+    worker.settings = settings
+    worker.api = ApprovalApi(["pending", "approved"])
+    outcome = worker._handle_dsh_pi_permission(
+        "INC-2026-PERM1",
+        {"toolName": "bash", "sessionId": "s1", "callId": "c1", "reason": "check"},
+    )
+    assert outcome == "allowed-once"
+    assert worker.api.created[0][0] == "INC-2026-PERM1"
+    assert worker.api.created[0][1]["tool_name"] == "bash"
+
+    worker.api = ApprovalApi(["rejected"])
+    assert worker._handle_dsh_pi_permission(
+        "INC-2026-PERM2", {"toolName": "write"}
+    ) == "rejected"
+
+    worker.api = ApprovalApi([])
+    assert worker._handle_dsh_pi_permission(
+        "INC-2026-PERM3", {"toolName": "bash"}
+    ) == "cancelled"
+    assert worker.api.cancelled[0][2] == "cancelled"
+
+    worker.api = FakeIncidentApi.__new__(FakeIncidentApi)
+    assert worker._handle_dsh_pi_permission(
+        "INC-2026-PERM4", {"toolName": "bash"}
+    ) == "rejected"
+
+
+def test_dsh_pi_sdk_approval_request_handling_and_permission_configuration():
+    request = SimpleNamespace(
+        method="approval/request", payload={"toolName": "bash", "reason": "check"}
+    )
+    assert DshPiSdkClient._handle_runtime_request(
+        request, lambda _payload: "allowed-once"
+    ) == {"outcome": "allowed-once"}
+    assert DshPiSdkClient._handle_runtime_request(
+        request, lambda _payload: "unexpected"
+    ) == {"outcome": "rejected"}
+    assert DshPiSdkClient._handle_runtime_request(
+        request, lambda _payload: (_ for _ in ()).throw(RuntimeError("boom"))
+    ) == {"outcome": "rejected"}
+    assert DshPiSdkClient._handle_runtime_request(
+        SimpleNamespace(method="other", payload={}), lambda _payload: "allowed-once"
+    ) is None
+
+    client = DshPiSdkClient(dsh_home="/tmp/dsh-home")
+    handler = lambda _payload: "allowed-once"
+    client.configure_permission(
+        incident_id="INC-2026-PERM5",
+        permission_mode="read-only",
+        approval_handler=handler,
+    )
+    assert client.permission_mode == "read-only"
+    assert client._approval_handler is handler
+    client.configure_permission(
+        incident_id="INC-2026-PERM5",
+        permission_mode="not-a-mode",
+        approval_handler=handler,
+    )
+    assert client.permission_mode == "workspace-write"
+
+
 def test_parse_model_routes_and_env_config(monkeypatch):
     assert parse_model_routes(
         [

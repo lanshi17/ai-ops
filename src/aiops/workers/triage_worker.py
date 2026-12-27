@@ -10,6 +10,7 @@ import signal
 import sqlite3
 import sys
 import threading
+import time
 import uuid
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -139,6 +140,52 @@ class IncidentApiClient:
         data = self._request("GET", f"/api/v1/incidents/{incident_id}/approvals")
         items = data.get("approvals")
         return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+
+    def create_dsh_pi_permission_request(
+        self,
+        incident_id: str,
+        *,
+        session_id: str | None,
+        tool_name: str,
+        call_id: str | None,
+        reason: str | None,
+        ttl_seconds: int = 600,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "tool_name": tool_name,
+            "ttl_seconds": int(ttl_seconds),
+        }
+        if session_id:
+            body["session_id"] = session_id
+        if call_id:
+            body["call_id"] = call_id
+        if reason:
+            body["reason"] = reason
+        return self._request(
+            "POST",
+            f"/api/v1/incidents/{incident_id}/dsh-pi/permission-requests",
+            body=body,
+        )
+
+    def get_dsh_pi_permission_request(
+        self, incident_id: str, request_id: str
+    ) -> dict[str, Any]:
+        return self._request(
+            "GET",
+            f"/api/v1/incidents/{incident_id}/dsh-pi/permission-requests/{request_id}",
+        )
+
+    def decide_dsh_pi_permission_request(
+        self, incident_id: str, request_id: str, *, decision: str
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            (
+                f"/api/v1/incidents/{incident_id}/dsh-pi/"
+                f"permission-requests/{request_id}/decision"
+            ),
+            body={"decision": decision},
+        )
 
     def transition(
         self,
@@ -591,6 +638,7 @@ def _build_dsh_client(settings: Settings, registry: ActionRegistry) -> Any:
             max_output_bytes=settings.dsh_pi_max_output_bytes,
             allowed_actions=registry.names(),
             action_catalog=registry.describe(),
+            permission_mode=settings.dsh_pi_permission_mode,
         )
     if backend != "cli":
         raise ValueError("AIOPS_DSH_PI_BACKEND must be 'sdk' or 'cli'")
@@ -1311,6 +1359,20 @@ class TriageWorker:
             else ""
         )
         context = build_incident_context(incident)
+        permission_mode = str(
+            incident.get("dsh_pi_permission_mode")
+            or self.settings.dsh_pi_permission_mode
+            or "workspace-write"
+        )
+        configure_permission = getattr(self.dsh_client, "configure_permission", None)
+        if callable(configure_permission):
+            configure_permission(
+                incident_id=incident_id,
+                permission_mode=permission_mode,
+                approval_handler=lambda payload, current_incident=incident_id: (
+                    self._handle_dsh_pi_permission(current_incident, payload)
+                ),
+            )
         trusted_diagnostic = context.get("diagnostic_context")
         trusted_diagnostic = (
             dict(trusted_diagnostic) if isinstance(trusted_diagnostic, dict) else {}
@@ -1486,6 +1548,72 @@ class TriageWorker:
             reason=f"dsh-pi 诊断后的状态不可自动处理: {next_status}",
             summary=summary,
         )
+
+    def _handle_dsh_pi_permission(
+        self, incident_id: str, payload: dict[str, Any]
+    ) -> str:
+        """Create a pending permission request and block until the UI decides."""
+
+        create = getattr(self.api, "create_dsh_pi_permission_request", None)
+        get_request = getattr(self.api, "get_dsh_pi_permission_request", None)
+        if not callable(create) or not callable(get_request):
+            logger.warning(
+                "dsh-pi permission approval API is unavailable; rejecting request"
+            )
+            return "rejected"
+        tool_name = str(payload.get("toolName") or payload.get("tool_name") or "unknown")
+        session_id = payload.get("sessionId") or payload.get("session_id")
+        call_id = payload.get("callId") or payload.get("call_id")
+        reason = payload.get("reason")
+        timeout_seconds = max(
+            1.0, float(self.settings.dsh_pi_permission_timeout_seconds)
+        )
+        poll_seconds = max(
+            0.05, float(self.settings.dsh_pi_permission_poll_seconds)
+        )
+        try:
+            current = create(
+                incident_id,
+                session_id=str(session_id) if session_id else None,
+                tool_name=tool_name,
+                call_id=str(call_id) if call_id else None,
+                reason=str(reason) if reason else None,
+                ttl_seconds=int(max(5, timeout_seconds)),
+            )
+        except Exception as exc:  # noqa: BLE001 - fail closed if request cannot be surfaced
+            logger.warning(
+                "dsh-pi permission request creation failed: %s",
+                type(exc).__name__,
+            )
+            return "rejected"
+        request_id = str(current.get("request_id") or "")
+        if not request_id:
+            return "rejected"
+        deadline = time.monotonic() + timeout_seconds
+        while True:
+            status = str(current.get("status") or "pending")
+            if status == "approved":
+                return "allowed-once"
+            if status == "rejected":
+                return "rejected"
+            if status in {"expired", "cancelled"}:
+                return "cancelled"
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                decide = getattr(
+                    self.api, "decide_dsh_pi_permission_request", None
+                )
+                if callable(decide):
+                    try:
+                        decide(incident_id, request_id, decision="cancelled")
+                    except Exception:  # noqa: BLE001 - best effort cancellation
+                        pass
+                return "cancelled"
+            time.sleep(min(poll_seconds, remaining))
+            try:
+                current = get_request(incident_id, request_id)
+            except Exception:  # noqa: BLE001 - fail closed on API errors
+                return "cancelled"
 
     def _execute_auto_remediation(self, state: dict[str, Any], summary: dict[str, Any]) -> None:
         self._enqueue_remediation_job(
