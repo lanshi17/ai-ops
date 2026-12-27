@@ -20,83 +20,72 @@
         <div class="content-stack">
           <section id="forbidden-panel" class="panel hidden">
             <h1 class="page-title">无访问权限</h1>
-            <p>用户管理仅对管理员会话开放。</p>
+            <p>用户概览仅对管理员会话开放。</p>
             <p><a class="back-link" href="/dashboard/incidents/">返回故障事件中心</a></p>
           </section>
 
-          <section id="user-admin-panel" class="panel" aria-labelledby="user-admin-title">
+          <section id="user-entry-panel" class="panel" aria-labelledby="user-entry-title">
             <div class="panel-heading">
               <div>
-                <h1 id="user-admin-title" class="page-title">用户管理</h1>
-                <p class="panel-caption">仅管理员可见：创建/更新用户、设置角色与机器范围。</p>
+                <h1 id="user-entry-title" class="page-title">用户管理</h1>
+                <p class="panel-caption">用户概览：账号、角色、启用状态与访问凭据统计；创建、编辑及平台审计请进入用户管理明细。</p>
               </div>
+              <button id="refresh-users-summary" type="button" class="secondary">刷新概览</button>
             </div>
-            <p id="user-admin-summary" class="status-message" role="status"></p>
 
-            <section class="form-section" aria-labelledby="user-create-title">
-              <h2 id="user-create-title" class="section-title">创建用户</h2>
-              <form id="user-create-form" class="filters" aria-label="创建用户">
-                <label class="field">用户名 <input id="user-username" type="text" placeholder="lab-operator"></label>
-                <label class="field">显示名 <input id="user-display-name" type="text"></label>
-                <label class="field">角色
-                  <select id="user-role">
-                    <option value="viewer">viewer</option>
-                    <option value="operator">operator</option>
-                    <option value="admin">admin</option>
-                  </select>
-                </label>
-                <label class="field field-wide">机器范围 <input id="user-machine-scope" type="text" placeholder="lanshi-dev, lab（留空=全部）"></label>
-                <label class="field checkbox-field"><input id="user-active" type="checkbox" checked> 启用</label>
-                <div class="filter-actions">
-                  <button type="submit">创建用户</button>
-                </div>
-              </form>
+            <p id="users-summary-message" class="status-message" role="status">加载中...</p>
+
+            <div class="overview-kpi-grid">
+              <article class="overview-kpi-card">
+                <span class="mini-label">用户总数</span>
+                <strong id="users-kpi-total-value" class="overview-kpi-value">-</strong>
+                <span id="users-kpi-total-sub" class="overview-kpi-sub">启用 / 停用</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">启用用户</span>
+                <strong id="users-kpi-active-value" class="overview-kpi-value">-</strong>
+                <span id="users-kpi-active-sub" class="overview-kpi-sub">启用 / 总用户</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">管理员</span>
+                <strong id="users-kpi-admin-value" class="overview-kpi-value">-</strong>
+                <span id="users-kpi-admin-sub" class="overview-kpi-sub">operator / viewer</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">有效访问凭据</span>
+                <strong id="users-kpi-credential-value" class="overview-kpi-value">-</strong>
+                <span id="users-kpi-credential-sub" class="overview-kpi-sub">总数 / 过期 / 吊销</span>
+              </article>
+            </div>
+
+            <div class="overview-grid">
+              <section class="overview-card" aria-labelledby="users-chart-roles-title">
+                <h2 id="users-chart-roles-title" class="section-title">角色分布</h2>
+                <p class="overview-card-caption">按 admin / operator / viewer 统计用户数量。</p>
+                <div id="users-chart-roles" class="overview-bar-list"></div>
+              </section>
+              <section class="overview-card" aria-labelledby="users-chart-active-title">
+                <h2 id="users-chart-active-title" class="section-title">启用状态与机器范围</h2>
+                <p class="overview-card-caption">启用/停用用户及是否配置机器范围。</p>
+                <div id="users-chart-active" class="overview-bar-list"></div>
+              </section>
+            </div>
+
+            <section class="overview-card overview-card-spaced" aria-labelledby="users-chart-credentials-title">
+              <h2 id="users-chart-credentials-title" class="section-title">访问凭据状态</h2>
+              <p class="overview-card-caption">汇总有效、过期与已吊销的访问凭据数量。</p>
+              <div id="users-chart-credentials" class="overview-bar-list"></div>
             </section>
-            <p id="user-admin-message" class="status-message" role="status"></p>
 
-            <div class="table-wrap">
-              <table class="data-table">
-                <caption class="sr-only">用户列表</caption>
-                <thead>
-                  <tr>
-                    <th>用户名</th>
-                    <th>显示名</th>
-                    <th>角色</th>
-                    <th>机器范围</th>
-                    <th>启用</th>
-                    <th>操作</th>
-                  </tr>
-                </thead>
-                <tbody id="user-rows"></tbody>
-              </table>
-            </div>
-            <div id="user-pagination" class="pagination"></div>
-
-            <section id="platform-audit-panel" class="detail-subsection" aria-labelledby="platform-audit-title">
-              <div class="section-toolbar">
-                <h2 id="platform-audit-title" class="section-title">平台管理审计</h2>
-                <div class="section-toolbar-actions">
-                  <span id="platform-audit-total" class="status-message" role="status"></span>
-                  <button id="platform-audit-refresh" type="button" class="secondary">刷新审计</button>
-                </div>
+            <section class="overview-card overview-card-spaced" aria-labelledby="users-nav-title">
+              <h2 id="users-nav-title" class="section-title">详细入口</h2>
+              <p class="overview-card-caption">入口页只展示关键指标与图表，进入子路径管理用户与查看平台审计。</p>
+              <div class="module-nav-grid">
+                <a class="module-nav-card" id="users-manage-link" href="/dashboard/users/manage/">
+                  <strong>用户管理明细</strong>
+                  <span>创建/更新用户、设置角色与机器范围，并查看平台管理审计记录。</span>
+                </a>
               </div>
-              <div class="table-wrap">
-                <table class="data-table platform-audit-table">
-                  <caption class="sr-only">平台管理审计</caption>
-                  <thead>
-                    <tr>
-                      <th>时间</th>
-                      <th>操作者</th>
-                      <th>角色</th>
-                      <th>动作</th>
-                      <th>资源</th>
-                      <th>请求 ID</th>
-                    </tr>
-                  </thead>
-                  <tbody id="platform-audit-rows"></tbody>
-                </table>
-              </div>
-              <div id="platform-audit-pagination" class="pagination"></div>
             </section>
           </section>
         </div>

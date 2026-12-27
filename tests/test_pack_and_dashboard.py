@@ -171,11 +171,22 @@ def test_dashboard_assets_and_serving(client):
         ),
         "/dashboard/incidents/": (
             "故障事件中心",
+            "incidents-summary-message",
+            "incidents-kpi-total-value",
+            "incidents-chart-status",
+            "incidents-chart-severity",
+            "incidents-chart-trend",
+            "incidents-chart-services",
+            "incidents-detail-link",
+            'data-page="incidents"',
+        ),
+        "/dashboard/incidents/list/": (
+            "故障事件列表",
             "incident-rows",
             "filter-machine",
             "status-message",
             "pagination",
-            'data-page="incidents"',
+            'data-page="incidents-list"',
         ),
         "/dashboard/incidents/INC-2026-TEST": (
             "Incident 详情",
@@ -214,10 +225,21 @@ def test_dashboard_assets_and_serving(client):
         ),
         "/dashboard/machines/": (
             "机器中心",
+            "machines-summary-message",
+            "machines-kpi-total-value",
+            "machines-kpi-online-value",
+            "machines-chart-status",
+            "machines-chart-environment",
+            "machines-chart-health",
+            "machines-detail-link",
+            'data-page="machines"',
+        ),
+        "/dashboard/machines/list/": (
+            "机器列表与注册",
             "machine-rows",
             "machine-form",
             "refresh-machines",
-            'data-page="machines"',
+            'data-page="machines-list"',
         ),
         "/dashboard/machines/ui-host": (
             "机器详情",
@@ -269,19 +291,62 @@ def test_dashboard_assets_and_serving(client):
         "/dashboard/network-security/": (
             "网络安全",
             "network-kpi-status-value",
+            "network-chart-event-status",
+            "network-chart-event-severity",
+            "network-chart-event-trend",
+            "network-chart-finding-kind",
+            "network-chart-finding-severity",
+            "network-chart-top-sources",
+            "network-chart-top-event-types",
+            "network-chart-block-status",
+            "network-events-link",
+            "network-blocklist-link",
+            "network-exposure-link",
+            'data-page="network-security"',
+        ),
+        "/dashboard/network-security/events/": (
+            "网络攻击事件监控",
             "network-event-form",
             "network-event-rows",
             "network-event-pagination",
+            "network-event-filters",
+            "refresh-network-events",
+            'data-page="network-security-events"',
+        ),
+        "/dashboard/network-security/blocklist/": (
+            "预防封禁名单",
             "network-block-form",
             "network-block-rows",
+            "network-block-pagination",
+            "network-block-message",
+            "refresh-network-blocklist",
+            'data-page="network-security-blocklist"',
+        ),
+        "/dashboard/network-security/exposure/": (
+            "暴露面与风险发现",
+            "network-finding-filters",
             "network-finding-rows",
+            "network-finding-pagination",
             "network-exposure-rows",
+            "network-exposure-pagination",
             "network-drift",
             "network-exposure-detail",
-            'data-page="network-security"',
+            "refresh-network-exposure",
+            'data-page="network-security-exposure"',
         ),
         "/dashboard/users/": (
             "用户管理",
+            "user-entry-panel",
+            "users-summary-message",
+            "users-kpi-total-value",
+            "users-chart-roles",
+            "users-chart-active",
+            "users-chart-credentials",
+            "users-manage-link",
+            'data-page="users"',
+        ),
+        "/dashboard/users/manage/": (
+            "用户管理明细",
             "user-admin-panel",
             "user-admin-summary",
             "user-create-form",
@@ -289,14 +354,26 @@ def test_dashboard_assets_and_serving(client):
             "platform-audit-panel",
             "platform-audit-rows",
             "platform-audit-refresh",
-            'data-page="users"',
+            'data-page="users-manage"',
         ),
         "/dashboard/audit/": (
             "审计查询",
+            "audit-summary-message",
+            "audit-kpi-total-value",
+            "audit-chart-stage",
+            "audit-chart-event-type",
+            "audit-chart-trend",
+            "audit-chart-operator",
+            "audit-events-link",
+            'data-page="audit"',
+        ),
+        "/dashboard/audit/events/": (
+            "审计事件明细",
             "audit-form",
             "audit-rows",
             "audit-message",
-            'data-page="audit"',
+            "audit-pagination",
+            'data-page="audit-events"',
         ),
     }
     for path, expected_items in pages.items():
@@ -390,6 +467,18 @@ def test_dashboard_assets_and_serving(client):
     assert "network-block-approve" in js_text
     assert "network-exposure-drift" in js_text
     assert "loadNetworkSecurity" in js_text
+    assert "/api/v1/dashboard/incidents/summary" in js_text
+    assert "/api/v1/dashboard/machines/summary" in js_text
+    assert "/api/v1/dashboard/users/summary" in js_text
+    assert "/api/v1/dashboard/audit/summary" in js_text
+    assert "initIncidentsEntryPage" in js_text
+    assert "initMachinesEntryPage" in js_text
+    assert "initUsersEntryPage" in js_text
+    assert "initAuditEntryPage" in js_text
+    assert "initNetworkSecurityEntryPage" in js_text
+    assert "initNetworkSecurityEventsPage" in js_text
+    assert "initNetworkSecurityBlocklistPage" in js_text
+    assert "initNetworkSecurityExposurePage" in js_text
     assert "innerHTML" not in js_text
 
 

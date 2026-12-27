@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>暴露面与风险发现 · Unified AIOps</title>
+  <link rel="stylesheet" href="/dashboard/styles.css">
+</head>
+<body data-page="network-security-exposure">
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <div id="auth-loading" class="auth-loading" role="status">正在验证管理员会话…</div>
+  <div id="login-view" class="login-view hidden"></div>
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar" aria-label="主导航"></aside>
+    <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
+    <div class="app-main">
+      <header id="topbar" class="topbar"></header>
+      <main id="main-content" tabindex="-1">
+        <div class="content-stack">
+          <nav class="page-toolbar" aria-label="返回导航">
+            <a class="back-link" href="/dashboard/network-security/">← 返回网络安全概览</a>
+          </nav>
+          <section class="panel" aria-labelledby="network-exposure-title">
+            <div class="panel-heading">
+              <div>
+                <h1 id="network-exposure-title" class="page-title">暴露面与风险发现</h1>
+                <p class="panel-caption">基于机器最近盘点计算网络暴露风险发现、机器暴露面、网络漂移与暴露明细；发现仅为只读建议。</p>
+              </div>
+              <button id="refresh-network-exposure" type="button" class="secondary">刷新暴露面</button>
+            </div>
+            <p id="network-security-message" class="status-message" role="status">加载中...</p>
+
+            <section class="form-section" aria-labelledby="network-finding-title">
+              <h2 id="network-finding-title" class="section-title">网络暴露风险发现</h2>
+              <form id="network-finding-filters" class="filters" aria-label="筛选暴露风险">
+                <label class="field">严重度
+                  <select id="network-finding-filter-severity">
+                    <option value="">全部</option>
+                    <option value="critical">critical</option>
+                    <option value="high">high</option>
+                    <option value="medium">medium</option>
+                    <option value="low">low</option>
+                    <option value="info">info</option>
+                  </select>
+                </label>
+                <div class="filter-actions">
+                  <button type="submit" class="secondary">查询发现</button>
+                </div>
+              </form>
+              <p id="network-finding-total" class="status-message" role="status"></p>
+              <div class="table-wrap">
+                <table class="data-table wide-table">
+                  <caption class="sr-only">网络暴露风险发现</caption>
+                  <thead>
+                    <tr>
+                      <th>严重度</th>
+                      <th>类型</th>
+                      <th>机器</th>
+                      <th>标题</th>
+                      <th>建议</th>
+                      <th>Key</th>
+                    </tr>
+                  </thead>
+                  <tbody id="network-finding-rows"></tbody>
+                </table>
+              </div>
+              <div id="network-finding-pagination" class="pagination"></div>
+            </section>
+
+            <section class="form-section" aria-labelledby="network-exposure-list-title">
+              <h2 id="network-exposure-list-title" class="section-title">机器网络暴露面</h2>
+              <p id="network-exposure-total" class="status-message" role="status"></p>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">机器网络暴露面</caption>
+                  <thead>
+                    <tr>
+                      <th>机器</th>
+                      <th>地址</th>
+                      <th>盘点时间</th>
+                      <th>监听端口</th>
+                      <th>服务</th>
+                      <th>证书</th>
+                      <th>防火墙规则</th>
+                      <th>风险发现</th>
+                      <th>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="network-exposure-rows"></tbody>
+                </table>
+              </div>
+              <div id="network-exposure-pagination" class="pagination"></div>
+              <div class="raw-block" aria-labelledby="network-drift-title">
+                <h2 id="network-drift-title" class="section-title">网络漂移</h2>
+                <p id="network-drift-message" class="status-message" role="status">选择机器查看漂移</p>
+                <pre id="network-drift" class="network-output">-</pre>
+              </div>
+              <div class="raw-block" aria-labelledby="network-exposure-detail-title">
+                <h2 id="network-exposure-detail-title" class="section-title">暴露面明细</h2>
+                <p id="network-exposure-detail-message" class="status-message" role="status">选择机器查看暴露明细</p>
+                <pre id="network-exposure-detail" class="network-output">-</pre>
+              </div>
+            </section>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/dashboard/app.js"></script>
+</body>
+</html>

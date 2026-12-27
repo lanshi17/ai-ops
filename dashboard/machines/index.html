@@ -22,74 +22,65 @@
             <div class="panel-heading">
               <div>
                 <h1 id="machine-center-title" class="page-title">机器中心</h1>
-                <p class="panel-caption">统一管理本机与 SSH 机器、启停状态和最近盘点摘要；点击机器进入详情查看脚本、日志与差异。</p>
+                <p class="panel-caption">机器概览：在线状态、盘点与 Runtime 健康度及环境分布；机器列表、注册与详情请进入子路径。</p>
               </div>
-              <button id="refresh-machines" type="button" class="secondary">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M20 11a8 8 0 0 0-14.7-4.3L4 8"/><path d="M4 4v4h4"/>
-                  <path d="M4 13a8 8 0 0 0 14.7 4.3L20 16"/><path d="M20 20v-4h-4"/>
-                </svg>
-                刷新机器
-              </button>
+              <button id="refresh-machines-summary" type="button" class="secondary">刷新概览</button>
             </div>
 
-            <p id="machine-message" class="status-message" role="status"></p>
-            <div class="table-wrap">
-              <table class="data-table machine-table">
-                <caption class="sr-only">机器列表</caption>
-                <thead>
-                  <tr>
-                    <th>Machine ID</th>
-                    <th>名称</th>
-                    <th>传输</th>
-                    <th>环境</th>
-                    <th>状态</th>
-                    <th>最近心跳</th>
-                    <th>盘点</th>
-                  </tr>
-                </thead>
-                <tbody id="machine-rows"></tbody>
-              </table>
-            </div>
-            <div id="machine-pagination" class="pagination"></div>
+            <p id="machines-summary-message" class="status-message" role="status">加载中...</p>
 
-            <details class="disclosure">
-              <summary>
-                <span class="disclosure-title">
-                  <span class="disclosure-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 5v14"/><path d="M5 12h14"/>
-                    </svg>
-                  </span>
-                  <span>注册新机器</span>
-                </span>
-                <span class="disclosure-hint">登记本机或 SSH 主机、标签与清单路径</span>
-                <span class="disclosure-chevron" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m7 9 5 5 5-5"/>
-                  </svg>
-                </span>
-              </summary>
-              <form id="machine-form" class="filters disclosure-body">
-                <label class="field">Machine ID <input id="machine-id" type="text" placeholder="host-a"></label>
-                <label class="field">名称 <input id="machine-name" type="text"></label>
-                <label class="field field-wide">地址 <input id="machine-address" type="text" placeholder="localhost 或主机名"></label>
-                <label class="field">传输
-                  <select id="machine-transport">
-                    <option value="local">local</option>
-                    <option value="ssh">ssh</option>
-                  </select>
-                </label>
-                <label class="field">环境 <input id="machine-environment" type="text" value="production"></label>
-                <label class="field">标签 <input id="machine-tags" type="text" placeholder="逗号分隔"></label>
-                <label class="field">SSH User <input id="machine-ssh-user" type="text"></label>
-                <label class="field">SSH Key Env <input id="machine-ssh-key-env" type="text" placeholder="AIOPS_SSH_KEY_HOST_A"></label>
-                <label class="field field-wide">清单路径 <input id="machine-manifest" type="text" placeholder="registry 路由使用"></label>
-                <div class="filter-actions">
-                  <button id="register-machine" type="submit">注册机器</button>
-                </div>
-              </form>
-            </details>
+            <div class="overview-kpi-grid">
+              <article class="overview-kpi-card">
+                <span class="mini-label">已登记机器</span>
+                <strong id="machines-kpi-total-value" class="overview-kpi-value">-</strong>
+                <span id="machines-kpi-total-sub" class="overview-kpi-sub">启用 / 禁用</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">在线机器</span>
+                <strong id="machines-kpi-online-value" class="overview-kpi-value">-</strong>
+                <span id="machines-kpi-online-sub" class="overview-kpi-sub">离线 / 未心跳</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">盘点一致</span>
+                <strong id="machines-kpi-inventory-value" class="overview-kpi-value">-</strong>
+                <span id="machines-kpi-inventory-sub" class="overview-kpi-sub">需关注 / 未上报</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">Runtime 一致</span>
+                <strong id="machines-kpi-runtime-value" class="overview-kpi-value">-</strong>
+                <span id="machines-kpi-runtime-sub" class="overview-kpi-sub">异常 / 未知 / 凭据发现</span>
+              </article>
+            </div>
+
+            <div class="overview-grid">
+              <section class="overview-card" aria-labelledby="machines-chart-status-title">
+                <h2 id="machines-chart-status-title" class="section-title">机器状态分布</h2>
+                <p class="overview-card-caption">在线、离线、已登记未心跳与禁用机器数量。</p>
+                <div id="machines-chart-status" class="overview-bar-list"></div>
+              </section>
+              <section class="overview-card" aria-labelledby="machines-chart-environment-title">
+                <h2 id="machines-chart-environment-title" class="section-title">环境分布</h2>
+                <p class="overview-card-caption">按运行环境统计机器数量。</p>
+                <div id="machines-chart-environment" class="overview-bar-list"></div>
+              </section>
+            </div>
+
+            <section class="overview-card overview-card-spaced" aria-labelledby="machines-chart-health-title">
+              <h2 id="machines-chart-health-title" class="section-title">盘点与 Runtime 健康度</h2>
+              <p class="overview-card-caption">汇总盘点一致性、Runtime 审计覆盖与脱敏凭据发现。</p>
+              <div id="machines-chart-health" class="overview-bar-list"></div>
+            </section>
+
+            <section class="overview-card overview-card-spaced" aria-labelledby="machines-nav-title">
+              <h2 id="machines-nav-title" class="section-title">详细入口</h2>
+              <p class="overview-card-caption">入口页只展示关键指标与图表，进入子路径查看机器列表、注册表单与单机详情。</p>
+              <div class="module-nav-grid">
+                <a class="module-nav-card" id="machines-detail-link" href="/dashboard/machines/list/">
+                  <strong>机器列表与注册</strong>
+                  <span>查看启停状态、最近心跳、盘点摘要，注册本机/SSH 机器并进入机器详情。</span>
+                </a>
+              </div>
+            </section>
           </section>
         </div>
       </main>

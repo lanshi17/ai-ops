@@ -1,0 +1,78 @@
+schema_version: 1
+id: CHANGE-053
+task: TASK-053
+owner: dsh-pi
+affected_entities:
+- MOD-DASHBOARD
+- COMP-INCIDENT-DASHBOARD
+- MOD-NETSEC
+- MOD-INCIDENT
+- SPEC-001
+- TASK-053
+write_scope:
+- SPEC.md
+- README.md
+- docs/operations.md
+- docs/plans/TASK-053-module-dashboard-entries.md
+- docs/plans/implementation/04-components/dashboard.md
+- dashboard/app.js
+- dashboard/styles.css
+- dashboard/incidents/index.html
+- dashboard/incidents/list/index.html
+- dashboard/machines/index.html
+- dashboard/machines/list/index.html
+- dashboard/users/index.html
+- dashboard/users/manage/index.html
+- dashboard/audit/index.html
+- dashboard/audit/events/index.html
+- dashboard/network-security/index.html
+- dashboard/network-security/events/index.html
+- dashboard/network-security/blocklist/index.html
+- dashboard/network-security/exposure/index.html
+- src/aiops/application/overview.py
+- src/aiops/application/network_security.py
+- src/aiops/interfaces/http/ops_api.py
+- src/aiops/interfaces/http/api.py
+- tests/test_dashboard_modules.py
+- tests/test_pack_and_dashboard.py
+- tests/test_dashboard_browser.py
+- tests/test_network_security.py
+- engineering/tasks/TASK-053.yaml
+- engineering/tasks/TASK-053.json
+- engineering/changesets/CHANGE-053.yaml
+- engineering/changesets/CHANGE-053.json
+- engineering/changesets/CHANGE-053.baseline.json
+- engineering/evidence/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: ADR-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

@@ -7,7 +7,7 @@ import ipaddress
 import json
 import secrets
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from pydantic import ValidationError
@@ -1627,9 +1627,14 @@ class NetworkSecurityService:
         active_critical = 0
         active_high = 0
         latest_occurred: datetime | None = None
+        source_counts: Counter[str] = Counter()
+        type_counts: Counter[str] = Counter()
         for event in events:
             by_status[event.status] = by_status.get(event.status, 0) + 1
             by_severity[event.severity] = by_severity.get(event.severity, 0) + 1
+            if event.src_ip:
+                source_counts[event.src_ip] += 1
+            type_counts[event.event_type] += 1
             if event.status in ACTIVE_EVENT_STATUSES:
                 active += 1
                 if event.severity in {"critical", "high"}:
@@ -1641,6 +1646,19 @@ class NetworkSecurityService:
             occurred = as_utc(event.occurred_at)
             if latest_occurred is None or occurred > latest_occurred:
                 latest_occurred = occurred
+        start_date = (now - timedelta(days=6)).date()
+        trend_dates = [
+            (start_date + timedelta(days=offset)).isoformat() for offset in range(7)
+        ]
+        trend_counts: Counter[str] = Counter()
+        for event in events:
+            day = as_utc(event.occurred_at).date().isoformat()
+            if day in trend_dates:
+                trend_counts[day] += 1
+        event_trend = [
+            {"date": day, "count": int(trend_counts.get(day, 0))}
+            for day in trend_dates
+        ]
 
         block_rules = self.session.scalars(select(NetworkBlockRule)).all()
         block_counts = {status: 0 for status in BLOCK_STATUSES}
@@ -1701,6 +1719,15 @@ class NetworkSecurityService:
                 "by_status": by_status,
                 "by_severity": by_severity,
                 "latest_occurred_at": isoformat_z(latest_occurred),
+                "trend": event_trend,
+                "top_sources": [
+                    {"label": label, "count": count}
+                    for label, count in source_counts.most_common(5)
+                ],
+                "top_event_types": [
+                    {"label": label, "count": count}
+                    for label, count in type_counts.most_common(5)
+                ],
             },
             "blocklist": {
                 "total": len(block_rules),

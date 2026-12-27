@@ -357,8 +357,8 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             page.click("#login-submit")
             page.wait_for_url("**/dashboard/incidents/", timeout=15000)
             page.wait_for_function(
-                "document.querySelector('#status-message').textContent.includes('共 1 条 Incident')"
-                " && document.querySelectorAll('#incident-rows tr').length === 1",
+                "document.querySelector('#incidents-summary-message').textContent.includes('已更新')"
+                " && document.querySelector('#incidents-chart-status').textContent.includes('RECEIVED')",
                 timeout=10000,
             )
             cookies = context.cookies()
@@ -371,10 +371,17 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 "() => ({local: Object.keys(localStorage), session: Object.keys(sessionStorage)})"
             )
             assert storage == {"local": [], "session": []}
-            # The list page is a dedicated route, not a mega-page.
             assert page.locator("#machine-rows").count() == 0
+            assert page.locator("#incident-rows").count() == 0
             assert page.locator('#nav-user-admin').is_visible()
             assert page.locator('a[data-nav="machines"]').is_visible()
+            page.click("#incidents-detail-link")
+            page.wait_for_url("**/dashboard/incidents/list/", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#status-message').textContent.includes('共 1 条 Incident')"
+                " && document.querySelectorAll('#incident-rows tr').length === 1",
+                timeout=10000,
+            )
 
             page.click('a[data-nav="overview"]')
             page.wait_for_url("**/dashboard/overview/", timeout=10000)
@@ -388,6 +395,14 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             assert page.locator("#overview-trend .overview-trend-day").count() == 7
             page.click('a[data-nav="machines"]')
             page.wait_for_url("**/dashboard/machines/", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#machines-summary-message').textContent.includes('已更新')"
+                " && document.querySelector('#machines-kpi-total-value').textContent !== '-'",
+                timeout=10000,
+            )
+            assert page.locator("#machine-rows").count() == 0
+            page.click("#machines-detail-link")
+            page.wait_for_url("**/dashboard/machines/list/", timeout=10000)
             page.wait_for_function(
                 "document.querySelectorAll('#machine-rows tr').length === 1"
                 " && document.querySelector('#machine-rows').textContent.includes('ui-host')",
@@ -480,6 +495,12 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             page.click('a[data-nav="incidents"]')
             page.wait_for_url("**/dashboard/incidents/", timeout=10000)
             page.wait_for_function(
+                "document.querySelector('#incidents-summary-message').textContent.includes('已更新')",
+                timeout=10000,
+            )
+            page.click("#incidents-detail-link")
+            page.wait_for_url("**/dashboard/incidents/list/", timeout=10000)
+            page.wait_for_function(
                 "document.querySelectorAll('#incident-rows tr').length === 1",
                 timeout=10000,
             )
@@ -540,6 +561,15 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
 
             page.goto(base + "/dashboard/users/")
             page.wait_for_function(
+                "document.querySelector('#user-entry-panel') && "
+                "!document.querySelector('#user-entry-panel').classList.contains('hidden') && "
+                "document.querySelector('#users-kpi-total-value').textContent !== '-'",
+                timeout=10000,
+            )
+            assert page.locator("#user-rows").count() == 0
+            page.click("#users-manage-link")
+            page.wait_for_url("**/dashboard/users/manage/", timeout=10000)
+            page.wait_for_function(
                 "document.querySelector('#user-admin-panel') && "
                 "!document.querySelector('#user-admin-panel').classList.contains('hidden')"
                 " && document.querySelectorAll('#user-rows tr').length >= 2"
@@ -579,6 +609,14 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             page.screenshot(path=str(screenshot_users), full_page=True)
 
             page.goto(base + "/dashboard/audit/")
+            page.wait_for_function(
+                "document.querySelector('#audit-summary-message').textContent.includes('已更新')"
+                " && document.querySelector('#audit-chart-stage').textContent.length > 0",
+                timeout=10000,
+            )
+            assert page.locator("#audit-rows").count() == 0
+            page.click("#audit-events-link")
+            page.wait_for_url("**/dashboard/audit/events/", timeout=10000)
             page.wait_for_function(
                 "document.querySelector('#audit-rows') && "
                 "document.querySelector('#audit-message').textContent.length > 0",

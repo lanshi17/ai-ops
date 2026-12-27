@@ -57,6 +57,55 @@ def build_operations_router(
             started_at=getattr(request.app.state, "started_at", None),
         ).build(machine_scope=_machine_scope(principal))
 
+    @router.get("/api/v1/dashboard/incidents/summary")
+    def dashboard_incidents_summary(
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        return DashboardOverviewService(
+            session,
+            request.app.state.settings,
+            started_at=getattr(request.app.state, "started_at", None),
+        ).incidents_summary(machine_scope=_machine_scope(principal))
+
+    @router.get("/api/v1/dashboard/machines/summary")
+    def dashboard_machines_summary(
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        return DashboardOverviewService(
+            session,
+            request.app.state.settings,
+            started_at=getattr(request.app.state, "started_at", None),
+        ).machines_summary(machine_scope=_machine_scope(principal))
+
+    @router.get("/api/v1/dashboard/users/summary")
+    def dashboard_users_summary(
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        require_role(principal, "admin")
+        return DashboardOverviewService(
+            session,
+            request.app.state.settings,
+            started_at=getattr(request.app.state, "started_at", None),
+        ).users_summary()
+
+    @router.get("/api/v1/dashboard/audit/summary")
+    def dashboard_audit_summary(
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        return DashboardOverviewService(
+            session,
+            request.app.state.settings,
+            started_at=getattr(request.app.state, "started_at", None),
+        ).audit_summary(machine_scope=_machine_scope(principal))
+
     # ---------------------------------------------------------------- jobs
 
     @router.post("/api/v1/jobs")

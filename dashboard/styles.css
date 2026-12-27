@@ -2609,6 +2609,49 @@ main {
   word-break: break-word;
 }
 
+.module-entry-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.module-nav-grid {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.module-nav-card {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-100);
+  border-radius: 12px;
+  background: var(--n-150);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.module-nav-card:hover {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: var(--shadow-light);
+}
+
+.module-nav-card strong {
+  color: var(--n-950);
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 600;
+}
+
+.module-nav-card span {
+  color: var(--n-550);
+  font-size: 12px;
+  line-height: 17px;
+}
+
 @media (max-width: 760px) {
   .next-step-panel {
     padding: 14px;

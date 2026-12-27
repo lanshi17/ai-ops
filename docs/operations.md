@@ -228,9 +228,11 @@ Dashboard routes are intentionally split per view:
 | --- | --- |
 | `/dashboard/` | Administrator password login; authenticated visitors go to incidents |
 | `/dashboard/overview/` | Data overview: operations health, performance/resources, machine and AI Agent usage |
-| `/dashboard/incidents/` | Incident list and filters |
+| `/dashboard/incidents/` | Incident module entry: KPIs, status/severity charts, 7-day trend and top services |
+| `/dashboard/incidents/list/` | Incident list and filters |
 | `/dashboard/incidents/{incident_id}` | Incident alert/log payload, timeline, approvals, AI/resolution and handling forms |
-| `/dashboard/machines/` | Paginated machine list and registration |
+| `/dashboard/machines/` | Machine module entry: KPIs, status/environment/health charts |
+| `/dashboard/machines/list/` | Paginated machine list and registration |
 | `/dashboard/machines/{machine_id}` | Machine overview summary |
 | `/dashboard/machines/{machine_id}/scripts` | Paginated script inventory and filters |
 | `/dashboard/machines/{machine_id}/runtime` | Paginated runtime uncovered references |
@@ -238,9 +240,14 @@ Dashboard routes are intentionally split per view:
 | `/dashboard/machines/{machine_id}/notes` | Paginated unreadable files and duplicate groups |
 | `/dashboard/machines/{machine_id}/history` | Paginated inventory history and snapshot diff |
 | `/dashboard/machines/{machine_id}/actions` | Paginated registered Actions |
-| `/dashboard/network-security/` | Network attack monitoring, exposure/findings, drift and controlled block list |
-| `/dashboard/users/` | Admin-only user management and platform audit |
-| `/dashboard/audit/` | Audit event query |
+| `/dashboard/network-security/` | Network security module entry: KPIs and event/finding/block-list charts |
+| `/dashboard/network-security/events/` | Network attack monitoring event entry, filters and status actions |
+| `/dashboard/network-security/blocklist/` | Controlled prevention block-list proposal, approval and revocation |
+| `/dashboard/network-security/exposure/` | Exposure findings, machine exposure, drift and detail views |
+| `/dashboard/users/` | Admin-only user module entry: KPIs, role/status/credential charts |
+| `/dashboard/users/manage/` | Admin-only user management and platform audit |
+| `/dashboard/audit/` | Audit module entry: KPIs, stage/type/operator charts and 7-day trend |
+| `/dashboard/audit/events/` | Audit event query |
 
 Notification links use `/dashboard/incidents/{incident_id}`. Legacy
 `/dashboard/#incident/{incident_id}` links redirect through the login page to
@@ -251,6 +258,17 @@ incidents, users, platform audit and audit events) all send explicit
 `limit`/`offset` parameters to their API and render pagination controls; the
 machine detail page splits each collection into its own routed section so no
 single page loads or renders every inventory collection at once.
+
+Module entry pages (`/dashboard/incidents/`, `/dashboard/machines/`,
+`/dashboard/network-security/`, `/dashboard/users/`, `/dashboard/audit/`) only
+show key statistical KPI cards, visual distribution/trend charts and links to
+their detail subpaths; tables, filters, registration/creation forms and
+disposition actions live in the subpaths listed in the route table above.
+Entry statistics use `GET /api/v1/dashboard/incidents/summary`,
+`/machines/summary`, `/users/summary` (admin only), `/audit/summary`
+(all respecting the caller's `machine_scope` apart from the global user
+summary) and the existing `/api/v1/network-security/overview` endpoint, whose
+event section adds 7-day trend, top source IP and top event type fields.
 
 The data overview page reads `GET /api/v1/dashboard/overview` (authenticated,
 respecting the caller's `machine_scope`). It aggregates persisted incident

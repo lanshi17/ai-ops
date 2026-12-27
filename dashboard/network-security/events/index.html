@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>网络攻击事件监控 · Unified AIOps</title>
+  <link rel="stylesheet" href="/dashboard/styles.css">
+</head>
+<body data-page="network-security-events">
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <div id="auth-loading" class="auth-loading" role="status">正在验证管理员会话…</div>
+  <div id="login-view" class="login-view hidden"></div>
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar" aria-label="主导航"></aside>
+    <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
+    <div class="app-main">
+      <header id="topbar" class="topbar"></header>
+      <main id="main-content" tabindex="-1">
+        <div class="content-stack">
+          <nav class="page-toolbar" aria-label="返回导航">
+            <a class="back-link" href="/dashboard/network-security/">← 返回网络安全概览</a>
+          </nav>
+          <section class="panel" aria-labelledby="network-event-list-title">
+            <div class="panel-heading">
+              <div>
+                <h1 id="network-event-list-title" class="page-title">网络攻击事件监控</h1>
+                <p class="panel-caption">记录和处置网络攻击监控事件；平台不自动修改主机防火墙，高危事件可关联统一 Incident。</p>
+              </div>
+              <button id="refresh-network-events" type="button" class="secondary">刷新事件</button>
+            </div>
+            <p id="network-security-message" class="status-message" role="status">加载中...</p>
+
+            <section class="form-section" aria-labelledby="network-event-create-title">
+              <h2 id="network-event-create-title" class="section-title">手工录入攻击监控事件</h2>
+              <form id="network-event-form" class="filters" aria-label="录入网络攻击监控事件">
+                <label class="field">传感器 <input id="network-event-sensor" type="text" placeholder="firewall / ids / waf" required></label>
+                <label class="field">事件类型 <input id="network-event-type" type="text" placeholder="port_scan / brute_force" required></label>
+                <label class="field">严重度
+                  <select id="network-event-severity">
+                    <option value="critical">critical</option>
+                    <option value="high">high</option>
+                    <option value="medium" selected>medium</option>
+                    <option value="low">low</option>
+                    <option value="info">info</option>
+                  </select>
+                </label>
+                <label class="field">源 IP <input id="network-event-src-ip" type="text" placeholder="203.0.113.10"></label>
+                <label class="field">目标 IP <input id="network-event-dst-ip" type="text" placeholder="10.0.0.5"></label>
+                <label class="field">目标端口 <input id="network-event-dst-port" type="number" min="1" max="65535"></label>
+                <label class="field">协议 <input id="network-event-protocol" type="text" placeholder="tcp"></label>
+                <label class="field">处置
+                  <select id="network-event-action">
+                    <option value="detected" selected>detected</option>
+                    <option value="blocked">blocked</option>
+                    <option value="allowed">allowed</option>
+                    <option value="unknown">unknown</option>
+                  </select>
+                </label>
+                <label class="field">机器 <input id="network-event-machine" type="text" placeholder="lanshi-dev"></label>
+                <label class="field checkbox-field"><input id="network-event-create-incident" type="checkbox" checked> 高/危事件创建 Incident</label>
+                <div class="filter-actions">
+                  <button type="submit">记录事件</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="form-section" aria-labelledby="network-event-filter-title">
+              <h2 id="network-event-filter-title" class="section-title">事件列表</h2>
+              <form id="network-event-filters" class="filters" aria-label="筛选网络攻击事件">
+                <label class="field">严重度
+                  <select id="network-event-filter-severity">
+                    <option value="">全部</option>
+                    <option value="critical">critical</option>
+                    <option value="high">high</option>
+                    <option value="medium">medium</option>
+                    <option value="low">low</option>
+                    <option value="info">info</option>
+                  </select>
+                </label>
+                <label class="field">状态
+                  <select id="network-event-filter-status">
+                    <option value="">全部</option>
+                    <option value="open">open</option>
+                    <option value="acknowledged">acknowledged</option>
+                    <option value="mitigated">mitigated</option>
+                    <option value="closed">closed</option>
+                    <option value="false_positive">false_positive</option>
+                  </select>
+                </label>
+                <label class="field">传感器 <input id="network-event-filter-sensor" type="text" placeholder="waf"></label>
+                <div class="filter-actions">
+                  <button type="submit" class="secondary">查询事件</button>
+                </div>
+              </form>
+              <p id="network-event-total" class="status-message" role="status"></p>
+              <div class="table-wrap">
+                <table class="data-table wide-table">
+                  <caption class="sr-only">网络攻击监控事件</caption>
+                  <thead>
+                    <tr>
+                      <th>Event ID</th>
+                      <th>严重度</th>
+                      <th>传感器 / 类型</th>
+                      <th>源 → 目标</th>
+                      <th>处置</th>
+                      <th>状态</th>
+                      <th>次数</th>
+                      <th>机器</th>
+                      <th>Incident</th>
+                      <th>发生时间</th>
+                      <th>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="network-event-rows"></tbody>
+                </table>
+              </div>
+              <div id="network-event-pagination" class="pagination"></div>
+            </section>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/dashboard/app.js"></script>
+</body>
+</html>

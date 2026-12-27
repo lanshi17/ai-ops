@@ -22,9 +22,9 @@
             <div class="panel-heading">
               <div>
                 <h1 id="network-security-title" class="page-title">网络安全</h1>
-                <p class="panel-caption">网络攻击监控、暴露面与防火墙漂移风险、受控预防封禁名单；平台不自动修改主机防火墙。</p>
+                <p class="panel-caption">网络安全概览：攻击监控、暴露面与风险发现、预防封禁名单的关键指标和图表；详细操作请进入子路径。</p>
               </div>
-              <button id="network-refresh-overview" type="button" class="secondary">刷新数据</button>
+              <button id="refresh-network-overview" type="button" class="secondary">刷新概览</button>
             </div>
 
             <p id="network-security-message" class="status-message" role="status">加载中...</p>
@@ -57,199 +57,76 @@
               </article>
             </div>
 
-            <section class="form-section" aria-labelledby="network-event-create-title">
-              <h2 id="network-event-create-title" class="section-title">手工录入攻击监控事件</h2>
-              <form id="network-event-form" class="filters" aria-label="录入网络攻击监控事件">
-                <label class="field">传感器 <input id="network-event-sensor" type="text" placeholder="firewall / ids / waf" required></label>
-                <label class="field">事件类型 <input id="network-event-type" type="text" placeholder="port_scan / brute_force" required></label>
-                <label class="field">严重度
-                  <select id="network-event-severity">
-                    <option value="critical">critical</option>
-                    <option value="high">high</option>
-                    <option value="medium" selected>medium</option>
-                    <option value="low">low</option>
-                    <option value="info">info</option>
-                  </select>
-                </label>
-                <label class="field">源 IP <input id="network-event-src-ip" type="text" placeholder="203.0.113.10"></label>
-                <label class="field">目标 IP <input id="network-event-dst-ip" type="text" placeholder="10.0.0.5"></label>
-                <label class="field">目标端口 <input id="network-event-dst-port" type="number" min="1" max="65535"></label>
-                <label class="field">协议 <input id="network-event-protocol" type="text" placeholder="tcp"></label>
-                <label class="field">处置
-                  <select id="network-event-action">
-                    <option value="detected" selected>detected</option>
-                    <option value="blocked">blocked</option>
-                    <option value="allowed">allowed</option>
-                    <option value="unknown">unknown</option>
-                  </select>
-                </label>
-                <label class="field">机器 <input id="network-event-machine" type="text" placeholder="lanshi-dev"></label>
-                <label class="field checkbox-field"><input id="network-event-create-incident" type="checkbox" checked> 高/危事件创建 Incident</label>
-                <div class="filter-actions">
-                  <button type="submit">记录事件</button>
-                </div>
-              </form>
+            <div class="overview-grid">
+              <section class="overview-card" aria-labelledby="network-chart-event-status-title">
+                <h2 id="network-chart-event-status-title" class="section-title">网络事件状态分布</h2>
+                <p class="overview-card-caption">按当前处置状态统计网络攻击监控事件。</p>
+                <div id="network-chart-event-status" class="overview-bar-list"></div>
+              </section>
+              <section class="overview-card" aria-labelledby="network-chart-event-severity-title">
+                <h2 id="network-chart-event-severity-title" class="section-title">网络事件严重度分布</h2>
+                <p class="overview-card-caption">按 critical / high / medium / low 统计网络事件。</p>
+                <div id="network-chart-event-severity" class="overview-bar-list"></div>
+              </section>
+            </div>
+
+            <section class="overview-card overview-card-spaced" aria-labelledby="network-chart-event-trend-title">
+              <h2 id="network-chart-event-trend-title" class="section-title">近 7 天网络事件趋势</h2>
+              <p class="overview-card-caption">近 7 天每日发现的网络攻击监控事件数量。</p>
+              <div id="network-chart-event-trend" class="overview-trend" aria-label="近 7 天网络事件趋势图表"></div>
             </section>
 
-            <section class="form-section" aria-labelledby="network-event-list-title">
-              <h2 id="network-event-list-title" class="section-title">攻击监控事件</h2>
-              <form id="network-event-filters" class="filters" aria-label="筛选网络攻击事件">
-                <label class="field">严重度
-                  <select id="network-event-filter-severity">
-                    <option value="">全部</option>
-                    <option value="critical">critical</option>
-                    <option value="high">high</option>
-                    <option value="medium">medium</option>
-                    <option value="low">low</option>
-                    <option value="info">info</option>
-                  </select>
-                </label>
-                <label class="field">状态
-                  <select id="network-event-filter-status">
-                    <option value="">全部</option>
-                    <option value="open">open</option>
-                    <option value="acknowledged">acknowledged</option>
-                    <option value="mitigated">mitigated</option>
-                    <option value="closed">closed</option>
-                    <option value="false_positive">false_positive</option>
-                  </select>
-                </label>
-                <label class="field">传感器 <input id="network-event-filter-sensor" type="text" placeholder="waf"></label>
-                <div class="filter-actions">
-                  <button type="submit" class="secondary">查询事件</button>
-                </div>
-              </form>
-              <p id="network-event-total" class="status-message" role="status"></p>
-              <div class="table-wrap">
-                <table class="data-table wide-table">
-                  <caption class="sr-only">网络攻击监控事件</caption>
-                  <thead>
-                    <tr>
-                      <th>Event ID</th>
-                      <th>严重度</th>
-                      <th>传感器 / 类型</th>
-                      <th>源 → 目标</th>
-                      <th>处置</th>
-                      <th>状态</th>
-                      <th>次数</th>
-                      <th>机器</th>
-                      <th>Incident</th>
-                      <th>发生时间</th>
-                      <th>操作</th>
-                    </tr>
-                  </thead>
-                  <tbody id="network-event-rows"></tbody>
-                </table>
-              </div>
-              <div id="network-event-pagination" class="pagination"></div>
-            </section>
+            <div class="overview-grid overview-card-spaced">
+              <section class="overview-card" aria-labelledby="network-chart-finding-kind-title">
+                <h2 id="network-chart-finding-kind-title" class="section-title">暴露风险发现类型</h2>
+                <p class="overview-card-caption">按风险类型统计暴露面发现。</p>
+                <div id="network-chart-finding-kind" class="overview-bar-list"></div>
+              </section>
+              <section class="overview-card" aria-labelledby="network-chart-finding-severity-title">
+                <h2 id="network-chart-finding-severity-title" class="section-title">暴露风险严重度</h2>
+                <p class="overview-card-caption">按严重度统计暴露面风险发现。</p>
+                <div id="network-chart-finding-severity" class="overview-bar-list"></div>
+              </section>
+            </div>
 
-            <section class="form-section" aria-labelledby="network-block-title">
-              <h2 id="network-block-title" class="section-title">预防封禁名单（受控）</h2>
-              <p class="panel-caption">operator 提议 IP/CIDR，admin 批准后生效记录；实际封禁须经已注册 Action 与 Job，本页不执行主机防火墙变更。</p>
-              <form id="network-block-form" class="filters" aria-label="创建封禁提议">
-                <label class="field">IP / CIDR <input id="network-block-indicator" type="text" placeholder="203.0.113.10 或 198.51.100.0/24" required></label>
-                <label class="field field-wide">原因 <input id="network-block-reason" type="text" placeholder="检测到暴力破解 / 端口扫描" required></label>
-                <label class="field">到期时间 <input id="network-block-expires" type="datetime-local"></label>
-                <div class="filter-actions">
-                  <button type="submit">提交封禁提议</button>
-                </div>
-              </form>
-              <p id="network-block-message" class="status-message" role="status"></p>
-              <p id="network-block-total" class="status-message" role="status"></p>
-              <div class="table-wrap">
-                <table class="data-table wide-table">
-                  <caption class="sr-only">预防封禁名单</caption>
-                  <thead>
-                    <tr>
-                      <th>Rule ID</th>
-                      <th>IP / CIDR</th>
-                      <th>原因</th>
-                      <th>状态</th>
-                      <th>到期</th>
-                      <th>创建者</th>
-                      <th>审批者</th>
-                      <th>执行边界</th>
-                      <th>操作</th>
-                    </tr>
-                  </thead>
-                  <tbody id="network-block-rows"></tbody>
-                </table>
-              </div>
-              <div id="network-block-pagination" class="pagination"></div>
-            </section>
+            <div class="overview-grid overview-card-spaced">
+              <section class="overview-card" aria-labelledby="network-chart-top-sources-title">
+                <h2 id="network-chart-top-sources-title" class="section-title">攻击来源 Top 5</h2>
+                <p class="overview-card-caption">按源 IP 统计网络攻击事件数量。</p>
+                <div id="network-chart-top-sources" class="overview-bar-list"></div>
+              </section>
+              <section class="overview-card" aria-labelledby="network-chart-top-event-types-title">
+                <h2 id="network-chart-top-event-types-title" class="section-title">高发攻击类型 Top 5</h2>
+                <p class="overview-card-caption">按事件类型统计网络攻击事件数量。</p>
+                <div id="network-chart-top-event-types" class="overview-bar-list"></div>
+              </section>
+            </div>
 
-            <section class="form-section" aria-labelledby="network-finding-title">
-              <h2 id="network-finding-title" class="section-title">网络暴露风险发现</h2>
-              <form id="network-finding-filters" class="filters" aria-label="筛选暴露风险">
-                <label class="field">严重度
-                  <select id="network-finding-filter-severity">
-                    <option value="">全部</option>
-                    <option value="critical">critical</option>
-                    <option value="high">high</option>
-                    <option value="medium">medium</option>
-                    <option value="low">low</option>
-                    <option value="info">info</option>
-                  </select>
-                </label>
-                <div class="filter-actions">
-                  <button type="submit" class="secondary">查询发现</button>
+            <div class="overview-grid overview-card-spaced">
+              <section class="overview-card" aria-labelledby="network-chart-block-status-title">
+                <h2 id="network-chart-block-status-title" class="section-title">预防封禁名单状态</h2>
+                <p class="overview-card-caption">提议、生效、过期与撤销的封禁规则数量；平台仅记录名单，不自动修改主机防火墙。</p>
+                <div id="network-chart-block-status" class="overview-bar-list"></div>
+              </section>
+              <section class="overview-card module-entry-card" aria-labelledby="network-nav-title">
+                <h2 id="network-nav-title" class="section-title">详细入口</h2>
+                <p class="overview-card-caption">入口页只展示关键指标与图表，进入子路径查看完整事件、封禁名单与暴露面明细。</p>
+                <div class="module-nav-grid">
+                  <a class="module-nav-card" id="network-events-link" href="/dashboard/network-security/events/">
+                    <strong>网络攻击事件监控</strong>
+                    <span>手工录入攻击事件、筛选查询并执行确认/处置/关闭/误报流转。</span>
+                  </a>
+                  <a class="module-nav-card" id="network-blocklist-link" href="/dashboard/network-security/blocklist/">
+                    <strong>预防封禁名单</strong>
+                    <span>提议 IP/CIDR 封禁、管理员批准/撤销并查看到期与执行边界。</span>
+                  </a>
+                  <a class="module-nav-card" id="network-exposure-link" href="/dashboard/network-security/exposure/">
+                    <strong>暴露面与风险发现</strong>
+                    <span>查看网络暴露风险发现、机器暴露面、网络漂移与暴露明细。</span>
+                  </a>
                 </div>
-              </form>
-              <p id="network-finding-total" class="status-message" role="status"></p>
-              <div class="table-wrap">
-                <table class="data-table wide-table">
-                  <caption class="sr-only">网络暴露风险发现</caption>
-                  <thead>
-                    <tr>
-                      <th>严重度</th>
-                      <th>类型</th>
-                      <th>机器</th>
-                      <th>标题</th>
-                      <th>建议</th>
-                      <th>Key</th>
-                    </tr>
-                  </thead>
-                  <tbody id="network-finding-rows"></tbody>
-                </table>
-              </div>
-              <div id="network-finding-pagination" class="pagination"></div>
-            </section>
-
-            <section class="form-section" aria-labelledby="network-exposure-title">
-              <h2 id="network-exposure-title" class="section-title">机器网络暴露面</h2>
-              <p id="network-exposure-total" class="status-message" role="status"></p>
-              <div class="table-wrap">
-                <table class="data-table">
-                  <caption class="sr-only">机器网络暴露面</caption>
-                  <thead>
-                    <tr>
-                      <th>机器</th>
-                      <th>地址</th>
-                      <th>盘点时间</th>
-                      <th>监听端口</th>
-                      <th>服务</th>
-                      <th>证书</th>
-                      <th>防火墙规则</th>
-                      <th>风险发现</th>
-                      <th>操作</th>
-                    </tr>
-                  </thead>
-                  <tbody id="network-exposure-rows"></tbody>
-                </table>
-              </div>
-              <div id="network-exposure-pagination" class="pagination"></div>
-              <div class="raw-block" aria-labelledby="network-drift-title">
-                <h2 id="network-drift-title" class="section-title">网络漂移</h2>
-                <p id="network-drift-message" class="status-message" role="status">选择机器查看漂移</p>
-                <pre id="network-drift" class="network-output">-</pre>
-              </div>
-              <div class="raw-block" aria-labelledby="network-exposure-detail-title">
-                <h2 id="network-exposure-detail-title" class="section-title">暴露面明细</h2>
-                <p id="network-exposure-detail-message" class="status-message" role="status">选择机器查看暴露明细</p>
-                <pre id="network-exposure-detail" class="network-output">-</pre>
-              </div>
-            </section>
+              </section>
+            </div>
           </section>
         </div>
       </main>

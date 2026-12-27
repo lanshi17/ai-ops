@@ -559,3 +559,56 @@ Acceptance conditions added:
   无 storage 静态约束；迁移 `0014_network_security.sql` 幂等且表覆盖与 ORM
   一致。— 验证：`tests/test_pack_and_dashboard.py`、
   `tests/test_migration_baseline.py`。
+
+## Dashboard module entry summaries and detail subpaths (TASK-053)
+
+Design status: reviewed (awaiting repository owner approval; implemented by explicit owner session request, 2026-12-27).
+Design record: [TASK-053](docs/plans/TASK-053-module-dashboard-entries.md)、
+[COMP-INCIDENT-DASHBOARD](docs/plans/implementation/04-components/dashboard.md)。
+
+- REQ-048 新增 Dashboard 模块汇总 API：`GET /api/v1/dashboard/incidents/summary`
+  （总数、活跃、状态/严重度分布、7 天趋势、高发服务 Top 5）、
+  `GET /api/v1/dashboard/machines/summary`（总数/启用/在线离线注册、状态/
+  传输/环境分布、盘点与 Runtime 健康度、凭据发现计数）、
+  `GET /api/v1/dashboard/users/summary`（仅 admin：用户总数/启用/角色/机器
+  范围/访问凭据状态）、`GET /api/v1/dashboard/audit/summary`（事件总数/近 24
+  小时、阶段/事件类型/操作者 Top 分布、7 天趋势）；均按调用者 `machine_scope`
+  过滤（users 汇总不按机器范围），认证与权限沿用现有会话/Token 规则。
+  `GET /api/v1/network-security/overview` 扩展事件 7 天趋势、Top 源 IP 与 Top
+  事件类型字段供网络安全入口图表使用。
+- REQ-049 Dashboard 各模块入口页（`/dashboard/incidents/`、`/dashboard/machines/`、
+  `/dashboard/network-security/`、`/dashboard/users/`、`/dashboard/audit/`）
+  只展示关键统计学指标（KPI 卡片）与可视化图表（状态/严重度/类型/环境分布
+  条形图、单/双系列 7 天趋势图）及子路径入口卡片，不放置明细表格、筛选表单
+  或录入/处置表单；详细列表、注册/创建表单、过滤分页、事件处置、封禁审批、
+  暴露发现与漂移、用户管理与平台审计、审计事件查询迁移到子路径
+  `/dashboard/incidents/list/`、`/dashboard/machines/list/`、
+  `/dashboard/network-security/events/`、`/blocklist/`、`/exposure/`、
+  `/dashboard/users/manage/`、`/dashboard/audit/events/`。既有
+  `/dashboard/incidents/{id}`、`/dashboard/machines/{id}` 及其分区路由与
+  legacy `#incident/{id}` 重定向保持不变；`incidents/list` 与 `machines/list`
+  显式路由优先于 `{id}` 动态详情路由。
+
+Contracts added by this task:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 模块汇总 API | `GET /api/v1/dashboard/{incidents,machines,users,audit}/summary` | 认证访问；users 仅 admin；返回 KPI/分布/趋势字段；按 `machine_scope` 过滤 |
+| 网络概览扩展 | `GET /api/v1/network-security/overview` | `events.trend`（7 天）、`events.top_sources`、`events.top_event_types` 为可选新增字段 |
+| 模块入口页 | `/dashboard/incidents/`、`/machines/`、`/network-security/`、`/users/`、`/audit/` | 仅 KPI 卡片、图表与子路径入口卡片；`data-page` 区分入口 |
+| 模块详情子路径 | `/dashboard/incidents/list/`、`/machines/list/`、`/network-security/events/`、`/network-security/blocklist/`、`/network-security/exposure/`、`/users/manage/`、`/audit/events/` | 保留原有表格/筛选/分页/表单/处置与权限；既有详情路由不变 |
+
+Acceptance conditions added:
+
+- AC-60: 模块汇总 API 与网络概览扩展返回统计指标、分布与 7 天趋势，未认证
+  被拒绝，受限用户仅返回 `machine_scope` 内数据，users 汇总仅 admin 可访问。
+  — 验证：`tests/test_dashboard_modules.py`、`tests/test_network_security.py`。
+- AC-61: 各模块入口页只展示 KPI 指标卡、可视化图表与子路径入口链接，不包含
+  明细表格/表单；网络入口不包含事件/封禁/暴露明细表。— 验证：
+  `tests/test_pack_and_dashboard.py` 静态断言与可选浏览器 E2E。
+- AC-62: 详细列表/表单/处置移到子路径并保留分页、筛选、管理员校验与机器范围；
+  冲突的 `incidents/list`、`machines/list` 路由优先于动态详情路由，原有详情
+  与 legacy 重定向测试保持通过。— 验证：静态页面/API 测试与
+  `tests/test_dashboard_browser.py` 流程更新。
+- AC-63: 全量 pytest、JS 语法与文档检查通过并登记 EPE 记录；不新增数据库模型/
+  迁移，不改变认证、审批与执行边界。— 验证：下方 Verification 表。

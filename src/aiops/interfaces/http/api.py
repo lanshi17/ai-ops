@@ -570,6 +570,16 @@ def create_app(
     if not dashboard_dir.is_dir():
         dashboard_dir = REPO_ROOT / "dashboard"
     if dashboard_dir.is_dir():
+        @app.get("/dashboard/incidents/list", include_in_schema=False)
+        @app.get("/dashboard/incidents/list/", include_in_schema=False)
+        def dashboard_incidents_list_page() -> FileResponse:
+            return FileResponse(dashboard_dir / "incidents" / "list" / "index.html")
+
+        @app.get("/dashboard/machines/list", include_in_schema=False)
+        @app.get("/dashboard/machines/list/", include_in_schema=False)
+        def dashboard_machines_list_page() -> FileResponse:
+            return FileResponse(dashboard_dir / "machines" / "list" / "index.html")
+
         @app.get("/dashboard/incidents/{incident_id}", include_in_schema=False)
         def dashboard_incident_page(incident_id: str) -> FileResponse:
             return FileResponse(dashboard_dir / "incident.html")

@@ -36,12 +36,19 @@
   var PAGE_META = {
     overview: { label: "数据面板", href: "/dashboard/overview/" },
     incidents: { label: "故障事件中心", href: "/dashboard/incidents/" },
+    "incidents-list": { label: "故障事件列表", href: "/dashboard/incidents/list/" },
     incident: { label: "Incident 详情", href: "/dashboard/incidents/" },
     machines: { label: "机器中心", href: "/dashboard/machines/" },
+    "machines-list": { label: "机器列表与注册", href: "/dashboard/machines/list/" },
     machine: { label: "机器详情", href: "/dashboard/machines/" },
     "network-security": { label: "网络安全", href: "/dashboard/network-security/" },
+    "network-security-events": { label: "网络攻击事件监控", href: "/dashboard/network-security/events/" },
+    "network-security-blocklist": { label: "预防封禁名单", href: "/dashboard/network-security/blocklist/" },
+    "network-security-exposure": { label: "暴露面与风险发现", href: "/dashboard/network-security/exposure/" },
     users: { label: "用户管理", href: "/dashboard/users/" },
-    audit: { label: "审计查询", href: "/dashboard/audit/" }
+    "users-manage": { label: "用户管理明细", href: "/dashboard/users/manage/" },
+    audit: { label: "审计查询", href: "/dashboard/audit/" },
+    "audit-events": { label: "审计事件明细", href: "/dashboard/audit/events/" }
   };
 
   function byId(id) {
@@ -354,7 +361,12 @@
         icon: ["M14 3v4a1 1 0 0 0 1 1h4", "M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2Z", "M9 17v-5", "M12 17v-2", "M15 17v-7"]
       }
     ];
-    var activeKey = PAGE === "incident" ? "incidents" : (PAGE === "machine" ? "machines" : PAGE);
+    var activeKey = PAGE;
+    if (PAGE === "incident" || PAGE === "incidents-list") activeKey = "incidents";
+    if (PAGE === "machine" || PAGE === "machines-list") activeKey = "machines";
+    if (PAGE.indexOf("network-security") === 0) activeKey = "network-security";
+    if (PAGE === "users-manage") activeKey = "users";
+    if (PAGE === "audit-events") activeKey = "audit";
     navItems.forEach(function (item) {
       var link = element("a", undefined, "nav-row" + (item.key === activeKey ? " is-active" : ""));
       link.href = item.href;
@@ -1146,6 +1158,67 @@
       "pagination-summary"
     ));
     container.appendChild(next);
+  }
+
+  function loadIncidentsSummary() {
+    setMessage("加载中...", "incidents-summary-message");
+    return apiRequest("/api/v1/dashboard/incidents/summary").then(function (data) {
+      setOverviewMetric(
+        "incidents-kpi-total",
+        stringValue(data.total),
+        "活跃 " + stringValue(data.active) + " · 近24h 新建 " + stringValue(data.last_24h_created)
+      );
+      setOverviewMetric(
+        "incidents-kpi-active",
+        stringValue(data.active),
+        "待人工 " + stringValue(data.awaiting_human) +
+          " · 升级 " + stringValue(data.escalated) +
+          " · 失败 " + stringValue(data.failed)
+      );
+      setOverviewMetric(
+        "incidents-kpi-created",
+        stringValue(data.last_24h_created),
+        "最近 24 小时新建 Incident"
+      );
+      setOverviewMetric(
+        "incidents-kpi-closed",
+        stringValue(data.last_24h_closed),
+        "最近 24 小时关闭 Incident"
+      );
+      var statusOrder = ["RECEIVED", "REMEDIATING", "VERIFYING", "AI_ANALYZING", "AWAITING_HUMAN", "ESCALATED", "FAILED", "CLOSED", "SUPPRESSED"];
+      var byStatus = data.by_status || {};
+      renderOverviewBars(
+        "incidents-chart-status",
+        statusOrder.map(function (status) {
+          return { label: status, count: Number(byStatus[status] || 0), tone: overviewTone(status) };
+        })
+      );
+      var severityOrder = ["critical", "high", "medium", "low", "info", "warning"];
+      var bySeverity = data.by_severity || {};
+      renderOverviewBars(
+        "incidents-chart-severity",
+        severityOrder.map(function (severity) {
+          return { label: severity, count: Number(bySeverity[severity] || 0), tone: toneForSeverity(severity) };
+        })
+      );
+      renderOverviewTrend(data.trend || [], "incidents-chart-trend");
+      renderOverviewBars(
+        "incidents-chart-services",
+        (Array.isArray(data.top_services) ? data.top_services : []).map(function (item) {
+          return { label: item.label || "-", count: Number(item.count || 0), tone: "" };
+        })
+      );
+      setMessage("已更新 · " + formatTime(data.generated_at), "incidents-summary-message");
+    }).catch(function (error) {
+      setMessage("故障概览加载失败: " + error.message, "incidents-summary-message");
+    });
+  }
+
+  function initIncidentsEntryPage() {
+    var refresh = byId("refresh-incidents-summary");
+    if (refresh) refresh.addEventListener("click", loadIncidentsSummary);
+    window.AIOPS_PAGE_REFRESH = loadIncidentsSummary;
+    return loadIncidentsSummary();
   }
 
   function initIncidentsPage() {
@@ -2148,6 +2221,63 @@
     return loadMachines();
   }
 
+  function loadMachinesSummary() {
+    setMessage("加载中...", "machines-summary-message");
+    return apiRequest("/api/v1/dashboard/machines/summary").then(function (data) {
+      setOverviewMetric(
+        "machines-kpi-total",
+        stringValue(data.total),
+        "启用 " + stringValue(data.enabled) + " · 禁用 " + stringValue(data.disabled)
+      );
+      setOverviewMetric(
+        "machines-kpi-online",
+        stringValue(data.online),
+        "离线 " + stringValue(data.offline) + " · 已登记未心跳 " + stringValue(data.registered)
+      );
+      setOverviewMetric(
+        "machines-kpi-inventory",
+        stringValue(data.inventory_ok),
+        "需关注 " + stringValue(data.inventory_attention) + " · 未上报 " + stringValue(data.inventory_missing)
+      );
+      setOverviewMetric(
+        "machines-kpi-runtime",
+        stringValue(data.runtime_ok),
+        "异常 " + stringValue(data.runtime_attention) +
+          " · 未知 " + stringValue(data.runtime_unknown) +
+          " · 凭据发现 " + stringValue(data.secret_findings_total)
+      );
+      var byStatus = data.by_status || {};
+      renderOverviewBars("machines-chart-status", [
+        { label: "online", count: Number(byStatus.online || 0), tone: "success" },
+        { label: "offline", count: Number(byStatus.offline || 0), tone: "danger" },
+        { label: "registered", count: Number(byStatus.registered || 0), tone: "muted" },
+        { label: "disabled", count: Number(byStatus.disabled || 0), tone: "muted" }
+      ]);
+      renderOverviewBars(
+        "machines-chart-environment",
+        keyCountEntries(data.by_environment || {})
+      );
+      renderOverviewBars("machines-chart-health", [
+        { label: "盘点正常", count: Number(data.inventory_ok || 0), tone: "success" },
+        { label: "盘点需关注", count: Number(data.inventory_attention || 0), tone: "warning" },
+        { label: "未上报盘点", count: Number(data.inventory_missing || 0), tone: "muted" },
+        { label: "Runtime 正常", count: Number(data.runtime_ok || 0), tone: "success" },
+        { label: "Runtime 异常", count: Number(data.runtime_attention || 0), tone: "danger" },
+        { label: "Runtime 未知", count: Number(data.runtime_unknown || 0), tone: "muted" }
+      ]);
+      setMessage("已更新 · " + formatTime(data.generated_at), "machines-summary-message");
+    }).catch(function (error) {
+      setMessage("机器概览加载失败: " + error.message, "machines-summary-message");
+    });
+  }
+
+  function initMachinesEntryPage() {
+    var refresh = byId("refresh-machines-summary");
+    if (refresh) refresh.addEventListener("click", loadMachinesSummary);
+    window.AIOPS_PAGE_REFRESH = loadMachinesSummary;
+    return loadMachinesSummary();
+  }
+
   // ---------------------------------------------------------------- machine detail
 
   var MACHINE_DETAIL_SECTIONS = ["overview", "scripts", "runtime", "secrets", "notes", "history", "actions"];
@@ -2816,6 +2946,14 @@
     return "";
   }
 
+  function toneForSeverity(value) {
+    var key = String(value || "").toLowerCase();
+    if (key === "critical" || key === "high") return "danger";
+    if (key === "medium" || key === "warning") return "warning";
+    if (key === "low" || key === "info") return "muted";
+    return "";
+  }
+
   function renderOverviewBars(containerId, entries) {
     var container = byId(containerId);
     if (!container) return;
@@ -2864,8 +3002,8 @@
     });
   }
 
-  function renderOverviewTrend(trend) {
-    var container = byId("overview-trend");
+  function renderOverviewTrend(trend, containerId) {
+    var container = byId(containerId || "overview-trend");
     if (!container) return;
     clearChildren(container);
     var days = Array.isArray(trend) ? trend : [];
@@ -2897,6 +3035,35 @@
     closedKey.appendChild(element("span", undefined, "overview-trend-swatch is-closed"));
     closedKey.appendChild(element("span", "关闭"));
     legend.appendChild(closedKey);
+    container.appendChild(legend);
+  }
+
+  function renderSingleSeriesTrend(containerId, entries, label) {
+    var container = byId(containerId);
+    if (!container) return;
+    clearChildren(container);
+    var days = Array.isArray(entries) ? entries : [];
+    var maxCount = 1;
+    days.forEach(function (day) {
+      maxCount = Math.max(maxCount, Number(day.count || 0));
+    });
+    days.forEach(function (day) {
+      var item = element("div", undefined, "overview-trend-day");
+      var bars = element("div", undefined, "overview-trend-bars");
+      var bar = element("div", undefined, "overview-trend-bar");
+      var count = Number(day.count || 0);
+      bar.style.height = Math.max(2, Math.round(count / maxCount * 68)) + "px";
+      if (!count) bar.style.opacity = "0.25";
+      bars.appendChild(bar);
+      item.appendChild(bars);
+      item.appendChild(element("span", String(day.date || "").slice(5), "overview-trend-date"));
+      container.appendChild(item);
+    });
+    var legend = element("div", undefined, "overview-trend-legend");
+    var key = element("span", undefined, "overview-trend-key");
+    key.appendChild(element("span", undefined, "overview-trend-swatch"));
+    key.appendChild(element("span", label || "数量"));
+    legend.appendChild(key);
     container.appendChild(legend);
   }
 
@@ -3254,6 +3421,69 @@
     });
   }
 
+  function loadUsersSummary() {
+    if (!state.principal || state.principal.role !== "admin") return Promise.resolve();
+    if (!byId("users-kpi-total-value")) return Promise.resolve();
+    setNodeMessage(byId("users-summary-message"), "加载中...");
+    return apiRequest("/api/v1/dashboard/users/summary").then(function (data) {
+      var byRole = data.by_role || {};
+      var credentials = data.credentials || {};
+      setOverviewMetric(
+        "users-kpi-total",
+        stringValue(data.total),
+        "启用 " + stringValue(data.active) + " · 停用 " + stringValue(data.inactive)
+      );
+      setOverviewMetric(
+        "users-kpi-active",
+        stringValue(data.active),
+        "启用 / 总用户 " + stringValue(data.total)
+      );
+      setOverviewMetric(
+        "users-kpi-admin",
+        stringValue(byRole.admin),
+        "operator " + stringValue(byRole.operator) + " · viewer " + stringValue(byRole.viewer)
+      );
+      setOverviewMetric(
+        "users-kpi-credential",
+        stringValue(credentials.active),
+        "总数 " + stringValue(credentials.total) +
+          " · 过期 " + stringValue(credentials.expired) +
+          " · 吊销 " + stringValue(credentials.revoked)
+      );
+      renderOverviewBars("users-chart-roles", [
+        { label: "admin", count: Number(byRole.admin || 0), tone: "" },
+        { label: "operator", count: Number(byRole.operator || 0), tone: "muted" },
+        { label: "viewer", count: Number(byRole.viewer || 0), tone: "muted" }
+      ]);
+      renderOverviewBars("users-chart-active", [
+        { label: "已启用用户", count: Number(data.active || 0), tone: "success" },
+        { label: "已停用用户", count: Number(data.inactive || 0), tone: "muted" },
+        { label: "配置机器范围", count: Number(data.scoped || 0), tone: "" },
+        { label: "全机器范围", count: Number(data.unscoped || 0), tone: "muted" }
+      ]);
+      renderOverviewBars("users-chart-credentials", [
+        { label: "有效凭据", count: Number(credentials.active || 0), tone: "success" },
+        { label: "已过期凭据", count: Number(credentials.expired || 0), tone: "warning" },
+        { label: "已吊销凭据", count: Number(credentials.revoked || 0), tone: "muted" }
+      ]);
+      setNodeMessage(byId("users-summary-message"), "已更新 · " + formatTime(data.generated_at));
+    }).catch(function (error) {
+      setNodeMessage(byId("users-summary-message"), "用户概览加载失败: " + error.message);
+    });
+  }
+
+  function initUsersEntryPage() {
+    if (!state.principal || state.principal.role !== "admin") {
+      byId("user-entry-panel").classList.add("hidden");
+      byId("forbidden-panel").classList.remove("hidden");
+      return Promise.resolve();
+    }
+    var refresh = byId("refresh-users-summary");
+    if (refresh) refresh.addEventListener("click", loadUsersSummary);
+    window.AIOPS_PAGE_REFRESH = loadUsersSummary;
+    return loadUsersSummary();
+  }
+
   function initUsersPage() {
     if (state.principal.role !== "admin") {
       byId("user-admin-panel").classList.add("hidden");
@@ -3327,6 +3557,50 @@
     return loadAudit();
   }
 
+  function loadAuditSummary() {
+    if (!byId("audit-kpi-total-value")) return Promise.resolve();
+    setMessage("加载中...", "audit-summary-message");
+    return apiRequest("/api/v1/dashboard/audit/summary").then(function (data) {
+      var byStage = data.by_stage || {};
+      var byType = data.by_event_type || {};
+      var byOperator = data.by_operator || {};
+      setOverviewMetric(
+        "audit-kpi-total",
+        stringValue(data.total),
+        "按当前机器范围统计"
+      );
+      setOverviewMetric(
+        "audit-kpi-24h",
+        stringValue(data.last_24h),
+        "最近 24 小时事件"
+      );
+      setOverviewMetric(
+        "audit-kpi-stages",
+        String(Object.keys(byStage).length),
+        "出现过的审计阶段数"
+      );
+      setOverviewMetric(
+        "audit-kpi-operators",
+        String(Object.keys(byOperator).length),
+        "出现过的操作者数"
+      );
+      renderOverviewBars("audit-chart-stage", keyCountEntries(byStage));
+      renderOverviewBars("audit-chart-event-type", keyCountEntries(byType));
+      renderOverviewBars("audit-chart-operator", keyCountEntries(byOperator));
+      renderSingleSeriesTrend("audit-chart-trend", data.trend || [], "事件数");
+      setMessage("已更新 · " + formatTime(data.generated_at), "audit-summary-message");
+    }).catch(function (error) {
+      setMessage("审计概览加载失败: " + error.message, "audit-summary-message");
+    });
+  }
+
+  function initAuditEntryPage() {
+    var refresh = byId("refresh-audit-summary");
+    if (refresh) refresh.addEventListener("click", loadAuditSummary);
+    window.AIOPS_PAGE_REFRESH = loadAuditSummary;
+    return loadAuditSummary();
+  }
+
   // ---------------------------------------------------------------- network security
 
   var networkLoadErrors = [];
@@ -3350,6 +3624,7 @@
     var events = state.networkOverview.events || {};
     var blocklist = state.networkOverview.blocklist || {};
     var exposure = state.networkOverview.exposure || {};
+    if (!byId("network-kpi-status-value")) return;
     byId("network-kpi-status-value").textContent = stringValue(state.networkOverview.status);
     byId("network-kpi-status-sub").textContent = "综合攻击监控与暴露面";
     byId("network-kpi-events-value").textContent = stringValue(events.active);
@@ -3364,9 +3639,56 @@
     byId("network-kpi-findings-value").textContent = stringValue(exposure.high_risk_findings);
     byId("network-kpi-findings-sub").textContent =
       "全部 " + stringValue(exposure.findings_total) + " · 有盘点机器 " + stringValue(exposure.machines_with_inventory);
+    var statusOrder = ["open", "acknowledged", "mitigated", "closed", "false_positive"];
+    var eventByStatus = events.by_status || {};
+    renderOverviewBars(
+      "network-chart-event-status",
+      statusOrder.map(function (status) {
+        return { label: status, count: Number(eventByStatus[status] || 0), tone: overviewTone(status) };
+      })
+    );
+    var severityOrder = ["critical", "high", "medium", "low", "info", "warning"];
+    var eventBySeverity = events.by_severity || {};
+    renderOverviewBars(
+      "network-chart-event-severity",
+      severityOrder.map(function (severity) {
+        return { label: severity, count: Number(eventBySeverity[severity] || 0), tone: toneForSeverity(severity) };
+      })
+    );
+    renderSingleSeriesTrend("network-chart-event-trend", events.trend || [], "事件数");
+    renderOverviewBars(
+      "network-chart-finding-kind",
+      keyCountEntries(exposure.findings_by_kind || {})
+    );
+    var findingBySeverity = exposure.findings_by_severity || {};
+    renderOverviewBars(
+      "network-chart-finding-severity",
+      severityOrder.map(function (severity) {
+        return { label: severity, count: Number(findingBySeverity[severity] || 0), tone: toneForSeverity(severity) };
+      })
+    );
+    renderOverviewBars(
+      "network-chart-top-sources",
+      (Array.isArray(events.top_sources) ? events.top_sources : []).map(function (item) {
+        return { label: item.label || "-", count: Number(item.count || 0), tone: "" };
+      })
+    );
+    renderOverviewBars(
+      "network-chart-top-event-types",
+      (Array.isArray(events.top_event_types) ? events.top_event_types : []).map(function (item) {
+        return { label: item.label || "-", count: Number(item.count || 0), tone: "" };
+      })
+    );
+    renderOverviewBars("network-chart-block-status", [
+      { label: "active", count: Number(blocklist.active || 0), tone: "success" },
+      { label: "proposed", count: Number(blocklist.proposed || 0), tone: "warning" },
+      { label: "expired", count: Number(blocklist.expired || 0), tone: "muted" },
+      { label: "revoked", count: Number(blocklist.revoked || 0), tone: "muted" }
+    ]);
   }
 
   function loadNetworkOverview() {
+    if (!byId("network-kpi-status-value")) return Promise.resolve();
     return apiRequest("/api/v1/network-security/overview").then(function (data) {
       renderNetworkOverview(data);
     }).catch(function (error) {
@@ -3445,6 +3767,7 @@
   }
 
   function loadNetworkEvents() {
+    if (!byId("network-event-rows")) return Promise.resolve();
     var pager = pagerFor("networkEvents", 20);
     var params = new URLSearchParams();
     var severity = networkQueryValue("network-event-filter-severity");
@@ -3568,6 +3891,7 @@
   }
 
   function loadNetworkBlocks() {
+    if (!byId("network-block-rows")) return Promise.resolve();
     var pager = pagerFor("networkBlocks", 20);
     return apiRequest(
       "/api/v1/network-security/blocklist?limit=" + encodeURIComponent(String(pager.limit)) +
@@ -3651,6 +3975,7 @@
   }
 
   function loadNetworkFindings() {
+    if (!byId("network-finding-rows")) return Promise.resolve();
     var pager = pagerFor("networkFindings", 20);
     var params = new URLSearchParams();
     var severity = networkQueryValue("network-finding-filter-severity");
@@ -3718,6 +4043,7 @@
   }
 
   function loadNetworkExposure() {
+    if (!byId("network-exposure-rows")) return Promise.resolve();
     var pager = pagerFor("networkExposure", 20);
     return apiRequest(
       "/api/v1/network-security/exposure?limit=" + encodeURIComponent(String(pager.limit)) +
@@ -3766,49 +4092,92 @@
     });
   }
 
-  function loadNetworkSecurity() {
+  function loadNetworkSecurityOverview() {
     networkLoadErrors = [];
     setNetworkMessage("加载中...");
-    return Promise.all([
-      loadNetworkOverview(),
-      loadNetworkEvents(),
-      loadNetworkBlocks(),
-      loadNetworkFindings(),
-      loadNetworkExposure()
-    ]).then(function () {
+    return loadNetworkOverview().then(function () {
       if (!networkLoadErrors.length) setNetworkMessage("网络安全数据已刷新");
     });
   }
 
-  function initNetworkSecurityPage() {
-    byId("network-refresh-overview").addEventListener("click", loadNetworkSecurity);
-    byId("network-event-form").addEventListener("submit", createNetworkEvent);
-    byId("network-event-filters").addEventListener("submit", function (event) {
-      event.preventDefault();
-      pagerFor("networkEvents", 20).offset = 0;
-      loadNetworkEvents();
+  function initNetworkSecurityEntryPage() {
+    var refresh = byId("network-refresh-overview");
+    if (refresh) refresh.addEventListener("click", loadNetworkSecurityOverview);
+    window.AIOPS_PAGE_REFRESH = loadNetworkSecurityOverview;
+    return loadNetworkSecurityOverview();
+  }
+
+  function initNetworkSecurityEventsPage() {
+    var form = byId("network-event-form");
+    if (form) form.addEventListener("submit", createNetworkEvent);
+    var filters = byId("network-event-filters");
+    if (filters) {
+      filters.addEventListener("submit", function (event) {
+        event.preventDefault();
+        pagerFor("networkEvents", 20).offset = 0;
+        loadNetworkEvents();
+      });
+    }
+    var refresh = byId("refresh-network-events");
+    if (refresh) refresh.addEventListener("click", loadNetworkEvents);
+    window.AIOPS_PAGE_REFRESH = loadNetworkEvents;
+    networkLoadErrors = [];
+    return loadNetworkEvents().then(function () {
+      if (!networkLoadErrors.length) setNetworkMessage("网络攻击事件已刷新");
     });
-    byId("network-block-form").addEventListener("submit", createNetworkBlock);
-    byId("network-finding-filters").addEventListener("submit", function (event) {
-      event.preventDefault();
-      pagerFor("networkFindings", 20).offset = 0;
-      loadNetworkFindings();
+  }
+
+  function initNetworkSecurityBlocklistPage() {
+    var form = byId("network-block-form");
+    if (form) form.addEventListener("submit", createNetworkBlock);
+    var refresh = byId("refresh-network-blocklist");
+    if (refresh) refresh.addEventListener("click", loadNetworkBlocks);
+    window.AIOPS_PAGE_REFRESH = loadNetworkBlocks;
+    networkLoadErrors = [];
+    return loadNetworkBlocks().then(function () {
+      if (!networkLoadErrors.length) setNetworkMessage("预防封禁名单已刷新");
     });
-    window.AIOPS_PAGE_REFRESH = loadNetworkSecurity;
-    return loadNetworkSecurity();
+  }
+
+  function initNetworkSecurityExposurePage() {
+    var filters = byId("network-finding-filters");
+    if (filters) {
+      filters.addEventListener("submit", function (event) {
+        event.preventDefault();
+        pagerFor("networkFindings", 20).offset = 0;
+        loadNetworkFindings();
+      });
+    }
+    var loadBoth = function () {
+      return Promise.all([loadNetworkFindings(), loadNetworkExposure()]);
+    };
+    var refresh = byId("refresh-network-exposure");
+    if (refresh) refresh.addEventListener("click", loadBoth);
+    window.AIOPS_PAGE_REFRESH = loadBoth;
+    networkLoadErrors = [];
+    return loadBoth().then(function () {
+      if (!networkLoadErrors.length) setNetworkMessage("暴露面与风险发现已刷新");
+    });
   }
 
   // ---------------------------------------------------------------- boot
 
   function initPage() {
     if (PAGE === "overview") return initOverviewPage();
-    if (PAGE === "incidents") return initIncidentsPage();
+    if (PAGE === "incidents") return initIncidentsEntryPage();
+    if (PAGE === "incidents-list") return initIncidentsPage();
     if (PAGE === "incident") return initIncidentPage();
-    if (PAGE === "machines") return initMachinesPage();
+    if (PAGE === "machines") return initMachinesEntryPage();
+    if (PAGE === "machines-list") return initMachinesPage();
     if (PAGE === "machine") return initMachinePage();
-    if (PAGE === "network-security") return initNetworkSecurityPage();
-    if (PAGE === "users") return initUsersPage();
-    if (PAGE === "audit") return initAuditPage();
+    if (PAGE === "network-security") return initNetworkSecurityEntryPage();
+    if (PAGE === "network-security-events") return initNetworkSecurityEventsPage();
+    if (PAGE === "network-security-blocklist") return initNetworkSecurityBlocklistPage();
+    if (PAGE === "network-security-exposure") return initNetworkSecurityExposurePage();
+    if (PAGE === "users") return initUsersEntryPage();
+    if (PAGE === "users-manage") return initUsersPage();
+    if (PAGE === "audit") return initAuditEntryPage();
+    if (PAGE === "audit-events") return initAuditPage();
     return Promise.resolve();
   }
 

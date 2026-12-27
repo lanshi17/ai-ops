@@ -930,6 +930,16 @@ def test_network_security_overview_and_machine_scope(
     assert overview["events"]["high_risk_active"] == 1
     assert overview["events"]["by_status"]["open"] == 2
     assert overview["events"]["by_severity"]["high"] == 1
+    assert len(overview["events"]["trend"]) == 7
+    assert sum(day["count"] for day in overview["events"]["trend"]) == 2
+    assert overview["events"]["top_sources"][0] == {
+        "label": "203.0.113.10",
+        "count": 2,
+    }
+    assert overview["events"]["top_event_types"][0] == {
+        "label": "port_scan",
+        "count": 2,
+    }
     assert overview["blocklist"]["total"] == 1
     assert overview["blocklist"]["proposed"] == 1
     assert overview["exposure"]["machines_total"] == 2

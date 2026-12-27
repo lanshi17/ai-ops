@@ -35,6 +35,8 @@ from aiops.infrastructure.persistence.models import (
     Job,
     Machine,
     MachineInventory,
+    User,
+    UserToken,
 )
 from aiops.infrastructure.security import as_utc, isoformat_z, utcnow
 
@@ -569,6 +571,261 @@ class DashboardOverviewService:
                 ),
             },
             "latency": _latency_summary(latency_values),
+        }
+
+    def incidents_summary(
+        self,
+        *,
+        machine_scope: frozenset[str] | None = None,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        current = as_utc(now or utcnow())
+        incidents = self._incidents(machine_scope, current)
+        severity_order = ("critical", "high", "medium", "low", "info", "warning")
+        by_severity = {severity: 0 for severity in severity_order}
+        for severity, count in self.session.execute(
+            _scope_filter(
+                select(Incident.severity, func.count()).group_by(Incident.severity),
+                Incident,
+                machine_scope,
+            )
+        ).all():
+            by_severity[str(severity)] = int(count)
+        top_services = [
+            {"label": str(service), "count": int(count)}
+            for service, count in self.session.execute(
+                _scope_filter(
+                    select(Incident.service, func.count())
+                    .group_by(Incident.service)
+                    .order_by(func.count().desc())
+                    .limit(5),
+                    Incident,
+                    machine_scope,
+                )
+            ).all()
+        ]
+        return {
+            "schema_version": 1,
+            "generated_at": isoformat_z(current),
+            "scope": {
+                "restricted": machine_scope is not None,
+                "machine_ids": sorted(machine_scope)
+                if machine_scope is not None
+                else None,
+            },
+            "total": incidents["total"],
+            "active": incidents["active"],
+            "by_status": incidents["by_status"],
+            "by_severity": by_severity,
+            "last_24h_created": incidents["last_24h_created"],
+            "last_24h_closed": incidents["last_24h_closed"],
+            "awaiting_human": incidents["awaiting_human"],
+            "escalated": incidents["escalated"],
+            "failed": incidents["failed"],
+            "ai_analyzing": incidents["ai_analyzing"],
+            "trend": incidents["trend"],
+            "top_services": top_services,
+        }
+
+    def machines_summary(
+        self,
+        *,
+        machine_scope: frozenset[str] | None = None,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        current = as_utc(now or utcnow())
+        machines = self._machines(machine_scope, current)
+        transports = Counter(
+            str(item.get("transport") or "unknown") for item in machines["items"]
+        )
+        environments = Counter(
+            str(item.get("environment") or "unknown") for item in machines["items"]
+        )
+        return {
+            "schema_version": 1,
+            "generated_at": isoformat_z(current),
+            "scope": {
+                "restricted": machine_scope is not None,
+                "machine_ids": sorted(machine_scope)
+                if machine_scope is not None
+                else None,
+            },
+            "total": machines["total"],
+            "enabled": machines["enabled"],
+            "online": machines["online"],
+            "offline": machines["offline"],
+            "registered": machines["registered"],
+            "disabled": machines["disabled"],
+            "by_status": machines["by_status"],
+            "by_transport": dict(sorted(transports.items())),
+            "by_environment": dict(sorted(environments.items())),
+            "inventory_ok": machines["inventory_ok"],
+            "inventory_attention": machines["inventory_attention"],
+            "inventory_missing": machines["inventory_missing"],
+            "runtime_ok": machines["runtime_ok"],
+            "runtime_attention": machines["runtime_attention"],
+            "runtime_unknown": machines["runtime_unknown"],
+            "secret_findings_total": machines["secret_findings_total"],
+        }
+
+    def users_summary(
+        self,
+        *,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        current = as_utc(now or utcnow())
+        users = self.session.scalars(
+            select(User).order_by(User.created_at.asc(), User.id.asc())
+        ).all()
+        by_role = {"viewer": 0, "operator": 0, "admin": 0}
+        active = 0
+        inactive = 0
+        scoped = 0
+        unscoped = 0
+        for user in users:
+            by_role[str(user.role)] = by_role.get(str(user.role), 0) + 1
+            if user.active:
+                active += 1
+            else:
+                inactive += 1
+            if user.machine_scope:
+                scoped += 1
+            else:
+                unscoped += 1
+        tokens = self.session.scalars(select(UserToken)).all()
+        token_active = 0
+        token_expired = 0
+        token_revoked = 0
+        for token in tokens:
+            if token.revoked_at is not None:
+                token_revoked += 1
+            elif token.expires_at is not None and as_utc(token.expires_at) <= current:
+                token_expired += 1
+            else:
+                token_active += 1
+        return {
+            "schema_version": 1,
+            "generated_at": isoformat_z(current),
+            "total": len(users),
+            "active": active,
+            "inactive": inactive,
+            "by_role": by_role,
+            "scoped": scoped,
+            "unscoped": unscoped,
+            "credentials": {
+                "total": len(tokens),
+                "active": token_active,
+                "expired": token_expired,
+                "revoked": token_revoked,
+            },
+        }
+
+    def audit_summary(
+        self,
+        *,
+        machine_scope: frozenset[str] | None = None,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        current = as_utc(now or utcnow())
+        scope_ids = tuple(sorted(machine_scope)) if machine_scope is not None else None
+
+        def filtered(statement: Any) -> Any:
+            statement = statement.join(
+                Incident, Incident.incident_id == IncidentEvent.incident_id
+            )
+            if scope_ids is not None:
+                statement = statement.where(Incident.machine_id.in_(scope_ids))
+            return statement
+
+        total = int(
+            self.session.scalar(
+                filtered(
+                    select(func.count()).select_from(IncidentEvent)
+                )
+            )
+            or 0
+        )
+        by_stage = {
+            str(stage): int(count)
+            for stage, count in self.session.execute(
+                filtered(
+                    select(IncidentEvent.stage, func.count()).group_by(
+                        IncidentEvent.stage
+                    )
+                )
+            ).all()
+        }
+        by_event_type = {
+            str(event_type): int(count)
+            for event_type, count in self.session.execute(
+                filtered(
+                    select(IncidentEvent.event_type, func.count())
+                    .group_by(IncidentEvent.event_type)
+                    .order_by(func.count().desc())
+                    .limit(10)
+                )
+            ).all()
+        }
+        by_operator = {
+            str(operator): int(count)
+            for operator, count in self.session.execute(
+                filtered(
+                    select(IncidentEvent.operator, func.count())
+                    .group_by(IncidentEvent.operator)
+                    .order_by(func.count().desc())
+                    .limit(10)
+                )
+            ).all()
+        }
+        since_24h = current - timedelta(hours=24)
+        last_24h = int(
+            self.session.scalar(
+                filtered(
+                    select(func.count())
+                    .select_from(IncidentEvent)
+                    .where(IncidentEvent.created_at >= since_24h)
+                )
+            )
+            or 0
+        )
+        start_date = (current - timedelta(days=6)).date()
+        since_trend = datetime(
+            start_date.year, start_date.month, start_date.day, tzinfo=timezone.utc
+        )
+        trend_dates = [
+            (start_date + timedelta(days=offset)).isoformat() for offset in range(7)
+        ]
+        counts_by_day = Counter()
+        for (created_at,) in self.session.execute(
+            filtered(
+                select(IncidentEvent.created_at).where(
+                    IncidentEvent.created_at >= since_trend
+                )
+            )
+        ).all():
+            if created_at is not None:
+                day = as_utc(created_at).date().isoformat()
+                if day in trend_dates:
+                    counts_by_day[day] += 1
+        trend = [
+            {"date": day, "count": int(counts_by_day.get(day, 0))}
+            for day in trend_dates
+        ]
+        return {
+            "schema_version": 1,
+            "generated_at": isoformat_z(current),
+            "scope": {
+                "restricted": machine_scope is not None,
+                "machine_ids": sorted(machine_scope)
+                if machine_scope is not None
+                else None,
+            },
+            "total": total,
+            "last_24h": last_24h,
+            "by_stage": by_stage,
+            "by_event_type": by_event_type,
+            "by_operator": by_operator,
+            "trend": trend,
         }
 
     def build(

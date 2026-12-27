@@ -1,0 +1,20 @@
+schema_version: 1
+id: TASK-053
+type: feature
+objective: Dashboard 各模块入口仅展示关键统计指标与可视化图表，详细表格/表单/处置移入子路径，新增模块汇总 API
+acceptance:
+- "AC-60 模块汇总 API（incidents/machines/users/audit）与网络概览事件趋势/Top 统计"
+- "AC-61 模块入口页仅展示 KPI 指标与可视化图表及子路径入口"
+- "AC-62 详细列表/表单/处置移入子路径并保持详情路由与权限/范围不变"
+- "AC-63 全量测试/JS/文档/EPE 记录通过，不新增迁移与安全边界变更"
+risk: medium
+target_entities:
+- MOD-DASHBOARD
+- COMP-INCIDENT-DASHBOARD
+- MOD-NETSEC
+- MOD-INCIDENT
+- SPEC-001
+- TASK-053
+changeset: CHANGE-053
+status: planned
+revision: 1

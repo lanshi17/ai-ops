@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>预防封禁名单 · Unified AIOps</title>
+  <link rel="stylesheet" href="/dashboard/styles.css">
+</head>
+<body data-page="network-security-blocklist">
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <div id="auth-loading" class="auth-loading" role="status">正在验证管理员会话…</div>
+  <div id="login-view" class="login-view hidden"></div>
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar" aria-label="主导航"></aside>
+    <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
+    <div class="app-main">
+      <header id="topbar" class="topbar"></header>
+      <main id="main-content" tabindex="-1">
+        <div class="content-stack">
+          <nav class="page-toolbar" aria-label="返回导航">
+            <a class="back-link" href="/dashboard/network-security/">← 返回网络安全概览</a>
+          </nav>
+          <section class="panel" aria-labelledby="network-block-title">
+            <div class="panel-heading">
+              <div>
+                <h1 id="network-block-title" class="page-title">预防封禁名单</h1>
+                <p class="panel-caption">operator 提议 IP/CIDR，admin 批准后生效记录；实际封禁须经已注册 Action 与 Job，本页不执行主机防火墙变更。</p>
+              </div>
+              <button id="refresh-network-blocklist" type="button" class="secondary">刷新名单</button>
+            </div>
+            <p id="network-security-message" class="status-message" role="status">加载中...</p>
+            <p class="panel-caption">平台只记录批准名单，响应中的执行边界为 requires_registered_action_job；实际阻断由受控 Action/Job 完成。</p>
+
+            <section class="form-section" aria-labelledby="network-block-form-title">
+              <h2 id="network-block-form-title" class="section-title">提交封禁提议</h2>
+              <form id="network-block-form" class="filters" aria-label="创建封禁提议">
+                <label class="field">IP / CIDR <input id="network-block-indicator" type="text" placeholder="203.0.113.10 或 198.51.100.0/24" required></label>
+                <label class="field field-wide">原因 <input id="network-block-reason" type="text" placeholder="检测到暴力破解 / 端口扫描" required></label>
+                <label class="field">到期时间 <input id="network-block-expires" type="datetime-local"></label>
+                <div class="filter-actions">
+                  <button type="submit">提交封禁提议</button>
+                </div>
+              </form>
+              <p id="network-block-message" class="status-message" role="status"></p>
+            </section>
+
+            <section class="form-section" aria-labelledby="network-block-list-title">
+              <h2 id="network-block-list-title" class="section-title">封禁名单列表</h2>
+              <p id="network-block-total" class="status-message" role="status"></p>
+              <div class="table-wrap">
+                <table class="data-table wide-table">
+                  <caption class="sr-only">预防封禁名单</caption>
+                  <thead>
+                    <tr>
+                      <th>Rule ID</th>
+                      <th>IP / CIDR</th>
+                      <th>原因</th>
+                      <th>状态</th>
+                      <th>到期</th>
+                      <th>创建者</th>
+                      <th>审批者</th>
+                      <th>执行边界</th>
+                      <th>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="network-block-rows"></tbody>
+                </table>
+              </div>
+              <div id="network-block-pagination" class="pagination"></div>
+            </section>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/dashboard/app.js"></script>
+</body>
+</html>

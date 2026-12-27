@@ -31,6 +31,15 @@ Dashboard 只做 Incident 列表和详情、状态时间线、审批状态、AI 
 - 时间线按事件时间排序，显示自动、AI 和人工操作者来源。
 - 审批卡片显示动作、参数摘要、过期时间和当前决定。
 - 权限、脱敏、分页、错误状态和审计访问日志。
+- 各模块入口页只展示关键统计学指标与可视化图表（KPI、状态/严重度/类型/
+  环境分布与 7 天趋势）及子路径入口卡片；详细表格、筛选、注册/创建表单、
+  事件处置、封禁审批、暴露发现/漂移、用户管理与平台审计、审计事件查询分别
+  位于 `/dashboard/incidents/list/`、`/dashboard/machines/list/`、
+  `/dashboard/network-security/events/`、`/blocklist/`、`/exposure/`、
+  `/dashboard/users/manage/`、`/dashboard/audit/events/` 子路径。
+- 模块入口统计数据来自 `GET /api/v1/dashboard/{incidents,machines,users,audit}/summary`
+  （按 `machine_scope`；users 仅 admin）与既有
+  `GET /api/v1/network-security/overview` 扩展字段；入口页本身不放置明细表格。
 
 ## 门禁
 
