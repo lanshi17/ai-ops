@@ -496,7 +496,7 @@ Acceptance conditions added:
 
 ## Network security attack prevention and monitoring (TASK-052)
 
-Design status: reviewed (awaiting repository owner approval; implemented by explicit owner session request, 2026-12-27).
+Design status: approved (repository owner explicit instruction in session, 2026-12-27; signed EPE approval records).
 Design record: [ADR-008](docs/plans/implementation/08-decisions/ADR-008-network-security-module.md)、
 [MOD-NETSEC](docs/plans/implementation/modules/MOD-NETSEC.md)、
 [TASK-052](docs/plans/TASK-052-network-security-module.md)。

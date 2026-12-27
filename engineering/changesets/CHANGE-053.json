@@ -7,7 +7,7 @@
     "SPEC-001",
     "TASK-053"
   ],
-  "baseline_manifest": "02e31ae063c98b08122438b8dce898ac51cb5b9fdff23755d3f0fcb695cd745b",
+  "baseline_manifest": "e42503db5d2f82da34acc63d6539e2ecdda94ff9074ea2ea5c782d36510b45e1",
   "dependencies": [
     {
       "entity": "SPEC-001",
@@ -53,9 +53,9 @@
     "data/agent.env",
     "data/docker-config/**"
   ],
-  "revision": 1,
+  "revision": 3,
   "schema_version": 1,
-  "status": "planned",
+  "status": "completed",
   "task": "TASK-053",
   "write_scope": [
     "SPEC.md",
@@ -85,11 +85,15 @@
     "tests/test_pack_and_dashboard.py",
     "tests/test_dashboard_browser.py",
     "tests/test_network_security.py",
+    "tests/test_governance_status.py",
+    "engineering/policies/architecture.yaml",
     "engineering/tasks/TASK-053.yaml",
     "engineering/tasks/TASK-053.json",
+    "docs/plans/implementation/modules/MOD-NETSEC.md",
     "engineering/changesets/CHANGE-053.yaml",
     "engineering/changesets/CHANGE-053.json",
     "engineering/changesets/CHANGE-053.baseline.json",
+    "engineering/approvals/**",
     "engineering/evidence/**",
     "engineering/audit/events.jsonl",
     "data/**"

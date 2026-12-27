@@ -1,0 +1,18 @@
+{
+  "authorization_source": "repository owner explicit instruction in session (2026-12-27): approve TASK-053 and complete change gate",
+  "decision": "approved",
+  "entity_id": "TASK-053",
+  "id": "APPROVAL-032",
+  "identity": {
+    "id": "repository-owner-session3"
+  },
+  "revision": "30f3071995662cde429b8fb7da1df9af63a60b66331ea7ce6a2410b37e61e36e",
+  "risk_scope": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "schema_version": 1,
+  "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgVq5lBPQj5kDTXeaoPVEwQIUIWq\n4O0Kl/16MjZq10aCUAAAAMZXBlLWFwcHJvdmFsAAAAAAAAAAZzaGE1MTIAAABTAAAAC3Nz\naC1lZDI1NTE5AAAAQKI7OBj6+UvfgfdJFRctx8wKN3RXVXJgblCKtJh5ZtwqYL+eSvnPkd\nVoM/dP00wCgcaiuNRY69eztDNzOs8udA4=\n-----END SSH SIGNATURE-----\n",
+  "timestamp": "2026-12-27T11:51:55Z"
+}

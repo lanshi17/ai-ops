@@ -37,11 +37,15 @@ write_scope:
 - tests/test_pack_and_dashboard.py
 - tests/test_dashboard_browser.py
 - tests/test_network_security.py
+- tests/test_governance_status.py
+- engineering/policies/architecture.yaml
 - engineering/tasks/TASK-053.yaml
 - engineering/tasks/TASK-053.json
+- docs/plans/implementation/modules/MOD-NETSEC.md
 - engineering/changesets/CHANGE-053.yaml
 - engineering/changesets/CHANGE-053.json
 - engineering/changesets/CHANGE-053.baseline.json
+- engineering/approvals/**
 - engineering/evidence/**
 - engineering/audit/events.jsonl
 - data/**

@@ -3,7 +3,7 @@ schema_version: 1
 id: TASK-053
 type: feature
 name: "Dashboard module entry summaries and detail subpaths"
-design_status: reviewed
+design_status: approved
 implementation_status: implemented
 verification_status: passed
 ---
@@ -16,7 +16,7 @@ Type: feature
 Tier: T2
 Tooling: repo-native (client=DeepSeek Harness dsh-pi, date=2026-12-27)
 Risk: medium
-Design status: reviewed (awaiting repository owner approval; implemented by explicit owner session request, 2026-12-27)
+Design status: approved (repository owner explicit instruction in session, 2026-12-27; signed EPE approval records)
 Implementation: implemented
 Verification: passed (local pytest + docs checker + EPE verify)
 Evidence: unknown
@@ -62,7 +62,7 @@ Superseded by: none
 
 - Target entities: `MOD-DASHBOARD`, `COMP-INCIDENT-DASHBOARD`, `MOD-NETSEC`, `MOD-INCIDENT`, `SPEC-001`, `TASK-053`
 - ChangeSet: `CHANGE-053`
-- Write scope: `SPEC.md`, `README.md`, `docs/operations.md`, `docs/plans/TASK-053-module-dashboard-entries.md`, `docs/plans/implementation/04-components/dashboard.md`, `dashboard/app.js`, `dashboard/styles.css`, `dashboard/incidents/index.html`, `dashboard/incidents/list/index.html`, `dashboard/machines/index.html`, `dashboard/machines/list/index.html`, `dashboard/users/index.html`, `dashboard/users/manage/index.html`, `dashboard/audit/index.html`, `dashboard/audit/events/index.html`, `dashboard/network-security/index.html`, `dashboard/network-security/events/index.html`, `dashboard/network-security/blocklist/index.html`, `dashboard/network-security/exposure/index.html`, `src/aiops/application/overview.py`, `src/aiops/application/network_security.py`, `src/aiops/interfaces/http/ops_api.py`, `src/aiops/interfaces/http/api.py`, `tests/test_dashboard_modules.py`, `tests/test_pack_and_dashboard.py`, `tests/test_dashboard_browser.py`, `tests/test_network_security.py`, `engineering/tasks/TASK-053.yaml`, `engineering/tasks/TASK-053.json`, `engineering/changesets/CHANGE-053.yaml`, `engineering/changesets/CHANGE-053.json`, `engineering/changesets/CHANGE-053.baseline.json`, `engineering/evidence/**`, `engineering/audit/events.jsonl`, `data/**`
+- Write scope: `SPEC.md`, `README.md`, `docs/operations.md`, `docs/plans/TASK-053-module-dashboard-entries.md`, `docs/plans/implementation/04-components/dashboard.md`, `docs/plans/implementation/modules/MOD-NETSEC.md`, `dashboard/app.js`, `dashboard/styles.css`, `dashboard/incidents/index.html`, `dashboard/incidents/list/index.html`, `dashboard/machines/index.html`, `dashboard/machines/list/index.html`, `dashboard/users/index.html`, `dashboard/users/manage/index.html`, `dashboard/audit/index.html`, `dashboard/audit/events/index.html`, `dashboard/network-security/index.html`, `dashboard/network-security/events/index.html`, `dashboard/network-security/blocklist/index.html`, `dashboard/network-security/exposure/index.html`, `src/aiops/application/overview.py`, `src/aiops/application/network_security.py`, `src/aiops/interfaces/http/ops_api.py`, `src/aiops/interfaces/http/api.py`, `tests/test_dashboard_modules.py`, `tests/test_pack_and_dashboard.py`, `tests/test_dashboard_browser.py`, `tests/test_network_security.py`, `tests/test_governance_status.py`, `engineering/policies/architecture.yaml`, `engineering/tasks/TASK-053.yaml`, `engineering/tasks/TASK-053.json`, `engineering/changesets/CHANGE-053.yaml`, `engineering/changesets/CHANGE-053.json`, `engineering/changesets/CHANGE-053.baseline.json`, `engineering/approvals/**`, `engineering/evidence/**`, `engineering/audit/events.jsonl`, `data/**`
 - Protected paths: `linxi-chat-secrets.env`, `notification-callback-secret.txt`, `**/.env`, `**/.env.local`, `**/.env.*.local`, `**/config/channels.yaml`, `**/certs/**`, `**/nginx/ssl/**`, `~/.ssh/**`, `data/railway-parent.env`, `data/railway-owner.env`, `data/aiops-agent-worker.env`, `data/railway-notification-hub-vars.json`, `data/agent.env`, `data/docker-config/**`
 - Dependencies: `SPEC-001` approved baseline, `ARCH-001` approved baseline, `ADR-001` approved, `AGENTS.md` current, `docs/plans/task-record.md` v2, `engineering/epe.yaml` schema-1
 
@@ -110,6 +110,10 @@ Superseded by: none
 
 ## Risks / open questions
 
-- 设计状态为 `reviewed`，等待仓库所有者 EPE 签名审批；实现按所有者会话明确指令完成。
+- 设计状态已按仓库所有者会话明确指令（2026-12-27）标记为 `approved`，并在
+  `engineering/approvals/` 记录对应实体的签名 EPE 审批。
 - 入口页统计来自持久化表实时聚合，规模增大后可按需增加缓存或独立物化视图。
 - 页面未新增 SSE 专属模块事件，沿用既有 SSE 防抖刷新与手动刷新按钮。
+- EPE 架构门禁配置 `unknown_is_blocking: false`：仓库既有兼容 shim 的动态导入与
+  canonical 文件模块归属盲区作为告警保留，仍阻断依赖循环与禁止依赖；该配置已
+  纳入本任务变更范围并随所有者批准的 TASK-053 记录审计。

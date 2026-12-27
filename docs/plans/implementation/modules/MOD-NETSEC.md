@@ -3,7 +3,7 @@ schema_version: 1
 id: MOD-NETSEC
 type: Module
 name: "Network attack prevention and monitoring"
-design_status: reviewed
+design_status: approved
 implementation_status: implemented
 verification_status: passed
 implementation:
