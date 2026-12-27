@@ -51,9 +51,20 @@ def test_railway_manifest_dockerfile_entrypoint_and_machine_examples():
         assert forbidden in dockerignore.splitlines()
 
     registry = load_machine_registry(REPO / "deploy" / "machines.example.yaml")
+    home = registry.get("home")
+    assert home is not None
+    assert home.transport == "local"
+    assert home.address == "localhost"
+    assert "lanshi-ms-7d99" in home.aliases
+    assert registry.resolve("local") == home
     assert registry.get("lanshi-dev") is not None
-    assert registry.get("lanshi-dev").transport == "local"
-    assert "lanshi-ms-7d99" in registry.get("lanshi-dev").aliases
+    lanshi_dev = registry.get("lanshi-dev")
+    assert lanshi_dev.transport == "ssh"
+    assert lanshi_dev.address == "lanshi-dev.example.invalid"
+    assert lanshi_dev.ssh_user == "ops"
+    assert lanshi_dev.ssh_port == 22
+    assert lanshi_dev.ssh_key_env == "AIOPS_SSH_KEY_LANSHI_DEV"
+    assert "local" not in lanshi_dev.aliases
     assert registry.get("lab") is not None
     assert registry.get("lab").transport == "ssh"
     assert registry.get("lab").ssh_key_env == "AIOPS_SSH_KEY_LAB"

@@ -1,6 +1,6 @@
 # Local child agent container
 
-The child container runs on each machine (`lanshi-dev`, `lab`, ...) and only
+The child container runs on each machine (`home`, `lanshi-dev`, `lab`, ...) and only
 uploads sanitized inventory/snapshots, emits script-audit Incidents, and sends
 heartbeats to the Railway parent API. It never executes operational scripts,
 health checks, or high-risk Actions. Script files, SSH keys, host manifests,
@@ -17,7 +17,7 @@ chmod 600 data/agent.env
 
 Edit `data/agent.env` locally (never commit it):
 
-- `AIOPS_MACHINE_ID`: `lanshi-dev` or `lab`
+- `AIOPS_MACHINE_ID`: `home`, `lanshi-dev` or `lab`
 - `AIOPS_INCIDENT_API_URL`: Railway parent URL, e.g. `https://<domain>`
 - `AIOPS_API_TOKEN`: local bearer token matching the parent service/user token
 - `AIOPS_SCRIPT_MANIFEST`: `/config/scripts-manifest.yaml`

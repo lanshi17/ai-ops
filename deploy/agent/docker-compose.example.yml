@@ -1,5 +1,5 @@
 ---
-# Local child agent container (lanshi-dev / lab).
+# Local child agent container (home / lanshi-dev / lab).
 # Builds the same application image as the Railway parent container, overrides
 # CMD with the agent entrypoint, and mounts local files read-only. Put real
 # values only in untracked data/agent.env (never commit secrets or real host

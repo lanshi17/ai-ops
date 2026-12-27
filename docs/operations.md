@@ -24,7 +24,7 @@ certificates or secret stores still require explicit authorization under
 | Lifecycle modules | `src/aiops/application/automation.py`, `src/aiops/application/catalog.py`, `src/aiops/application/changes.py`, `src/aiops/application/knowledge.py`, `src/aiops/application/secrets.py`, `src/aiops/infrastructure/integrations/ai/context_collector.py` | Cron schedules + canary batch rollouts, asset/service catalog & drift, change tracking + rollback metadata, postmortems/KB, secret-reference metadata + break-glass audit, read-only diagnostic context collector |
 | Realtime/telemetry | `src/aiops/application/stream.py`, `src/aiops/application/jobs.py`, Dashboard SSE | SSE event stream (`incident_event`/`job`/`job_log`), Job execution log API, detection/close/AI-suggestion histograms and token/fallback telemetry |
 | PostgreSQL migration | `migrations/postgres/0001_initial.sql` … `0012_outbox_events.sql` | Incident/event/approval/idempotency/callback, users/tokens/sessions, machines/inventory/platform-audit, admin sessions, triage guidance, jobs/maintenance/active dedup/reminders, schedules/rollouts/changes, knowledge/secrets/break-glass, job logs, transactional outbox events |
-| Compose / Railway | `deploy/docker-compose.yml`, `railway.json`, `deploy/entrypoint.sh` | Incident API + PostgreSQL control plane; `lanshi-dev`/`lab` push reports/heartbeats; runners remain separate |
+| Compose / Railway | `deploy/docker-compose.yml`, `railway.json`, `deploy/entrypoint.sh` | Incident API + PostgreSQL control plane; `home`/`lanshi-dev`/`lab` push reports/heartbeats; runners remain separate |
 
 The notification-hub service is an external deployment unit; integrate through its
 `/notify` and signed callback HTTP API. Its code is not part of this repository.
@@ -325,7 +325,8 @@ environment/tags/aliases, enable flag, optional SSH reference names, and
 its own script manifest. When `AIOPS_MACHINE_REGISTRY` is set, the Incident API
 idempotently syncs machine metadata into the database on startup; configure the
 same variable on the Wrapper host for execution routing. This example uses
-placeholder hosts only — keep real hostnames, manifests, SHA-256 values and
+placeholder hosts only and models `home` as the local workstation plus
+`lanshi-dev` and `lab` as SSH machines — keep real hostnames, manifests, SHA-256 values and
 environment variable names in local deployment files, never secrets in the
 repository:
 
@@ -396,9 +397,9 @@ issues or the API rejected the upload/incident request (report is still written 
 `runtime_bindings` (schema version 1, reference/classification counts,
 uncovered list) and stores the summary; systemd/cron units referencing missing
 or unmanaged script paths remain visible as `runtime_ok=false` until their
-owner-approved remediation or disposition. On the current control host the
-untracked `data/machines.yaml` registers `lanshi-ms-7d99` (aliases `local`,
-`localhost`) with the existing `data/scripts-manifest.yaml`; the real local
+owner-approved remediation or disposition. On the current home host the
+untracked `data/machines.yaml` registers `home` (aliases `local`,
+`localhost`, `lanshi-ms-7d99`) with the existing `data/scripts-manifest.yaml`; the real local
 report and runtime finding are under gitignored `data/` and are not copied into
 this repository.
 
@@ -498,20 +499,20 @@ findings, filterable script inventory table, and registered Action metadata).
 The same data is available directly:
 
 ```bash
-# Inventory rows (120 scanned scripts on the current control host) with filters.
+# Inventory rows (scanned scripts on the current home host) with filters.
 curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
-  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/scripts?limit=200"
+  "http://127.0.0.1:8080/api/v1/machines/home/scripts?limit=200"
 curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
-  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/scripts?status=managed&policy_category=&q="
+  "http://127.0.0.1:8080/api/v1/machines/home/scripts?status=managed&policy_category=&q="
 
-# Registered Action metadata (21 Actions on the current control host) without
+# Registered Action metadata on the current home host without
 # script source or secret values.
 curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
-  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/actions"
+  "http://127.0.0.1:8080/api/v1/machines/home/actions"
 
 # Redacted aggregate history of inventory uploads for this machine.
 curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
-  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/inventory/history?limit=20"
+  "http://127.0.0.1:8080/api/v1/machines/home/inventory/history?limit=20"
 ```
 
 `scripts` accepts `status`, `policy_category`, `q`, `limit` (1–500), `offset`
@@ -590,11 +591,11 @@ diffs with:
 
 ```bash
 curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
-  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/inventory/snapshots?limit=20"
+  "http://127.0.0.1:8080/api/v1/machines/home/inventory/snapshots?limit=20"
 curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
-  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/inventory/snapshots/1"
+  "http://127.0.0.1:8080/api/v1/machines/home/inventory/snapshots/1"
 curl -fsS -H "Authorization: Bearer $AIOPS_API_TOKEN" \
-  "http://127.0.0.1:8080/api/v1/machines/lanshi-ms-7d99/inventory/diff"
+  "http://127.0.0.1:8080/api/v1/machines/home/inventory/diff"
 ```
 
 `/inventory/snapshots` accepts `limit` (1–100) and `offset`, returns sanitized
@@ -660,8 +661,8 @@ Exit codes: `0` heartbeat accepted; `1` API rejection/HTTP error (for example
 401/404); `2` usage/config/transport error (missing machine ID or token env,
 invalid ID, timeout, connection failure). The CLI accepts `--machine-id`,
 `--api-url`, `--api-token-env` (default `AIOPS_API_TOKEN`) and
-`--request-timeout`. On the current control host a real heartbeat changed
-`lanshi-ms-7d99` from `offline` to `online`, updated `last_seen_at`, and left
+`--request-timeout`. A heartbeat for the current home host changes
+`home` from `offline` to `online`, updates `last_seen_at`, and leaves
 120 scripts/18 managed/102 ignored/21 Actions/5 script-audit Incidents unchanged
 (after the two reviewed `out_of_scope` dispositions).
 
@@ -1114,15 +1115,16 @@ dangerous actions, approval bypass, signature failures, lost incident state,
 missing audit events, or runner privilege issues occur. Record the Incident ID,
 trigger reason, last safe state and recovery action before resuming.
 
-## Railway Docker deployment (lanshi-dev + lab topology)
+## Railway Docker deployment (home + lanshi-dev + lab topology)
 
 Owner deployment idea: run **Incident API + PostgreSQL + Dashboard** as the
 central control plane on Railway (Docker), while the owner's machines are
-`lanshi-dev` and `lab`. The Railway image is a control plane only; Action
+`home` (current local workstation), `lanshi-dev` (SSH-accessible host) and
+`lab` (SSH-accessible lab host). The Railway image is a control plane only; Action
 Wrapper/StackStorm/OpenClaw/notification-hub remain separate trust/deployment
-units. `lanshi-dev` and `lab` push read-only inventory reports, masked secret
+units. `home`, `lanshi-dev` and `lab` push read-only inventory reports, masked secret
 scans and heartbeats to Railway over HTTPS; actual host script execution (if
-enabled) stays on the controlled runner host (for example `lanshi-dev` with
+enabled) stays on the controlled runner host (for example `home` with
 StackStorm/Wrapper and its untracked `AIOPS_MACHINE_REGISTRY`), never inside
 the Railway container.
 
@@ -1130,8 +1132,8 @@ the Railway container.
 Railway (Docker: Incident API + PostgreSQL + Dashboard)
         ▲ HTTPS: /machines/{id}/inventory, /heartbeat, /incidents, approvals
         │
-   ┌────┴──────────────┐
-lanshi-dev (push CLI,       lab (push CLI; optional SSH runner target)
+   ┌────┴──────────────┬──────────────────┐
+ home (local agent,    lanshi-dev (SSH)   lab (SSH)
  optional StackStorm/runner)
 ```
 
@@ -1174,10 +1176,10 @@ addresses/secrets were supplied, so nothing was deployed):
    available. Confirm the idempotent migrations ran in the deploy logs
    (0001–0005). Log in with the configured administrator username and password.
 4. Use the Railway `AIOPS_API_TOKEN` service credential for machine/API
-   automation only. Register the two machines through `POST /api/v1/machines`
-   or the Dashboard registration form with IDs `lanshi-dev` and `lab`, their
+   automation only. Register the machines through `POST /api/v1/machines`
+   or the Dashboard registration form with IDs `home`, `lanshi-dev` and `lab`, their
    eventual transport metadata/aliases/environment/tags, and no secret values.
-   For collaborators, set `machine_scope: ["lanshi-dev"]` or `["lab"]` on
+   For collaborators, set `machine_scope: ["home"]`, `["lanshi-dev"]` or `["lab"]` on
    operator/viewer users (admin/service tokens stay global; see the roles
    section above). Create API Tokens through `POST /api/v1/users/{id}/tokens`
    with the service token if an API client needs a scoped credential; the
@@ -1188,7 +1190,7 @@ addresses/secrets were supplied, so nothing was deployed):
 
    ```bash
    export AIOPS_INCIDENT_API_URL="https://<railway-public-domain>"
-   export AIOPS_MACHINE_ID="lanshi-dev"   # or lab
+   export AIOPS_MACHINE_ID="home"   # or lanshi-dev / lab
    # AIOPS_API_TOKEN comes from the local secret manager
    .venv/bin/python -m aiops.infrastructure.machine_report \
      --machine-registry data/machines.yaml \
@@ -1199,11 +1201,10 @@ addresses/secrets were supplied, so nothing was deployed):
    ```
 
    Schedule report/heartbeat externally (cron/systemd timer, not installed by
-   this repo). `lanshi-dev` can additionally run StackStorm/Action Wrapper and
-   the SSH runner for `lab`; those components are not in the Railway image.
-   The current local test DB still records `lanshi-ms-7d99` (alias
-   `lanshi-dev`); a fresh Railway database should register the canonical
-   `lanshi-dev` and `lab` IDs.
+   this repo). `home` can additionally run StackStorm/Action Wrapper and the
+   SSH runner for `lanshi-dev` / `lab`; those components are not in the Railway
+   image. Register canonical `home` (aliases `local`, `localhost`,
+   `lanshi-ms-7d99`), `lanshi-dev` and `lab` IDs.
 
 ### Local child container agent (`deploy/agent/`)
 
@@ -1302,7 +1303,7 @@ docker run -d --name aiops-triage-worker --restart unless-stopped \
 ```
 
 ```bash
-# On lanshi-dev/lab: create the untracked local env file (never commit it) and
+# On home/lanshi-dev/lab: create the untracked local env file (never commit it) and
 # an isolated config directory containing only manifest/policy (never mount
 # data/ with railway-parent.env or other parent secrets).
 mkdir -p data/agent-config
@@ -1351,26 +1352,24 @@ shadowing `/app`, `/usr/bin` or `/usr/lib`) so runtime classifications match
 the host.
 
 Use a least-privilege agent user instead of the Railway service token on the
-machine: create an `operator` user with `machine_scope: ["lanshi-dev"]` (or
-`["lab"]`) via `POST /api/v1/users` and create its token via
+machine: create an `operator` user with `machine_scope: ["home"]` (or
+`["lanshi-dev"]` / `["lab"]`) via `POST /api/v1/users` and create its token via
 `POST /api/v1/users/{user_id}/tokens` using the parent service token, then put
 only that user token and the Railway URL into the local untracked
 `data/agent.env` (mode 600). The service token stays for parent administration;
 the scoped agent token can access only its machine/report/heartbeat/Incidents
 and receives `403 FORBIDDEN` for other machines, users, or scoped resources.
-On `lanshi-dev`, the scoped `lanshi-dev-agent` token was verified against the
-Railway parent: first `--once` uploaded snapshot 1 and created 5 script-audit
-Incidents; a second cycle uploaded snapshot 2 with diff 1→2 unchanged and
-Incident dedup 5, while `/machines/lab` and `/users` returned 403.
+Each machine gets its own scoped agent token (for example `home-agent`,
+`lanshi-dev-agent`, `lab-agent`); verify that it can read only its own machine
+and receives `403 FORBIDDEN` for other machines and `/users`.
 
 `deploy/entrypoint.sh` can be tested without starting a server by placing
 logging `python`/`uvicorn` shims on `PATH` (`tests/test_railway_deploy.py`
 does this): PostgreSQL URLs run migrate then uvicorn on the injected `$PORT`;
 SQLite URLs skip migrate; `DATABASE_URL` is accepted when
 `AIOPS_DATABASE_URL` is unset. `docker compose -f deploy/docker-compose.yml
-config` validates the existing local Compose path. A real
-`railway up`/GitHub deployment and real `lanshi-dev`/`lab` addresses remain
-owner deployment actions.
+config` validates the existing local Compose path. Real hostnames, SSH
+accounts and secret references remain deployment inputs and are not committed.
 
 Deployment note for CLI-created services: `railway add --service aiops-api`
 followed by `railway up` did not automatically apply the repository

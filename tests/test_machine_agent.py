@@ -414,7 +414,7 @@ def test_agent_container_assets_and_dockerfile_are_read_only_safe():
         encoding="utf-8"
     )
     for expected in (
-        "AIOPS_MACHINE_ID=lanshi-dev",
+        "AIOPS_MACHINE_ID=home",
         "AIOPS_INCIDENT_API_URL=https://replace-with-railway-domain",
         "AIOPS_API_TOKEN=replace-via-local-secret-manager",
         "AIOPS_SCRIPT_MANIFEST=/config/scripts-manifest.yaml",

@@ -5,16 +5,30 @@
 # private keys or tokens in this file.
 schema_version: 1
 machines:
-  - machine_id: lanshi-dev
-    name: lanshi-dev
+  - machine_id: home
+    name: home
     address: localhost
     transport: local
-    environment: dev
-    tags: [local, control, dev]
+    environment: home
+    tags: [local, control, workstation, home]
     aliases: [local, localhost, lanshi-ms-7d99]
     enabled: true
-    description: lanshi-dev control/runner host running the existing machine-local script manifest.
+    description: Current home workstation running the local script manifest.
     manifest: data/scripts-manifest.yaml
+
+  - machine_id: lanshi-dev
+    name: lanshi-dev
+    address: lanshi-dev.example.invalid
+    transport: ssh
+    environment: dev
+    tags: [linux, dev, ssh]
+    aliases: []
+    enabled: true
+    description: SSH-accessible lanshi-dev host with its own script manifest and runner target.
+    ssh_user: ops
+    ssh_port: 22
+    ssh_key_env: AIOPS_SSH_KEY_LANSHI_DEV
+    manifest: data/machines/lanshi-dev.manifest.yaml
 
   - machine_id: lab
     name: lab
