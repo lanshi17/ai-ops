@@ -31,24 +31,20 @@ def build_machines_router(
         transport: str | None = Query(default=None),
         environment: str | None = Query(default=None),
         tag: str | None = Query(default=None),
+        limit: int = Query(default=50, ge=1, le=200),
+        offset: int = Query(default=0, ge=0),
         principal: Principal = Depends(authenticate),
         machines: MachineService = Depends(get_machine_service),
     ) -> dict[str, Any]:
-        result = machines.list_machines(
+        return machines.list_machines(
             enabled=enabled,
             transport=transport,
             environment=environment,
             tag=tag,
+            machine_ids=_machine_scope(principal),
+            limit=limit,
+            offset=offset,
         )
-        scope = _machine_scope(principal)
-        if scope is not None:
-            items = [
-                item for item in result["items"] if item["machine_id"] in scope
-            ]
-            result["items"] = items
-            result["machines"] = items
-            result["total"] = len(items)
-        return result
 
     @router.get("/api/v1/machines/{machine_id}")
     def get_machine(
@@ -104,6 +100,12 @@ def build_machines_router(
             environment=payload.environment if "environment" in fields else None,
             tags=payload.tags if "tags" in fields else None,
             aliases=payload.aliases if "aliases" in fields else None,
+            address=payload.address if "address" in fields else None,
+            transport=payload.transport if "transport" in fields else None,
+            ssh_user=payload.ssh_user if "ssh_user" in fields else None,
+            ssh_port=payload.ssh_port if "ssh_port" in fields else None,
+            ssh_key_env=payload.ssh_key_env if "ssh_key_env" in fields else None,
+            manifest_path=payload.manifest_path if "manifest_path" in fields else None,
             actor=principal.username,
             actor_role=principal.role,
             request_id=_request_id(request),
@@ -206,6 +208,7 @@ def build_machines_router(
         q: str | None = Query(default=None),
         limit: int = Query(default=200, ge=1, le=500),
         offset: int = Query(default=0, ge=0),
+        include_details: bool = Query(default=True),
         principal: Principal = Depends(authenticate),
         machines: MachineService = Depends(get_machine_service),
     ) -> dict[str, Any]:
@@ -217,12 +220,95 @@ def build_machines_router(
             q=q,
             limit=limit,
             offset=offset,
+            include_details=include_details,
+        )
+
+    @router.get("/api/v1/machines/{machine_id}/inventory/runtime-findings")
+    def list_machine_runtime_findings(
+        machine_id: str,
+        limit: int = Query(default=50, ge=1, le=500),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
+        return machines.list_inventory_collection(
+            machine_id,
+            kind="runtime-findings",
+            limit=limit,
+            offset=offset,
+        )
+
+    @router.get("/api/v1/machines/{machine_id}/inventory/secret-findings")
+    def list_machine_secret_findings(
+        machine_id: str,
+        limit: int = Query(default=50, ge=1, le=500),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
+        return machines.list_inventory_collection(
+            machine_id,
+            kind="secret-findings",
+            limit=limit,
+            offset=offset,
+        )
+
+    @router.get("/api/v1/machines/{machine_id}/inventory/secret-unreadable")
+    def list_machine_secret_unreadable(
+        machine_id: str,
+        limit: int = Query(default=50, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
+        return machines.list_inventory_collection(
+            machine_id,
+            kind="secret-unreadable",
+            limit=limit,
+            offset=offset,
+        )
+
+    @router.get("/api/v1/machines/{machine_id}/inventory/unreadable")
+    def list_machine_unreadable(
+        machine_id: str,
+        limit: int = Query(default=50, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
+        return machines.list_inventory_collection(
+            machine_id,
+            kind="unreadable",
+            limit=limit,
+            offset=offset,
+        )
+
+    @router.get("/api/v1/machines/{machine_id}/inventory/duplicate-groups")
+    def list_machine_duplicate_groups(
+        machine_id: str,
+        limit: int = Query(default=50, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
+        return machines.list_inventory_collection(
+            machine_id,
+            kind="duplicate-groups",
+            limit=limit,
+            offset=offset,
         )
 
     @router.get("/api/v1/machines/{machine_id}/actions")
     def list_machine_actions(
         machine_id: str,
         request: Request,
+        limit: int = Query(default=50, ge=1, le=200),
+        offset: int = Query(default=0, ge=0),
         principal: Principal = Depends(authenticate),
         machines: MachineService = Depends(get_machine_service),
     ) -> dict[str, Any]:
@@ -230,6 +316,8 @@ def build_machines_router(
         return machines.list_machine_actions(
             machine_id,
             request.app.state.settings,
+            limit=limit,
+            offset=offset,
         )
 
     return router

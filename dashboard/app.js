@@ -21,7 +21,9 @@
     currentIncident: null,
     currentEvents: [],
     currentApprovals: [],
-    guidanceSubmitting: false
+    guidanceSubmitting: false,
+    machineSection: "overview",
+    pagers: {}
   };
   var realtimeSource = null;
   var realtimeRefreshTimer = null;
@@ -100,6 +102,58 @@
     var date = new Date(value);
     if (Number.isNaN(date.getTime())) return String(value);
     return date.toLocaleString();
+  }
+
+  function stringValue(value) {
+    if (value === null || value === undefined) return "-";
+    if (typeof value === "string") return value || "-";
+    if (typeof value === "boolean") return value ? "是" : "否";
+    if (typeof value === "number") return String(value);
+    try {
+      return JSON.stringify(value);
+    } catch (error) {
+      return String(value);
+    }
+  }
+
+  function pagerFor(key, defaultLimit) {
+    if (!state.pagers[key]) {
+      state.pagers[key] = {
+        offset: 0,
+        limit: defaultLimit || 20,
+        total: 0
+      };
+    }
+    return state.pagers[key];
+  }
+
+  function renderPager(containerId, pager, load) {
+    var container = byId(containerId);
+    if (!container) return;
+    clearChildren(container);
+    if (pager.total <= pager.limit) return;
+    var previous = element("button", "上一页", "secondary");
+    previous.type = "button";
+    previous.disabled = pager.offset <= 0;
+    previous.addEventListener("click", function () {
+      pager.offset = Math.max(0, pager.offset - pager.limit);
+      load();
+    });
+    var next = element("button", "下一页", "secondary");
+    next.type = "button";
+    next.disabled = pager.offset + pager.limit >= pager.total;
+    next.addEventListener("click", function () {
+      pager.offset += pager.limit;
+      load();
+    });
+    container.appendChild(previous);
+    container.appendChild(element(
+      "span",
+      "第 " + (pager.offset + 1) + " - " + Math.min(pager.offset + pager.limit, pager.total) +
+        " 条，共 " + pager.total + " 条",
+      "pagination-summary"
+    ));
+    container.appendChild(next);
   }
 
   function svgIcon(paths, viewBox) {
@@ -977,7 +1031,7 @@
   }
 
   function loadMachineFilterOptions() {
-    return apiRequest("/api/v1/machines", { suppressAuthRedirect: true }).then(function (data) {
+    return apiRequest("/api/v1/machines?limit=200&offset=0", { suppressAuthRedirect: true }).then(function (data) {
       state.machines = Array.isArray(data.items) ? data.items : [];
       populateMachineFilter();
     }).catch(function () {
@@ -1832,11 +1886,17 @@
   }
 
   function loadMachines() {
+    var pager = pagerFor("machines", 20);
     setMessage("加载中...", "machine-message");
-    return apiRequest("/api/v1/machines").then(function (data) {
+    return apiRequest(
+      "/api/v1/machines?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
       state.machines = Array.isArray(data.items) ? data.items : [];
+      pager.total = Number(data.total || state.machines.length);
       renderMachines();
-      setMessage("共 " + state.machines.length + " 台机器", "machine-message");
+      renderPager("machine-pagination", pager, loadMachines);
+      setMessage("共 " + pager.total + " 台机器", "machine-message");
     }).catch(function (error) {
       setMessage("机器加载失败: " + error.message, "machine-message");
     });
@@ -1861,6 +1921,7 @@
     apiRequest("/api/v1/machines", { method: "POST", body: payload }).then(function () {
       setMessage("机器已注册: " + payload.machine_id, "machine-message");
       byId("machine-form").reset();
+      pagerFor("machines", 20).offset = 0;
       return loadMachines();
     }).catch(function (error) {
       setMessage("机器注册失败: " + error.message, "machine-message");
@@ -1876,12 +1937,46 @@
 
   // ---------------------------------------------------------------- machine detail
 
+  var MACHINE_DETAIL_SECTIONS = ["overview", "scripts", "runtime", "secrets", "notes", "history", "actions"];
+
+  function machineLocationFromLocation() {
+    var match = window.location.pathname.match(/\/dashboard\/machines\/([^/]+)(?:\/([^/]+))?\/?$/);
+    if (!match) return { machineId: "", section: "overview" };
+    var section = match[2] ? safeDecode(match[2]) : "overview";
+    if (MACHINE_DETAIL_SECTIONS.indexOf(section) < 0) section = "overview";
+    return { machineId: safeDecode(match[1]), section: section };
+  }
+
   function machineIdFromLocation() {
-    var match = window.location.pathname.match(/\/dashboard\/machines\/([^/]+)\/?$/);
-    return match ? safeDecode(match[1]) : "";
+    return machineLocationFromLocation().machineId;
+  }
+
+  function configureMachineSectionNav() {
+    var nav = byId("machine-detail-nav");
+    if (!nav || !state.machineId) return;
+    var base = "/dashboard/machines/" + encodeURIComponent(state.machineId);
+    var links = nav.querySelectorAll(".section-link");
+    for (var index = 0; index < links.length; index += 1) {
+      var link = links[index];
+      var section = link.dataset.machineSection;
+      link.href = section === "overview" ? base : base + "/" + section;
+      var active = section === state.machineSection;
+      link.classList.toggle("is-active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+  }
+
+  function applyMachineSection() {
+    var sections = document.querySelectorAll(".machine-section");
+    for (var index = 0; index < sections.length; index += 1) {
+      var node = sections[index];
+      node.classList.toggle("hidden", node.dataset.machineSection !== state.machineSection);
+    }
   }
 
   function buildMachineScriptQuery() {
+    var pager = pagerFor("machineScripts", 25);
     var params = new URLSearchParams();
     var fields = [
       ["status", "machine-filter-status"],
@@ -1894,42 +1989,256 @@
       var value = node.value.trim();
       if (value) params.set(pair[0], value);
     });
-    params.set("limit", "200");
+    params.set("limit", String(pager.limit));
+    params.set("offset", String(pager.offset));
+    params.set("include_details", "false");
     return params.toString();
   }
 
-  function renderMachineRuntime(scriptData) {
-    var runtime = (scriptData && scriptData.runtime_bindings) || null;
-    var uncovered = runtime && Array.isArray(runtime.uncovered_references)
-      ? runtime.uncovered_references
-      : [];
-    byId("machine-runtime-findings").textContent = uncovered.length
-      ? JSON.stringify(uncovered, null, 2)
-      : (runtime ? "无未覆盖引用" : "暂无 runtime 审计数据");
+  function renderMachineRuntime(data) {
+    var tbody = byId("machine-runtime-findings");
+    clearChildren(tbody);
+    var items = Array.isArray(data.items) ? data.items : [];
+    var total = Number(data.total || 0);
+    var runtimeMeta = data.runtime_bindings || null;
+    var statusText = data.runtime_ok === true
+      ? "一致"
+      : (data.runtime_ok === false ? "异常" : "未上报");
+    byId("machine-runtime-total").textContent =
+      "共 " + total + " 条未覆盖引用 · Runtime " + statusText;
+    if (items.length === 0) {
+      var emptyRow = element("tr");
+      var emptyText = runtimeMeta ? "无未覆盖引用" : "暂无 runtime 审计数据";
+      var emptyCell = element("td", emptyText, "empty-cell");
+      emptyCell.colSpan = 6;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    items.forEach(function (item) {
+      var row = element("tr");
+      row.appendChild(element("td", stringValue(item.source_type || item.source), "cell-muted"));
+      row.appendChild(element("td", stringValue(item.unit || item.cron_file || item.target), "cell-path"));
+      row.appendChild(element("td", stringValue(item.directive), "cell-code"));
+      row.appendChild(element("td", stringValue(item.script_path_candidate || item.path), "cell-path"));
+      row.appendChild(element("td", stringValue(item.inventory_classification || item.classification), "cell-muted"));
+      row.appendChild(element("td", item.exists === undefined ? "-" : (item.exists ? "是" : "否"), "cell-muted"));
+      tbody.appendChild(row);
+    });
   }
 
-  function renderMachineSecrets(scriptData) {
-    var scan = (scriptData && scriptData.secret_scan) || null;
-    var findings = scan && Array.isArray(scan.findings) ? scan.findings : [];
-    byId("machine-secret-findings").textContent = scan
-      ? (findings.length ? JSON.stringify(findings, null, 2) : "未发现内联凭据")
-      : "未执行凭据扫描";
+  function loadMachineRuntimeFindings() {
+    if (!state.machineId) return Promise.resolve();
+    var pager = pagerFor("machineRuntime", 20);
+    return apiRequest(
+      "/api/v1/machines/" + encodeURIComponent(state.machineId) +
+      "/inventory/runtime-findings?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
+      pager.total = Number(data.total || 0);
+      renderMachineRuntime(data);
+      renderPager("machine-runtime-pagination", pager, loadMachineRuntimeFindings);
+    }).catch(function (error) {
+      clearChildren(byId("machine-runtime-findings"));
+      byId("machine-runtime-total").textContent = "Runtime 加载失败: " + error.message;
+    });
   }
 
-  function renderMachineInventoryNotes(scriptData) {
-    var notes = {
-      unreadable: scriptData && Array.isArray(scriptData.unreadable) ? scriptData.unreadable : [],
-      unreadable_policy_categories: scriptData && scriptData.unreadable_policy_categories
-        ? scriptData.unreadable_policy_categories
-        : {},
-      duplicate_groups: scriptData && Array.isArray(scriptData.duplicate_groups)
-        ? scriptData.duplicate_groups
-        : []
-    };
-    var hasNotes = notes.unreadable.length > 0 || notes.duplicate_groups.length > 0;
-    byId("machine-inventory-notes").textContent = hasNotes
-      ? JSON.stringify(notes, null, 2)
-      : "无不可读文件或重复组";
+  function renderMachineSecrets(data) {
+    var tbody = byId("machine-secret-findings");
+    clearChildren(tbody);
+    var items = Array.isArray(data.items) ? data.items : [];
+    var total = Number(data.total || 0);
+    var scan = data.secret_scan || null;
+    var statusText = data.secret_ok === true
+      ? "无发现"
+      : (data.secret_ok === false ? "发现" : "未执行");
+    byId("machine-secret-total").textContent =
+      "共 " + total + " 条脱敏发现 · 凭据扫描 " + statusText;
+    if (items.length === 0) {
+      var emptyRow = element("tr");
+      var emptyText = scan ? "未发现内联凭据" : "未执行凭据扫描";
+      var emptyCell = element("td", emptyText, "empty-cell");
+      emptyCell.colSpan = 6;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    items.forEach(function (item) {
+      var row = element("tr");
+      row.appendChild(element("td", stringValue(item.path), "cell-path"));
+      row.appendChild(element("td", stringValue(item.line), "cell-num"));
+      row.appendChild(element("td", stringValue(item.kind), "cell-muted"));
+      row.appendChild(element("td", stringValue(item.key), "cell-code"));
+      var severityCell = element("td");
+      severityCell.appendChild(badge(item.severity || "unknown", normalizeClass(item.severity)));
+      row.appendChild(severityCell);
+      row.appendChild(element("td", stringValue(item.fingerprint), "cell-code"));
+      tbody.appendChild(row);
+    });
+  }
+
+  function loadMachineSecrets() {
+    if (!state.machineId) return Promise.resolve();
+    var pager = pagerFor("machineSecret", 20);
+    return apiRequest(
+      "/api/v1/machines/" + encodeURIComponent(state.machineId) +
+      "/inventory/secret-findings?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
+      pager.total = Number(data.total || 0);
+      renderMachineSecrets(data);
+      renderPager("machine-secret-pagination", pager, loadMachineSecrets);
+    }).catch(function (error) {
+      clearChildren(byId("machine-secret-findings"));
+      byId("machine-secret-total").textContent = "凭据扫描加载失败: " + error.message;
+    });
+  }
+
+  function renderMachineSecretUnreadable(data) {
+    var tbody = byId("machine-secret-unreadable-rows");
+    clearChildren(tbody);
+    var items = Array.isArray(data.items) ? data.items : [];
+    var total = Number(data.total || 0);
+    byId("machine-secret-unreadable-total").textContent = "共 " + total + " 个扫描不可读文件";
+    if (items.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "无扫描不可读文件", "empty-cell");
+      emptyCell.colSpan = 3;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    items.forEach(function (item) {
+      var row = element("tr");
+      row.appendChild(element("td", stringValue(item.path), "cell-path"));
+      row.appendChild(element("td", stringValue(item.error_type || item.error), "cell-muted"));
+      row.appendChild(element("td", stringValue(item.reason || item.message || item.error), "cell-muted"));
+      tbody.appendChild(row);
+    });
+  }
+
+  function loadMachineSecretUnreadable() {
+    if (!state.machineId) return Promise.resolve();
+    var pager = pagerFor("machineSecretUnreadable", 20);
+    return apiRequest(
+      "/api/v1/machines/" + encodeURIComponent(state.machineId) +
+      "/inventory/secret-unreadable?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
+      pager.total = Number(data.total || 0);
+      renderMachineSecretUnreadable(data);
+      renderPager("machine-secret-unreadable-pagination", pager, loadMachineSecretUnreadable);
+    }).catch(function (error) {
+      clearChildren(byId("machine-secret-unreadable-rows"));
+      byId("machine-secret-unreadable-total").textContent = "扫描不可读加载失败: " + error.message;
+    });
+  }
+
+  function renderMachineUnreadable(data) {
+    var tbody = byId("machine-unreadable-rows");
+    clearChildren(tbody);
+    var items = Array.isArray(data.items) ? data.items : [];
+    var total = Number(data.total || 0);
+    var categories = data.unreadable_policy_categories || {};
+    var categoryParts = Object.keys(categories).map(function (key) {
+      return key + " " + String(categories[key]);
+    });
+    byId("machine-unreadable-total").textContent =
+      "共 " + total + " 条不可读文件" + (categoryParts.length ? " · " + categoryParts.join(" · ") : "");
+    if (items.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "无不可读文件", "empty-cell");
+      emptyCell.colSpan = 4;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    items.forEach(function (item) {
+      var row = element("tr");
+      row.appendChild(element("td", stringValue(item.path), "cell-path"));
+      row.appendChild(element("td", stringValue(item.error || item.error_type), "cell-muted"));
+      row.appendChild(element("td", stringValue(item.policy_category), "cell-muted"));
+      row.appendChild(element("td", stringValue(item.policy_reason), "cell-muted"));
+      tbody.appendChild(row);
+    });
+  }
+
+  function loadMachineUnreadable() {
+    if (!state.machineId) return Promise.resolve();
+    var pager = pagerFor("machineUnreadable", 20);
+    return apiRequest(
+      "/api/v1/machines/" + encodeURIComponent(state.machineId) +
+      "/inventory/unreadable?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
+      pager.total = Number(data.total || 0);
+      renderMachineUnreadable(data);
+      renderPager("machine-unreadable-pagination", pager, loadMachineUnreadable);
+    }).catch(function (error) {
+      clearChildren(byId("machine-unreadable-rows"));
+      byId("machine-unreadable-total").textContent = "不可读文件加载失败: " + error.message;
+    });
+  }
+
+  function formatPathList(items) {
+    if (!Array.isArray(items)) return "-";
+    var parts = items.map(function (item) {
+      if (typeof item === "string") return item;
+      if (item && typeof item === "object") {
+        if (item.path) {
+          return item.path + (item.status ? " [" + String(item.status) + "]" : "");
+        }
+        return stringValue(item);
+      }
+      return stringValue(item);
+    });
+    return parts.length ? parts.join(", ") : "-";
+  }
+
+  function renderMachineDuplicateGroups(data) {
+    var tbody = byId("machine-duplicate-groups-rows");
+    clearChildren(tbody);
+    var groups = Array.isArray(data.duplicate_groups)
+      ? data.duplicate_groups
+      : (Array.isArray(data.items) ? data.items : []);
+    var total = Number(data.total || 0);
+    byId("machine-duplicate-groups-total").textContent = "共 " + total + " 个重复组";
+    if (groups.length === 0) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "无重复组", "empty-cell");
+      emptyCell.colSpan = 5;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    groups.forEach(function (group) {
+      var row = element("tr");
+      var digest = group.sha256 ? String(group.sha256).slice(0, 16) : "-";
+      row.appendChild(element("td", digest, "cell-code"));
+      row.appendChild(element("td", formatPathList(group.paths), "cell-path"));
+      row.appendChild(element("td", formatPathList(group.managed_paths), "cell-path"));
+      row.appendChild(element("td", formatPathList(group.unreviewed_paths), "cell-path"));
+      row.appendChild(element("td", formatPathList(group.dispositioned_paths), "cell-muted"));
+      tbody.appendChild(row);
+    });
+  }
+
+  function loadMachineDuplicateGroups() {
+    if (!state.machineId) return Promise.resolve();
+    var pager = pagerFor("machineDuplicateGroups", 20);
+    return apiRequest(
+      "/api/v1/machines/" + encodeURIComponent(state.machineId) +
+      "/inventory/duplicate-groups?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
+      pager.total = Number(data.total || 0);
+      renderMachineDuplicateGroups(data);
+      renderPager("machine-duplicate-groups-pagination", pager, loadMachineDuplicateGroups);
+    }).catch(function (error) {
+      clearChildren(byId("machine-duplicate-groups-rows"));
+      byId("machine-duplicate-groups-total").textContent = "重复组加载失败: " + error.message;
+    });
   }
 
   function renderMachineScripts(data) {
@@ -1964,7 +2273,7 @@
     });
   }
 
-  function renderMachineDetail(machine, scriptData) {
+  function renderMachineSummary(machine) {
     byId("machine-detail-title").textContent = "机器 " + machine.machine_id + " · " + machine.status;
     var summary = byId("machine-detail-summary");
     clearChildren(summary);
@@ -1993,10 +2302,6 @@
       box.appendChild(element("span", pair[1] === null || pair[1] === undefined ? "-" : String(pair[1])));
       summary.appendChild(box);
     });
-    renderMachineRuntime(scriptData);
-    renderMachineSecrets(scriptData);
-    renderMachineInventoryNotes(scriptData);
-    renderMachineScripts(scriptData);
   }
 
   function renderMachineHistory(data) {
@@ -2088,10 +2393,17 @@
   }
 
   function loadMachineHistory(machineId) {
+    var pager = pagerFor("machineHistory", 20);
     return apiRequest(
-      "/api/v1/machines/" + encodeURIComponent(machineId) + "/inventory/history?limit=20"
+      "/api/v1/machines/" + encodeURIComponent(machineId) +
+      "/inventory/history?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
     ).then(function (data) {
+      pager.total = Number(data.total || 0);
       renderMachineHistory(data);
+      renderPager("machine-history-pagination", pager, function () {
+        loadMachineHistory(machineId);
+      });
     }).catch(function (error) {
       clearChildren(byId("machine-history-rows"));
       byId("machine-history-total").textContent = "盘点历史加载失败: " + error.message;
@@ -2122,7 +2434,10 @@
     clearChildren(tbody);
     var rawActions = data.items || data.actions || [];
     var actions = Array.isArray(rawActions) ? rawActions : [];
-    byId("machine-actions-total").textContent = "共 " + actions.length + " 个已登记 Actions";
+    var total = data.total === undefined || data.total === null
+      ? actions.length
+      : Number(data.total);
+    byId("machine-actions-total").textContent = "共 " + total + " 个已登记 Actions";
     if (actions.length === 0) {
       var emptyRow = element("tr");
       var emptyCell = element("td", data.error || "暂无已登记 Actions", "empty-cell");
@@ -2146,28 +2461,54 @@
   }
 
   function loadMachineActions(machineId) {
+    var pager = pagerFor("machineActions", 20);
     return apiRequest(
-      "/api/v1/machines/" + encodeURIComponent(machineId) + "/actions"
+      "/api/v1/machines/" + encodeURIComponent(machineId) +
+      "/actions?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
     ).then(function (data) {
+      pager.total = Number(data.total || 0);
       renderMachineActions(data);
+      renderPager("machine-action-pagination", pager, function () {
+        loadMachineActions(machineId);
+      });
     }).catch(function (error) {
-      renderMachineActions({ items: [], error: "Actions 加载失败: " + error.message });
+      pager.total = 0;
+      renderPager("machine-action-pagination", pager, function () {
+        loadMachineActions(machineId);
+      });
+      renderMachineActions({ items: [], total: 0, error: "Actions 加载失败: " + error.message });
     });
   }
 
   function loadMachineScripts() {
     if (!state.machineId) return Promise.resolve();
+    var pager = pagerFor("machineScripts", 25);
     return apiRequest(
       "/api/v1/machines/" + encodeURIComponent(state.machineId) +
       "/scripts?" + buildMachineScriptQuery()
     ).then(function (data) {
-      renderMachineRuntime(data);
-      renderMachineSecrets(data);
-      renderMachineInventoryNotes(data);
+      pager.total = Number(data.total || 0);
       renderMachineScripts(data);
+      renderPager("machine-script-pagination", pager, loadMachineScripts);
     }).catch(function (error) {
+      clearChildren(byId("machine-script-rows"));
       byId("machine-script-total").textContent = "脚本加载失败: " + error.message;
     });
+  }
+
+  function loadMachineSection(machineId, section) {
+    if (section === "scripts") return loadMachineScripts();
+    if (section === "runtime") return loadMachineRuntimeFindings();
+    if (section === "secrets") return Promise.all([loadMachineSecrets(), loadMachineSecretUnreadable()]);
+    if (section === "notes") {
+      var notesPanel = byId("machine-inventory-notes");
+      if (notesPanel) notesPanel.dataset.loaded = "true";
+      return Promise.all([loadMachineUnreadable(), loadMachineDuplicateGroups()]);
+    }
+    if (section === "history") return loadMachineHistory(machineId);
+    if (section === "actions") return loadMachineActions(machineId);
+    return Promise.resolve();
   }
 
   function loadMachinePage() {
@@ -2177,30 +2518,28 @@
       return Promise.resolve();
     }
     setMessage("加载中...", "machine-message");
-    return Promise.all([
-      apiRequest("/api/v1/machines/" + encodeURIComponent(machineId)),
-      apiRequest(
-        "/api/v1/machines/" + encodeURIComponent(machineId) +
-        "/scripts?" + buildMachineScriptQuery()
-      )
-    ]).then(function (results) {
-      renderMachineDetail(results[0], results[1]);
+    configureMachineSectionNav();
+    applyMachineSection();
+    return apiRequest("/api/v1/machines/" + encodeURIComponent(machineId)).then(function (machine) {
+      renderMachineSummary(machine);
       setNodeMessage(byId("machine-message"), "");
-      return Promise.all([
-        loadMachineHistory(machineId),
-        loadMachineActions(machineId)
-      ]);
+      return loadMachineSection(machineId, state.machineSection);
     }).catch(function (error) {
       setMessage("读取机器详情失败: " + error.message, "machine-message");
     });
   }
 
   function initMachinePage() {
-    state.machineId = machineIdFromLocation();
+    var location = machineLocationFromLocation();
+    state.machineId = location.machineId;
+    state.machineSection = location.section;
     byId("machine-script-filters").addEventListener("submit", function (event) {
       event.preventDefault();
+      pagerFor("machineScripts", 25).offset = 0;
       loadMachineScripts();
     });
+    configureMachineSectionNav();
+    applyMachineSection();
     window.AIOPS_PAGE_REFRESH = loadMachinePage;
     return loadMachinePage();
   }
@@ -2542,10 +2881,11 @@
   function renderUsers() {
     var tbody = byId("user-rows");
     clearChildren(tbody);
+    var pager = pagerFor("users", 20);
     var activeCount = state.users.filter(function (user) { return user.active; }).length;
     var adminCount = state.users.filter(function (user) { return user.role === "admin"; }).length;
     byId("user-admin-summary").textContent =
-      "共 " + state.users.length + " 个用户 · 启用 " + activeCount + " · admin " + adminCount;
+      "共 " + pager.total + " 个用户 · 本页启用 " + activeCount + " · 本页 admin " + adminCount;
     if (state.users.length === 0) {
       var emptyRow = element("tr");
       var emptyCell = element("td", "暂无用户", "empty-cell");
@@ -2607,9 +2947,15 @@
   }
 
   function loadUsers() {
-    return apiRequest("/api/v1/users").then(function (data) {
+    var pager = pagerFor("users", 20);
+    return apiRequest(
+      "/api/v1/users?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
       state.users = Array.isArray(data.items) ? data.items : [];
+      pager.total = Number(data.total || state.users.length);
       renderUsers();
+      renderPager("user-pagination", pager, loadUsers);
       return loadPlatformAudit();
     }).catch(function (error) {
       setUserMessage("用户加载失败: " + error.message);
@@ -2629,6 +2975,8 @@
       setUserMessage("用户已创建: " + data.username);
       byId("user-create-form").reset();
       byId("user-active").checked = true;
+      var pager = pagerFor("users", 20);
+      pager.offset = Math.max(0, Math.floor(pager.total / pager.limit) * pager.limit);
       return loadUsers();
     }).catch(function (error) {
       setUserMessage("创建用户失败: " + error.message);
@@ -2655,7 +3003,8 @@
   function renderPlatformAudit() {
     var tbody = byId("platform-audit-rows");
     clearChildren(tbody);
-    byId("platform-audit-total").textContent = "显示最近 " + state.platformAudit.length + " 条";
+    var pager = pagerFor("platformAudit", 20);
+    byId("platform-audit-total").textContent = "共 " + pager.total + " 条平台管理审计";
     if (state.platformAudit.length === 0) {
       var emptyRow = element("tr");
       var emptyCell = element("td", "暂无平台管理审计", "empty-cell");
@@ -2678,9 +3027,15 @@
 
   function loadPlatformAudit() {
     if (!state.principal || state.principal.role !== "admin") return Promise.resolve();
-    return apiRequest("/api/v1/audit/platform?limit=50").then(function (data) {
+    var pager = pagerFor("platformAudit", 20);
+    return apiRequest(
+      "/api/v1/audit/platform?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
       state.platformAudit = Array.isArray(data.items) ? data.items : [];
+      pager.total = Number(data.total || state.platformAudit.length);
       renderPlatformAudit();
+      renderPager("platform-audit-pagination", pager, loadPlatformAudit);
     }).catch(function (error) {
       setUserMessage("平台审计加载失败: " + error.message);
     });
@@ -2694,10 +3049,7 @@
     }
     byId("user-create-form").addEventListener("submit", createUser);
     byId("platform-audit-refresh").addEventListener("click", loadPlatformAudit);
-    window.AIOPS_PAGE_REFRESH = function () {
-      loadUsers();
-      loadPlatformAudit();
-    };
+    window.AIOPS_PAGE_REFRESH = loadUsers;
     return loadUsers();
   }
 
@@ -2705,6 +3057,7 @@
 
   function loadAudit() {
     if (!state.principal) return Promise.resolve();
+    var pager = pagerFor("audit", 20);
     var params = new URLSearchParams();
     var fields = [
       ["incident_id", "audit-incident"],
@@ -2718,12 +3071,14 @@
       var value = node.value.trim();
       if (value) params.set(pair[0], value);
     });
-    params.set("limit", "200");
+    params.set("limit", String(pager.limit));
+    params.set("offset", String(pager.offset));
     setMessage("查询中...", "audit-message");
     return apiRequest("/api/v1/audit/events?" + params.toString()).then(function (data) {
       var tbody = byId("audit-rows");
       clearChildren(tbody);
       var items = data.items || [];
+      pager.total = Number(data.total || items.length);
       if (items.length === 0) {
         var emptyRow = element("tr");
         var emptyCell = element("td", "没有匹配的审计事件", "empty-cell");
@@ -2742,7 +3097,8 @@
           tbody.appendChild(row);
         });
       }
-      setMessage("共 " + items.length + " 条审计事件", "audit-message");
+      renderPager("audit-pagination", pager, loadAudit);
+      setMessage("共 " + pager.total + " 条审计事件", "audit-message");
     }).catch(function (error) {
       setMessage("审计查询失败: " + error.message, "audit-message");
     });
@@ -2751,6 +3107,7 @@
   function initAuditPage() {
     byId("audit-form").addEventListener("submit", function (event) {
       event.preventDefault();
+      pagerFor("audit", 20).offset = 0;
       loadAudit();
     });
     window.AIOPS_PAGE_REFRESH = loadAudit;

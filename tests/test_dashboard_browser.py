@@ -401,33 +401,18 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             page.wait_for_url("**/dashboard/machines/ui-host", timeout=10000)
             page.wait_for_function(
                 "document.querySelector('#machine-detail-title').textContent.includes('ui-host')"
-                " && document.querySelectorAll('#machine-script-rows tr').length === 3"
-                " && document.querySelectorAll('#machine-action-rows tr').length === 1"
-                " && document.querySelector('#machine-history-rows').textContent.includes('scanned 3 / managed 1 / unmanaged 0')",
+                " && document.querySelector('#machine-detail-summary').textContent.includes('UI Host')"
+                " && !document.querySelector('.machine-section[data-machine-section=\"overview\"]').classList.contains('hidden')",
                 timeout=10000,
             )
-            assert "/home/ops/missing.sh" in page.locator("#machine-runtime-findings").inner_text()
-            secret_text = page.locator("#machine-secret-findings").inner_text()
-            assert "/home/ops/c.sh" in secret_text and '"key": "password"' in secret_text
-            notes_text = page.locator("#machine-inventory-notes").inner_text()
-            assert "/usr/local/bin/send_sms.py" in notes_text
-            assert "root_owned_dependency" in notes_text
-            assert '"unreviewed_paths"' in notes_text and "/home/ops/c.sh" in notes_text
-            action_table = page.locator("#machine-action-rows").inner_text()
-            assert "test.echo" in action_table and "否" in action_table
-            assert page.locator("#machine-history-total").inner_text() == "共 1 条盘点上报历史"
-            history_table = page.locator("#machine-history-rows").inner_text()
-            assert "scanned 3 / managed 1 / unmanaged 0" in history_table
-            assert "首次上报" in history_table
-            assert page.locator("#machine-diff").inner_text() == "选择历史记录的“查看差异”显示快照对比"
-            page.locator("#machine-history-rows .machine-diff-button").click()
-            page.wait_for_function(
-                "document.querySelector('#machine-diff').textContent.includes('\"available\": false')",
-                timeout=10000,
-            )
-            assert "Snapshot" in page.locator("#machine-detail-panel .table-wrap").first.locator("thead").inner_text()
-            page.screenshot(path=str(screenshot_machine), full_page=True)
+            assert page.locator(".section-link[data-machine-section=\"overview\"]").get_attribute("aria-current") == "page"
 
+            page.locator(".section-link[data-machine-section=\"scripts\"]").click()
+            page.wait_for_url("**/dashboard/machines/ui-host/scripts", timeout=10000)
+            page.wait_for_function(
+                "document.querySelectorAll('#machine-script-rows tr').length === 3",
+                timeout=10000,
+            )
             page.locator("#machine-filter-status").fill("ignored")
             page.locator("#machine-script-filters button[type=submit]").click()
             page.wait_for_function(
@@ -435,6 +420,62 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 " && document.querySelector('#machine-script-rows').textContent.includes('/home/ops/b.py')",
                 timeout=10000,
             )
+
+            page.locator(".section-link[data-machine-section=\"runtime\"]").click()
+            page.wait_for_url("**/dashboard/machines/ui-host/runtime", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#machine-runtime-findings').textContent.includes('/home/ops/missing.sh')",
+                timeout=10000,
+            )
+            assert "共 1 条未覆盖引用" in page.locator("#machine-runtime-total").inner_text()
+
+            page.locator(".section-link[data-machine-section=\"secrets\"]").click()
+            page.wait_for_url("**/dashboard/machines/ui-host/secrets", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#machine-secret-findings').textContent.includes('/home/ops/c.sh')",
+                timeout=10000,
+            )
+            secret_text = page.locator("#machine-secret-findings").inner_text()
+            assert "/home/ops/c.sh" in secret_text and "password" in secret_text
+            assert "无扫描不可读文件" in page.locator("#machine-secret-unreadable-rows").inner_text()
+
+            page.locator(".section-link[data-machine-section=\"notes\"]").click()
+            page.wait_for_url("**/dashboard/machines/ui-host/notes", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#machine-unreadable-rows').textContent.includes('/usr/local/bin/send_sms.py')"
+                " && document.querySelector('#machine-duplicate-groups-rows').textContent.includes('/home/ops/c.sh')",
+                timeout=10000,
+            )
+            assert "root_owned_dependency" in page.locator("#machine-unreadable-rows").inner_text()
+            assert "/home/ops/c.sh" in page.locator("#machine-duplicate-groups-rows").inner_text()
+
+            page.locator(".section-link[data-machine-section=\"history\"]").click()
+            page.wait_for_url("**/dashboard/machines/ui-host/history", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#machine-history-rows').textContent.includes('scanned 3 / managed 1 / unmanaged 0')",
+                timeout=10000,
+            )
+            assert page.locator("#machine-history-total").inner_text() == "共 1 条盘点上报历史"
+            history_table = page.locator("#machine-history-rows").inner_text()
+            assert "scanned 3 / managed 1 / unmanaged 0" in history_table
+            assert "首次上报" in history_table
+            assert page.locator("#machine-diff").inner_text() == "选择历史记录的“查看差异”显示快照对比"
+            assert "Snapshot" in page.locator('.machine-section[data-machine-section="history"] thead').inner_text()
+            page.locator("#machine-history-rows .machine-diff-button").click()
+            page.wait_for_function(
+                "document.querySelector('#machine-diff').textContent.includes('\"available\": false')",
+                timeout=10000,
+            )
+            page.screenshot(path=str(screenshot_machine), full_page=True)
+
+            page.locator(".section-link[data-machine-section=\"actions\"]").click()
+            page.wait_for_url("**/dashboard/machines/ui-host/actions", timeout=10000)
+            page.wait_for_function(
+                "document.querySelectorAll('#machine-action-rows tr').length === 1",
+                timeout=10000,
+            )
+            action_table = page.locator("#machine-action-rows").inner_text()
+            assert "test.echo" in action_table and "否" in action_table
 
             page.click('a[data-nav="incidents"]')
             page.wait_for_url("**/dashboard/incidents/", timeout=10000)
@@ -646,7 +687,7 @@ def test_dashboard_incident_handoff_approval_and_prompt_browser_flow(
         "AIOPS_ADMIN_PASSWORD_HASH": TEST_ADMIN_PASSWORD_HASH,
         "AIOPS_ADMIN_DISPLAY_NAME": "UI Admin",
         "AIOPS_WEBHOOK_TOKEN": "",
-        "AIOPS_CALLBACK_SECRET": "browser-handoff-callback-secret",
+        "AIOPS_CALLBACK_SECRET": "browser-test-callback-secret",
         "AIOPS_REPOSITORY_ROOT": str(REPO),
         "AIOPS_ACTION_STATE_DB": str(tmp_path / "handoff-action-state.db"),
         "AIOPS_ALLOWED_TARGETS": "local",

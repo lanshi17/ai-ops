@@ -112,10 +112,12 @@ def build_identity_router(
     @router.get("/api/v1/users")
     def list_users(
         principal: Principal = Depends(authenticate),
+        limit: int = Query(default=50, ge=1, le=200),
+        offset: int = Query(default=0, ge=0),
         session: Session = Depends(get_session),
     ) -> dict[str, Any]:
         require_role(principal, "admin")
-        return UserService(session).list_users()
+        return UserService(session).list_users(limit=limit, offset=offset)
 
     @router.get("/api/v1/users/{user_id}")
     def get_user(

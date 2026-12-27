@@ -181,14 +181,26 @@ Dashboard routes are intentionally split per view:
 | `/dashboard/overview/` | Data overview: operations health, performance/resources, machine and AI Agent usage |
 | `/dashboard/incidents/` | Incident list and filters |
 | `/dashboard/incidents/{incident_id}` | Incident alert/log payload, timeline, approvals, AI/resolution and handling forms |
-| `/dashboard/machines/` | Machine list and registration |
-| `/dashboard/machines/{machine_id}` | Machine inventory, runtime/secret findings, history/diff, scripts and Actions |
+| `/dashboard/machines/` | Paginated machine list and registration |
+| `/dashboard/machines/{machine_id}` | Machine overview summary |
+| `/dashboard/machines/{machine_id}/scripts` | Paginated script inventory and filters |
+| `/dashboard/machines/{machine_id}/runtime` | Paginated runtime uncovered references |
+| `/dashboard/machines/{machine_id}/secrets` | Paginated masked secret findings and scan-unreadable files |
+| `/dashboard/machines/{machine_id}/notes` | Paginated unreadable files and duplicate groups |
+| `/dashboard/machines/{machine_id}/history` | Paginated inventory history and snapshot diff |
+| `/dashboard/machines/{machine_id}/actions` | Paginated registered Actions |
 | `/dashboard/users/` | Admin-only user management and platform audit |
 | `/dashboard/audit/` | Audit event query |
 
 Notification links use `/dashboard/incidents/{incident_id}`. Legacy
 `/dashboard/#incident/{incident_id}` links redirect through the login page to
 the same detail route after authentication.
+
+Dashboard list queries (machines, machine scripts/findings/history/actions,
+incidents, users, platform audit and audit events) all send explicit
+`limit`/`offset` parameters to their API and render pagination controls; the
+machine detail page splits each collection into its own routed section so no
+single page loads or renders every inventory collection at once.
 
 The data overview page reads `GET /api/v1/dashboard/overview` (authenticated,
 respecting the caller's `machine_scope`). It aggregates persisted incident

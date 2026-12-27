@@ -460,8 +460,22 @@ class MachineUpdate(StrictModel):
     environment: str | None = Field(default=None, max_length=64)
     tags: list[str] | None = None
     aliases: list[str] | None = None
+    address: str | None = Field(default=None, max_length=255)
+    transport: Literal["local", "ssh"] | None = None
+    ssh_user: str | None = Field(default=None, max_length=128)
+    ssh_port: int | None = Field(default=None, ge=1, le=65535)
+    ssh_key_env: str | None = Field(default=None, max_length=128)
+    manifest_path: str | None = Field(default=None, max_length=1024)
 
-    @field_validator("name", "description", "environment")
+    @field_validator(
+        "name",
+        "description",
+        "environment",
+        "address",
+        "ssh_user",
+        "ssh_key_env",
+        "manifest_path",
+    )
     @classmethod
     def clean_optional_text(cls, value: str | None, info: Any) -> str | None:
         if value is None:

@@ -772,6 +772,50 @@ main {
   border-color: var(--line-300);
 }
 
+.section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line-100);
+}
+
+.section-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--line-200);
+  border-radius: 999px;
+  color: var(--n-700);
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.section-link:hover {
+  border-color: var(--line-300);
+  background: var(--n-150);
+  color: var(--n-950);
+}
+
+.section-link.is-active {
+  border-color: var(--n-950);
+  background: var(--n-950);
+  color: #ffffff;
+}
+
+.machine-section {
+  min-width: 0;
+}
+
+.machine-section > .section-toolbar:not(:first-child) {
+  margin-top: 24px;
+}
+
 .subtitle {
   color: var(--n-450);
   font-size: 11px;

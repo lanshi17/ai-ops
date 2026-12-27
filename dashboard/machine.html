@@ -31,54 +31,23 @@
             </div>
 
             <p id="machine-message" class="status-message" role="status"></p>
-            <div id="machine-detail-summary" class="detail-grid"></div>
 
-            <div class="detail-columns">
-              <section class="detail-subsection" aria-labelledby="runtime-findings-title">
-                <h2 id="runtime-findings-title" class="section-title">Runtime 未覆盖引用</h2>
-                <pre id="machine-runtime-findings" class="code-block"></pre>
-              </section>
-              <section class="detail-subsection" aria-labelledby="secret-findings-title">
-                <h2 id="secret-findings-title" class="section-title">脱敏凭据扫描</h2>
-                <pre id="machine-secret-findings" class="code-block"></pre>
-              </section>
-            </div>
+            <nav id="machine-detail-nav" class="section-nav" aria-label="机器详情分区">
+              <a class="section-link is-active" data-machine-section="overview" href="/dashboard/machines/" aria-current="page">概览</a>
+              <a class="section-link" data-machine-section="scripts" href="/dashboard/machines/">脚本盘点</a>
+              <a class="section-link" data-machine-section="runtime" href="/dashboard/machines/">Runtime 未覆盖</a>
+              <a class="section-link" data-machine-section="secrets" href="/dashboard/machines/">凭据扫描</a>
+              <a class="section-link" data-machine-section="notes" href="/dashboard/machines/">不可读与重复组</a>
+              <a class="section-link" data-machine-section="history" href="/dashboard/machines/">盘点历史与差异</a>
+              <a class="section-link" data-machine-section="actions" href="/dashboard/machines/">Actions</a>
+            </nav>
 
-            <section class="detail-subsection" aria-labelledby="inventory-notes-title">
-              <h2 id="inventory-notes-title" class="section-title">不可读文件与重复组</h2>
-              <pre id="machine-inventory-notes" class="code-block"></pre>
+            <section class="machine-section" data-machine-section="overview" aria-labelledby="machine-overview-title">
+              <h2 id="machine-overview-title" class="section-title">概览</h2>
+              <div id="machine-detail-summary" class="detail-grid"></div>
             </section>
 
-            <section class="detail-subsection" aria-labelledby="machine-history-title">
-              <h2 id="machine-history-title" class="section-title">盘点上报历史</h2>
-              <p id="machine-history-total" class="status-message" role="status"></p>
-              <div class="table-wrap">
-                <table class="data-table wide-table">
-                  <caption class="sr-only">盘点上报历史</caption>
-                  <thead>
-                    <tr>
-                      <th>接收时间</th>
-                      <th>操作者</th>
-                      <th>生成时间</th>
-                      <th>盘点</th>
-                      <th>Runtime</th>
-                      <th>凭据</th>
-                      <th>Actions</th>
-                      <th>Snapshot</th>
-                      <th>摘要</th>
-                    </tr>
-                  </thead>
-                  <tbody id="machine-history-rows"></tbody>
-                </table>
-              </div>
-            </section>
-
-            <section class="detail-subsection" aria-labelledby="machine-diff-title">
-              <h2 id="machine-diff-title" class="section-title">快照差异</h2>
-              <pre id="machine-diff" class="code-block">选择历史记录的“查看差异”显示快照对比</pre>
-            </section>
-
-            <section class="detail-subsection" aria-labelledby="machine-scripts-title">
+            <section class="machine-section" data-machine-section="scripts" aria-labelledby="machine-scripts-title">
               <h2 id="machine-scripts-title" class="section-title">脚本盘点</h2>
               <form id="machine-script-filters" class="filters" aria-label="筛选脚本">
                 <label class="field">Status <input id="machine-filter-status" type="text" placeholder="managed / ignored / duplicate"></label>
@@ -105,11 +74,157 @@
                   <tbody id="machine-script-rows"></tbody>
                 </table>
               </div>
+              <div id="machine-script-pagination" class="pagination"></div>
             </section>
 
-            <section class="detail-subsection" aria-labelledby="machine-actions-title">
-              <h2 id="machine-actions-title" class="section-title">已登记 Actions</h2>
-              <p id="machine-actions-total" class="status-message" role="status"></p>
+            <section class="machine-section" data-machine-section="runtime" aria-labelledby="runtime-findings-title">
+              <div class="section-toolbar">
+                <h2 id="runtime-findings-title" class="section-title">Runtime 未覆盖引用</h2>
+                <span id="machine-runtime-total" class="status-message" role="status"></span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">Runtime 未覆盖引用</caption>
+                  <thead>
+                    <tr>
+                      <th>来源</th>
+                      <th>Unit</th>
+                      <th>Directive</th>
+                      <th>脚本路径</th>
+                      <th>分类</th>
+                      <th>存在</th>
+                    </tr>
+                  </thead>
+                  <tbody id="machine-runtime-findings"></tbody>
+                </table>
+              </div>
+              <div id="machine-runtime-pagination" class="pagination"></div>
+            </section>
+
+            <section class="machine-section" data-machine-section="secrets" aria-labelledby="secret-findings-title">
+              <div class="section-toolbar">
+                <h2 id="secret-findings-title" class="section-title">脱敏凭据扫描</h2>
+                <span id="machine-secret-total" class="status-message" role="status"></span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">脱敏凭据扫描发现</caption>
+                  <thead>
+                    <tr>
+                      <th>Path</th>
+                      <th>行</th>
+                      <th>类型</th>
+                      <th>键</th>
+                      <th>严重度</th>
+                      <th>Fingerprint</th>
+                    </tr>
+                  </thead>
+                  <tbody id="machine-secret-findings"></tbody>
+                </table>
+              </div>
+              <div id="machine-secret-pagination" class="pagination"></div>
+
+              <div class="section-toolbar">
+                <h3 id="secret-unreadable-title" class="section-title">扫描不可读文件</h3>
+                <span id="machine-secret-unreadable-total" class="status-message" role="status"></span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">扫描不可读文件</caption>
+                  <thead>
+                    <tr>
+                      <th>Path</th>
+                      <th>错误类型</th>
+                      <th>详情</th>
+                    </tr>
+                  </thead>
+                  <tbody id="machine-secret-unreadable-rows"></tbody>
+                </table>
+              </div>
+              <div id="machine-secret-unreadable-pagination" class="pagination"></div>
+            </section>
+
+            <section id="machine-inventory-notes" class="machine-section" data-machine-section="notes" aria-labelledby="inventory-notes-title">
+              <h2 id="inventory-notes-title" class="section-title">不可读文件与重复组</h2>
+              <div class="section-toolbar">
+                <h3 class="section-title">不可读文件</h3>
+                <span id="machine-unreadable-total" class="status-message" role="status"></span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">不可读文件</caption>
+                  <thead>
+                    <tr>
+                      <th>Path</th>
+                      <th>错误</th>
+                      <th>Policy</th>
+                      <th>原因</th>
+                    </tr>
+                  </thead>
+                  <tbody id="machine-unreadable-rows"></tbody>
+                </table>
+              </div>
+              <div id="machine-unreadable-pagination" class="pagination"></div>
+
+              <div class="section-toolbar">
+                <h3 class="section-title">重复组</h3>
+                <span id="machine-duplicate-groups-total" class="status-message" role="status"></span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">重复组</caption>
+                  <thead>
+                    <tr>
+                      <th>SHA-256</th>
+                      <th>重复路径</th>
+                      <th>已纳管路径</th>
+                      <th>未复核路径</th>
+                      <th>处置策略</th>
+                    </tr>
+                  </thead>
+                  <tbody id="machine-duplicate-groups-rows"></tbody>
+                </table>
+              </div>
+              <div id="machine-duplicate-groups-pagination" class="pagination"></div>
+            </section>
+
+            <section class="machine-section" data-machine-section="history" aria-labelledby="machine-history-title">
+              <div class="section-toolbar">
+                <h2 id="machine-history-title" class="section-title">盘点上报历史</h2>
+                <span id="machine-history-total" class="status-message" role="status"></span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table wide-table">
+                  <caption class="sr-only">盘点上报历史</caption>
+                  <thead>
+                    <tr>
+                      <th>接收时间</th>
+                      <th>操作者</th>
+                      <th>生成时间</th>
+                      <th>盘点</th>
+                      <th>Runtime</th>
+                      <th>凭据</th>
+                      <th>Actions</th>
+                      <th>Snapshot</th>
+                      <th>摘要</th>
+                    </tr>
+                  </thead>
+                  <tbody id="machine-history-rows"></tbody>
+                </table>
+              </div>
+              <div id="machine-history-pagination" class="pagination"></div>
+
+              <div class="section-toolbar">
+                <h2 id="machine-diff-title" class="section-title">快照差异</h2>
+              </div>
+              <pre id="machine-diff" class="code-block">选择历史记录的“查看差异”显示快照对比</pre>
+            </section>
+
+            <section class="machine-section" data-machine-section="actions" aria-labelledby="machine-actions-title">
+              <div class="section-toolbar">
+                <h2 id="machine-actions-title" class="section-title">已登记 Actions</h2>
+                <span id="machine-actions-total" class="status-message" role="status"></span>
+              </div>
               <div class="table-wrap">
                 <table class="data-table">
                   <caption class="sr-only">已登记 Actions</caption>
@@ -126,6 +241,7 @@
                   <tbody id="machine-action-rows"></tbody>
                 </table>
               </div>
+              <div id="machine-action-pagination" class="pagination"></div>
             </section>
           </section>
         </div>

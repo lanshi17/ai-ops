@@ -232,6 +232,36 @@ def test_dashboard_assets_and_serving(client):
             "machine-action-rows",
             'data-page="machine"',
         ),
+        "/dashboard/machines/ui-host/scripts": (
+            "machine-script-rows",
+            "machine-script-pagination",
+            'data-page="machine"',
+        ),
+        "/dashboard/machines/ui-host/runtime": (
+            "machine-runtime-findings",
+            "machine-runtime-pagination",
+            'data-page="machine"',
+        ),
+        "/dashboard/machines/ui-host/secrets": (
+            "machine-secret-findings",
+            "machine-secret-pagination",
+            'data-page="machine"',
+        ),
+        "/dashboard/machines/ui-host/notes": (
+            "machine-unreadable-rows",
+            "machine-duplicate-groups-pagination",
+            'data-page="machine"',
+        ),
+        "/dashboard/machines/ui-host/history": (
+            "machine-history-rows",
+            "machine-history-pagination",
+            'data-page="machine"',
+        ),
+        "/dashboard/machines/ui-host/actions": (
+            "machine-action-rows",
+            "machine-action-pagination",
+            'data-page="machine"',
+        ),
         "/dashboard/users/": (
             "用户管理",
             "user-admin-panel",
@@ -261,6 +291,7 @@ def test_dashboard_assets_and_serving(client):
         assert "api-token" not in lowered
         assert "sessionstorage" not in lowered
         assert "token=" not in lowered
+    assert client.get("/dashboard/machines/ui-host/unknown").status_code == 404
 
     js = client.get("/dashboard/app.js")
     css = client.get("/dashboard/styles.css")

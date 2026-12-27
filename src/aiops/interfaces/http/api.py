@@ -561,6 +561,24 @@ def create_app(
         def dashboard_machine_page(machine_id: str) -> FileResponse:
             return FileResponse(dashboard_dir / "machine.html")
 
+        @app.get(
+            "/dashboard/machines/{machine_id}/{section}",
+            include_in_schema=False,
+        )
+        def dashboard_machine_section_page(
+            machine_id: str, section: str
+        ) -> FileResponse:
+            if section not in {
+                "scripts",
+                "runtime",
+                "secrets",
+                "notes",
+                "history",
+                "actions",
+            }:
+                raise StarletteHTTPException(status_code=404)
+            return FileResponse(dashboard_dir / "machine.html")
+
         app.mount(
             "/dashboard",
             StaticFiles(directory=str(dashboard_dir), html=True),

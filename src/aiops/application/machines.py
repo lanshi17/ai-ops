@@ -490,6 +490,9 @@ class MachineService:
         transport: str | None = None,
         environment: str | None = None,
         tag: str | None = None,
+        machine_ids: frozenset[str] | None = None,
+        limit: int = 50,
+        offset: int = 0,
     ) -> dict[str, Any]:
         inventories = {
             row.machine_id: row
@@ -499,6 +502,8 @@ class MachineService:
         for machine in self.session.scalars(
             select(Machine).order_by(Machine.machine_id.asc())
         ).all():
+            if machine_ids is not None and machine.machine_id not in machine_ids:
+                continue
             if enabled is not None and bool(machine.enabled) != enabled:
                 continue
             if transport and machine.transport != transport:
@@ -508,7 +513,17 @@ class MachineService:
             if tag and tag not in (machine.tags or []):
                 continue
             items.append(self.machine_to_dict(machine, inventories.get(machine.machine_id)))
-        return {"items": items, "machines": items, "total": len(items)}
+        total = len(items)
+        limit = max(1, min(int(limit), 200))
+        offset = max(0, int(offset))
+        page = items[offset : offset + limit]
+        return {
+            "items": page,
+            "machines": page,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        }
 
     def get_machine(self, machine_id: str) -> dict[str, Any]:
         machine = self._get_machine(machine_id)
@@ -628,6 +643,12 @@ class MachineService:
         environment: str | None = None,
         tags: list[str] | None = None,
         aliases: list[str] | None = None,
+        address: str | None = None,
+        transport: str | None = None,
+        ssh_user: str | None = None,
+        ssh_port: int | None = None,
+        ssh_key_env: str | None = None,
+        manifest_path: str | None = None,
         actor: str,
         actor_role: str,
         request_id: str | None = None,
@@ -676,6 +697,41 @@ class MachineService:
                 except ApiError:
                     machine.aliases = previous
                     raise
+        if address is not None:
+            clean_address = _clean_text(address, "address", max_length=255)
+            if not HOST_RE.fullmatch(clean_address):
+                raise ApiError("VALIDATION_ERROR", "address is not a valid host")
+            if clean_address != machine.address:
+                changes["address"] = {"from": machine.address, "to": clean_address}
+                machine.address = clean_address
+        if transport is not None:
+            if transport not in {"local", "ssh"}:
+                raise ApiError("VALIDATION_ERROR", "transport must be local or ssh")
+            if transport != machine.transport:
+                changes["transport"] = {"from": machine.transport, "to": transport}
+                machine.transport = transport
+        if ssh_user is not None:
+            clean_ssh_user = _clean_text(ssh_user, "ssh_user", max_length=128)
+            if clean_ssh_user != machine.ssh_user:
+                changes["ssh_user"] = {"from": machine.ssh_user, "to": clean_ssh_user}
+                machine.ssh_user = clean_ssh_user
+        if ssh_port is not None:
+            if isinstance(ssh_port, bool) or not isinstance(ssh_port, int) or not 1 <= ssh_port <= 65535:
+                raise ApiError("VALIDATION_ERROR", "ssh_port must be between 1 and 65535")
+            if ssh_port != machine.ssh_port:
+                changes["ssh_port"] = {"from": machine.ssh_port, "to": ssh_port}
+                machine.ssh_port = ssh_port
+        if ssh_key_env is not None:
+            if not isinstance(ssh_key_env, str) or not ENV_NAME_RE.fullmatch(ssh_key_env):
+                raise ApiError("VALIDATION_ERROR", "ssh_key_env must be an environment variable name")
+            if ssh_key_env != machine.ssh_key_env:
+                changes["ssh_key_env"] = {"from": machine.ssh_key_env, "to": ssh_key_env}
+                machine.ssh_key_env = ssh_key_env
+        if manifest_path is not None:
+            clean_manifest = _clean_text(manifest_path, "manifest_path", max_length=1024)
+            if clean_manifest != machine.manifest_path:
+                changes["manifest_path"] = {"from": machine.manifest_path, "to": clean_manifest}
+                machine.manifest_path = clean_manifest
         if not changes:
             machine_dict = self.machine_to_dict(
                 machine, self._inventory_for(machine.machine_id)
@@ -1497,6 +1553,85 @@ class MachineService:
             "changes": changes,
         }
 
+    @staticmethod
+    def _inventory_summary_sections(
+        report: dict[str, Any],
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        runtime = report.get("runtime_bindings")
+        runtime_summary: dict[str, Any] | None = None
+        if isinstance(runtime, dict):
+            runtime_summary = {
+                key: value
+                for key, value in runtime.items()
+                if key not in {"uncovered_references", "references"}
+            }
+        scan = report.get("secret_scan")
+        secret_summary: dict[str, Any] | None = None
+        if isinstance(scan, dict):
+            secret_summary = {
+                key: value
+                for key, value in scan.items()
+                if key not in {"findings", "unreadable"}
+            }
+            unreadable = scan.get("unreadable")
+            secret_summary["unreadable_count"] = (
+                len(unreadable) if isinstance(unreadable, list) else 0
+            )
+        return runtime_summary, secret_summary
+
+    def list_inventory_collection(
+        self,
+        machine_id: str,
+        *,
+        kind: str,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        collections = {
+            "runtime-findings": ("runtime_bindings", "uncovered_references"),
+            "secret-findings": ("secret_scan", "findings"),
+            "secret-unreadable": ("secret_scan", "unreadable"),
+            "unreadable": (None, "unreadable"),
+            "duplicate-groups": (None, "duplicate_groups"),
+        }
+        if kind not in collections:
+            raise ApiError("NOT_FOUND", f"Inventory collection not found: {kind}")
+        machine = self._get_machine(machine_id)
+        inventory = self._inventory_for(machine.machine_id)
+        if inventory is None:
+            raise ApiError("NOT_FOUND", f"Inventory not found for machine: {machine_id}")
+        report = inventory.report if isinstance(inventory.report, dict) else {}
+        parent_key, item_key = collections[kind]
+        container: Any = report.get(parent_key) if parent_key else report
+        raw_rows = container.get(item_key) if isinstance(container, dict) else None
+        rows = raw_rows if isinstance(raw_rows, list) else []
+        total = len(rows)
+        limit = max(1, min(int(limit), 500))
+        offset = max(0, int(offset))
+        page = rows[offset : offset + limit]
+        runtime_summary, secret_summary = self._inventory_summary_sections(report)
+        return {
+            "machine_id": machine.machine_id,
+            "kind": kind,
+            "generated_at": report.get("generated_at") or inventory.generated_at,
+            "received_at": isoformat_z(inventory.received_at),
+            "uploaded_by": inventory.uploaded_by,
+            "ok": bool(inventory.ok),
+            "inventory_ok": report.get("inventory_ok", bool(inventory.ok)),
+            "runtime_ok": report.get("runtime_ok"),
+            "secret_ok": report.get("secret_ok"),
+            "counts": inventory.counts,
+            "runtime_bindings": runtime_summary,
+            "secret_scan": secret_summary,
+            "unreadable_policy_categories": report.get(
+                "unreadable_policy_categories", {}
+            ),
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "items": page,
+        }
+
     def list_machine_scripts(
         self,
         machine_id: str,
@@ -1506,6 +1641,7 @@ class MachineService:
         q: str | None = None,
         limit: int = 200,
         offset: int = 0,
+        include_details: bool = True,
     ) -> dict[str, Any]:
         machine = self._get_machine(machine_id)
         inventory = self._inventory_for(machine.machine_id)
@@ -1533,6 +1669,30 @@ class MachineService:
         offset = max(0, int(offset))
         page = filtered[offset : offset + limit]
         runtime = report.get("runtime_bindings")
+        secret_scan = (
+            report.get("secret_scan")
+            if isinstance(report.get("secret_scan"), dict)
+            else None
+        )
+        manifest_scripts = report.get("manifest_scripts", [])
+        unreadable = report.get("unreadable", [])
+        duplicate_groups = report.get("duplicate_groups", [])
+        if not include_details:
+            if isinstance(runtime, dict):
+                runtime = {
+                    **runtime,
+                    "uncovered_references": [],
+                    "references": [],
+                }
+            if isinstance(secret_scan, dict):
+                secret_scan = {
+                    **secret_scan,
+                    "findings": [],
+                    "unreadable": [],
+                }
+            manifest_scripts = []
+            unreadable = []
+            duplicate_groups = []
         return {
             "machine_id": machine.machine_id,
             "generated_at": report.get("generated_at") or inventory.generated_at,
@@ -1555,24 +1715,43 @@ class MachineService:
             "offset": offset,
             "items": page,
             "scripts": page,
-            "manifest_scripts": report.get("manifest_scripts", []),
+            "manifest_scripts": manifest_scripts,
             "runtime_bindings": runtime if isinstance(runtime, dict) else None,
             "secret_ok": report.get("secret_ok"),
-            "secret_scan": (
-                report.get("secret_scan")
-                if isinstance(report.get("secret_scan"), dict)
-                else None
-            ),
-            "unreadable": report.get("unreadable", []),
+            "secret_scan": secret_scan,
+            "unreadable": unreadable,
             "unreadable_policy_categories": report.get(
                 "unreadable_policy_categories", {}
             ),
-            "duplicate_groups": report.get("duplicate_groups", []),
+            "duplicate_groups": duplicate_groups,
         }
 
     def list_machine_actions(
-        self, machine_id: str, settings: Settings
+        self,
+        machine_id: str,
+        settings: Settings,
+        *,
+        limit: int = 50,
+        offset: int = 0,
     ) -> dict[str, Any]:
+        limit = max(1, min(int(limit), 200))
+        offset = max(0, int(offset))
+
+        def _paged_actions(actions: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
+            total = len(actions)
+            page = actions[offset : offset + limit]
+            return {
+                "machine_id": machine.machine_id,
+                "transport": machine.transport,
+                "enabled": bool(machine.enabled),
+                "total": total,
+                "limit": limit,
+                "offset": offset,
+                "items": page,
+                "actions": page,
+                **extra,
+            }
+
         machine = self._get_machine(machine_id)
         inventory = self._inventory_for(machine.machine_id)
         inventory_report = (
@@ -1589,16 +1768,11 @@ class MachineService:
                 metadata = dict(item)
                 metadata.setdefault("machine_id", machine.machine_id)
                 actions.append(metadata)
-            return {
-                "machine_id": machine.machine_id,
-                "manifest": inventory_report.get("manifest"),
-                "catalog_source": "inventory_report",
-                "transport": machine.transport,
-                "enabled": bool(machine.enabled),
-                "total": len(actions),
-                "items": actions,
-                "actions": actions,
-            }
+            return _paged_actions(
+                actions,
+                manifest=inventory_report.get("manifest"),
+                catalog_source="inventory_report",
+            )
         manifest_text = machine.manifest_path
         if not manifest_text and settings.machine_registry:
             try:
@@ -1641,16 +1815,11 @@ class MachineService:
             metadata["machine_id"] = machine.machine_id
             metadata["manifest_reference"] = manifest_entries[action_name].reference
             actions.append(metadata)
-        return {
-            "machine_id": machine.machine_id,
-            "manifest": str(manifest_path.resolve()),
-            "catalog_source": "local_manifest",
-            "transport": machine.transport,
-            "enabled": bool(machine.enabled),
-            "total": len(actions),
-            "items": actions,
-            "actions": actions,
-        }
+        return _paged_actions(
+            actions,
+            manifest=str(manifest_path.resolve()),
+            catalog_source="local_manifest",
+        )
 
     def sync_registry(self, registry: MachineRegistry) -> dict[str, Any]:
         created: list[str] = []

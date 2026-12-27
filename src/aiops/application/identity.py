@@ -154,10 +154,26 @@ class UserService:
             raise ApiError("NOT_FOUND", f"User not found: {user_id}")
         return user
 
-    def list_users(self) -> dict[str, Any]:
-        rows = self.session.scalars(select(User).order_by(User.created_at.asc(), User.id.asc())).all()
+    def list_users(self, *, limit: int = 50, offset: int = 0) -> dict[str, Any]:
+        total = int(
+            self.session.scalar(select(func.count()).select_from(User)) or 0
+        )
+        limit = max(1, min(int(limit), 200))
+        offset = max(0, int(offset))
+        rows = self.session.scalars(
+            select(User)
+            .order_by(User.created_at.asc(), User.id.asc())
+            .offset(offset)
+            .limit(limit)
+        ).all()
         items = [self.user_to_dict(row) for row in rows]
-        return {"items": items, "users": items, "total": len(items)}
+        return {
+            "items": items,
+            "users": items,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        }
 
     def get_user(self, user_id: str) -> dict[str, Any]:
         return self.user_to_dict(self._get_user(user_id))
