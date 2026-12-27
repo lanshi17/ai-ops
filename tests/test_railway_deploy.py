@@ -286,3 +286,35 @@ def test_unified_entrypoint_agent_role_and_compose_images(tmp_path):
     assert agent["services"]["aiops-agent"]["image"] == (
         "${AIOPS_AGENT_IMAGE:-lanshi47/unified-aiops:latest}"
     )
+
+
+def test_entrypoint_triage_adds_bun_bin_directory_to_path(tmp_path):
+    shim_dir = tmp_path / "bin"
+    shim_dir.mkdir()
+    path_log = tmp_path / "triage-path.log"
+    shim = shim_dir / "python"
+    shim.write_text(
+        "#!/bin/sh\n"
+        "printf '%s\\n' \"$PATH\" > \"$PATH_LOG\"\n",
+        encoding="utf-8",
+    )
+    shim.chmod(0o755)
+    home = tmp_path / "home"
+    bun_bin = home / ".bun" / "bin"
+    bun_bin.mkdir(parents=True)
+    entrypoint = REPO / "deploy" / "entrypoint.sh"
+    completed = subprocess.run(
+        ["/bin/sh", str(entrypoint), "triage", "--help"],
+        env={
+            "PATH": f"{shim_dir}:/usr/bin:/bin",
+            "HOME": str(home),
+            "PATH_LOG": str(path_log),
+        },
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert str(bun_bin) in path_log.read_text(encoding="utf-8").split(":")

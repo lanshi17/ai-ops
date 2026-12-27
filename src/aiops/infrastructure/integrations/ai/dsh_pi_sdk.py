@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from contextlib import contextmanager
@@ -32,6 +33,83 @@ _RATE_LIMIT_RE = re.compile(
     re.IGNORECASE,
 )
 logger = logging.getLogger("aiops.ai.dsh_pi_sdk")
+
+
+def _sdk_env_overrides(*, home: str | None = None) -> dict[str, str]:
+    """Return subprocess env overrides needed by the latest dsh-pi SDK launcher.
+
+    Current dsh-pi builds use ``#!/usr/bin/env bun``. Containers and service
+    managers often keep Bun installed under ``$HOME/.bun/bin`` without adding
+    that directory to ``PATH``; prepend it when present.
+    """
+
+    parts = [
+        item
+        for item in (os.environ.get("PATH") or "").split(os.pathsep)
+        if item
+    ]
+    candidates: list[str] = []
+    bun_install = (os.environ.get("BUN_INSTALL") or "").strip()
+    if bun_install:
+        candidates.append(str(Path(bun_install).expanduser() / "bin"))
+    homes: list[str] = []
+    for value in (home, os.environ.get("HOME"), os.environ.get("USERPROFILE")):
+        if value and value not in homes:
+            homes.append(value)
+    try:
+        default_home = str(Path.home())
+    except (KeyError, RuntimeError):
+        default_home = ""
+    if default_home and default_home not in homes:
+        homes.append(default_home)
+    for value in homes:
+        candidates.append(str(Path(value).expanduser() / ".bun" / "bin"))
+    bun_name = "bun.exe" if os.name == "nt" else "bun"
+    for candidate in candidates:
+        bun_path = Path(candidate) / bun_name
+        if (
+            bun_path.is_file()
+            and os.access(bun_path, os.X_OK)
+            and candidate not in parts
+        ):
+            parts.insert(0, candidate)
+    return {"PATH": os.pathsep.join(parts)} if parts else {}
+
+
+def _sdk_runtime_requirement_error(
+    dsh_bin: str | None, env: dict[str, str]
+) -> str | None:
+    """Return an actionable startup error before spawning an unusable launcher."""
+
+    if not dsh_bin:
+        return None
+    binary = Path(dsh_bin).expanduser()
+    if not binary.is_file():
+        return f"dsh-pi SDK binary not found: {dsh_bin}"
+    try:
+        first_line = (
+            binary.read_bytes()[:512].decode("utf-8", "ignore").splitlines()[0]
+        )
+    except (OSError, IndexError):
+        return None
+    if not first_line.startswith("#!"):
+        return None
+    interpreter = first_line[2:].strip().split()
+    if (
+        len(interpreter) >= 2
+        and interpreter[0] in {"/usr/bin/env", "/bin/env"}
+        and interpreter[1] in {"bun", "bun.exe"}
+    ):
+        search_path = env.get("PATH", "")
+        if not shutil.which("bun", path=search_path) and not shutil.which(
+            "bun.exe", path=search_path
+        ):
+            return (
+                "dsh-pi SDK startup failed: Bun executable was not found on PATH; "
+                "add the Bun installation directory (for example $HOME/.bun/bin) "
+                "to the triage worker PATH"
+            )
+    return None
 
 
 def parse_model_routes(values: Sequence[str] | None) -> tuple[tuple[str, str], ...]:
@@ -221,29 +299,39 @@ class DshPiSdkClient:
             )
         if self._harness_factory is not None:
             return self._harness_factory(self)
+        sdk_env = _sdk_env_overrides()
+        requirement_error = _sdk_runtime_requirement_error(self.dsh_bin, sdk_env)
+        if requirement_error:
+            raise OpenClawError(
+                "AI_UPSTREAM_ERROR", requirement_error, retryable=False
+            )
         try:
-            from deepseek_harness import DeepSeekHarness, DeepSeekHarnessConfig
+            from deepseek_harness import DeepSeekHarness
         except ImportError as exc:
             raise OpenClawError(
                 "AI_UPSTREAM_ERROR",
                 "DeepSeek Harness Python SDK is not installed",
             ) from exc
-        config = DeepSeekHarnessConfig(
-            dsh_home=self.dsh_home,
-            profile=self.profile,
-            patches=self.patches,
-            dsh_bin=self.dsh_bin,
-            cwd=self.cwd,
-            provider=self.provider,
-            model=self.model,
-            reasoning_effort=self.reasoning_effort,
-            max_tokens=self.max_tokens,
-            initialize_timeout_seconds=self.initialize_timeout_seconds,
-            request_timeout_seconds=self.timeout_seconds,
-            shutdown_timeout_seconds=1.0,
-        )
         with _scrubbed_aiops_env():
-            harness = DeepSeekHarness(config)
+            harness = DeepSeekHarness(
+                provider=self.provider,
+                model=self.model,
+                reasoning_effort=self.reasoning_effort,
+                max_tokens=self.max_tokens,
+                cwd=self.cwd,
+                dsh_bin=(
+                    str(Path(self.dsh_bin).expanduser().resolve())
+                    if self.dsh_bin
+                    else None
+                ),
+                profile=self.profile,
+                patches=self.patches,
+                dsh_home=self.dsh_home,
+                env=sdk_env,
+                initialize_timeout_seconds=self.initialize_timeout_seconds,
+                request_timeout_seconds=self.timeout_seconds,
+                shutdown_timeout_seconds=1.0,
+            )
             harness.start()
         return harness
 

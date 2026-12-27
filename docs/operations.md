@@ -981,7 +981,10 @@ resolve to an SDK-enabled dsh-pi build whose saved provider/model route
 matches `AIOPS_DSH_PI_PROVIDER`/`AIOPS_DSH_PI_MODEL`. Because dsh-pi is a Bun
 entrypoint that also invokes Node at runtime, the service `PATH` must include
 both the Bun and Node installation directories (as in
-`deploy/triage-worker.env.example`). For a persistent Docker worker, build
+`deploy/triage-worker.env.example`); the unified `deploy/entrypoint.sh` triage
+role also prepends `$HOME/.bun/bin` or `$BUN_INSTALL/bin` when present, and the
+SDK client adds Bun's standard `$HOME/.bun/bin` directory to the subprocess
+`PATH` before startup. For a persistent Docker worker, build
 `deploy/triage-worker.Dockerfile` (it copies Node into the Python image and
 installs `.[triage]`), mount the dsh-pi checkout and its data directory, and
 run with `--user "$(id -u):$(id -g)"` matching the mounted dsh-pi data owner

@@ -27,6 +27,15 @@ case "$ROLE" in
     exec python -m aiops.workers.machine_agent "$@"
     ;;
   triage|TRIAGE)
+    for candidate in "${BUN_INSTALL:-${HOME:-/root}/.bun}/bin" "${HOME:-/root}/.bun/bin" /root/.bun/bin; do
+      if [ -d "$candidate" ]; then
+        case ":${PATH}:" in
+          *":${candidate}:"*) ;;
+          *) PATH="${candidate}:${PATH}" ;;
+        esac
+      fi
+    done
+    export PATH
     exec python -m aiops.workers.triage_worker "$@"
     ;;
   api|API)

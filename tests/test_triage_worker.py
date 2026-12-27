@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from dataclasses import replace
@@ -17,6 +18,8 @@ from aiops.ai import dsh_pi
 from aiops.ai.client import OpenClawError
 from aiops.ai.dsh_pi_sdk import (
     DshPiSdkClient,
+    _sdk_env_overrides,
+    _sdk_runtime_requirement_error,
     parse_diagnosis_json,
     parse_model_routes,
 )
@@ -994,6 +997,42 @@ def test_dsh_pi_sdk_client_falls_back_when_route_start_fails():
         ]
     finally:
         client.close()
+
+
+def test_dsh_pi_sdk_env_finds_bun_under_home(tmp_path, monkeypatch):
+    bun_dir = tmp_path / ".bun" / "bin"
+    bun_dir.mkdir(parents=True)
+    bun = bun_dir / "bun"
+    bun.write_text("#!/bin/sh\necho bun\n", encoding="utf-8")
+    bun.chmod(0o755)
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("BUN_INSTALL", raising=False)
+    env = _sdk_env_overrides(home=str(tmp_path))
+    assert str(bun_dir) in env["PATH"].split(os.pathsep)
+    assert _sdk_runtime_requirement_error(str(bun), env) is None
+
+
+def test_dsh_pi_sdk_preflight_reports_missing_bun(tmp_path, monkeypatch):
+    launcher = tmp_path / "dsh-pi"
+    launcher.write_text("#!/usr/bin/env bun\nconsole.log('x')\n", encoding="utf-8")
+    launcher.chmod(0o755)
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setenv("HOME", str(tmp_path / "missing-home"))
+    monkeypatch.delenv("BUN_INSTALL", raising=False)
+    env = _sdk_env_overrides(home=str(tmp_path / "missing-home"))
+    error = _sdk_runtime_requirement_error(str(launcher), env)
+    assert error is not None
+    assert "Bun executable was not found on PATH" in error
+    client = DshPiSdkClient(
+        dsh_home="/tmp/dsh-home",
+        dsh_bin=str(launcher),
+    )
+    with pytest.raises(OpenClawError) as exc_info:
+        client.request_diagnosis({"incident_id": "INC-2026-SDK-BUN"})
+    assert exc_info.value.code == "AI_UPSTREAM_ERROR"
+    assert "Bun executable was not found on PATH" in exc_info.value.message
+    assert "commandcode" not in exc_info.value.message
 
 
 def test_parse_model_routes_and_env_config(monkeypatch):
