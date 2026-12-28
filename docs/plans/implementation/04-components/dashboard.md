@@ -40,6 +40,10 @@ Dashboard 只做 Incident 列表和详情、状态时间线、审批状态、AI 
 - 模块入口统计数据来自 `GET /api/v1/dashboard/{incidents,machines,users,audit}/summary`
   （按 `machine_scope`；users 仅 admin）与既有
   `GET /api/v1/network-security/overview` 扩展字段；入口页本身不放置明细表格。
+- 机器中心入口增加 CPU/GPU/内存/磁盘平均与最高指标及按机器资源图表；机器详情
+  增加 `resources` 分区展示最新资源、GPU/网络明细和资源历史；网络安全入口
+  展示今日/近 7 天攻击拦截 KPI、每日尝试/拦截趋势与 Top 来源/类型，事件子页
+  展示每日攻击拦截统计表（数据来自 `GET /api/v1/network-security/attacks`）。
 
 ## 门禁
 

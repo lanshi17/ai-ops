@@ -2265,6 +2265,68 @@
         { label: "Runtime 异常", count: Number(data.runtime_attention || 0), tone: "danger" },
         { label: "Runtime 未知", count: Number(data.runtime_unknown || 0), tone: "muted" }
       ]);
+      var resources = data.resources || {};
+      var kpiPercent = function (value) {
+        return value === null || value === undefined ? "-" : Number(value).toFixed(1) + "%";
+      };
+      setOverviewMetric(
+        "machines-kpi-cpu",
+        kpiPercent(resources.avg_cpu_usage_percent),
+        "最高 " + kpiPercent(resources.max_cpu_usage_percent) +
+          " · 已采集 " + stringValue(resources.machines_reporting) +
+          " / 陈旧 " + stringValue(resources.machines_stale)
+      );
+      setOverviewMetric(
+        "machines-kpi-memory",
+        kpiPercent(resources.avg_memory_usage_percent) + " / " + kpiPercent(resources.avg_disk_usage_percent),
+        "内存最高 " + kpiPercent(resources.max_memory_usage_percent) +
+          " · 磁盘最高 " + kpiPercent(resources.max_disk_usage_percent)
+      );
+      setOverviewMetric(
+        "machines-kpi-gpu",
+        resources.gpu_total ? kpiPercent(resources.gpu_avg_utilization_percent) : "无 GPU",
+        "GPU " + stringValue(resources.gpu_total) +
+          " · 显存 " + kpiPercent(resources.gpu_avg_memory_usage_percent)
+      );
+      var perMachine = Array.isArray(resources.per_machine) ? resources.per_machine : [];
+      renderOverviewBars(
+        "machines-chart-resources-cpu",
+        perMachine.map(function (item) {
+          var value = item.cpu_usage_percent === null || item.cpu_usage_percent === undefined
+            ? 0
+            : Number(item.cpu_usage_percent);
+          return {
+            label: item.machine_id + " · CPU " + value.toFixed(1) + "%",
+            count: Math.round(value),
+            tone: value >= 90 ? "danger" : (value >= 70 ? "warning" : "success")
+          };
+        })
+      );
+      var resourceEntries = [];
+      perMachine.forEach(function (item) {
+        if (item.memory_usage_percent !== null && item.memory_usage_percent !== undefined) {
+          resourceEntries.push({
+            label: item.machine_id + " · 内存",
+            count: Math.round(Number(item.memory_usage_percent)),
+            tone: Number(item.memory_usage_percent) >= 90 ? "danger" : "success"
+          });
+        }
+        if (item.disk_usage_percent !== null && item.disk_usage_percent !== undefined) {
+          resourceEntries.push({
+            label: item.machine_id + " · 磁盘",
+            count: Math.round(Number(item.disk_usage_percent)),
+            tone: Number(item.disk_usage_percent) >= 90 ? "danger" : "success"
+          });
+        }
+        if (item.gpu_count && item.gpu_avg_utilization_percent !== null && item.gpu_avg_utilization_percent !== undefined) {
+          resourceEntries.push({
+            label: item.machine_id + " · GPU",
+            count: Math.round(Number(item.gpu_avg_utilization_percent)),
+            tone: Number(item.gpu_avg_utilization_percent) >= 90 ? "danger" : "warning"
+          });
+        }
+      });
+      renderOverviewBars("machines-chart-resources-other", resourceEntries);
       setMessage("已更新 · " + formatTime(data.generated_at), "machines-summary-message");
     }).catch(function (error) {
       setMessage("机器概览加载失败: " + error.message, "machines-summary-message");
@@ -2280,7 +2342,7 @@
 
   // ---------------------------------------------------------------- machine detail
 
-  var MACHINE_DETAIL_SECTIONS = ["overview", "scripts", "runtime", "secrets", "notes", "history", "actions"];
+  var MACHINE_DETAIL_SECTIONS = ["overview", "scripts", "runtime", "secrets", "notes", "history", "resources", "actions"];
 
   function machineLocationFromLocation() {
     var match = window.location.pathname.match(/\/dashboard\/machines\/([^/]+)(?:\/([^/]+))?\/?$/);
@@ -2824,6 +2886,171 @@
     });
   }
 
+  function renderMachineResourceSummary(snapshot, rate) {
+    var summary = byId("machine-resource-summary");
+    if (!summary) return;
+    clearChildren(summary);
+    if (!snapshot) {
+      summary.appendChild(element("p", "暂无硬件资源采集数据", "status-message"));
+      return;
+    }
+    var cpu = snapshot.cpu || {};
+    var memory = snapshot.memory || {};
+    var disk = snapshot.disk || {};
+    var gpu = snapshot.gpu || {};
+    var network = snapshot.network || {};
+    var networkRate = rate || {};
+    function mb(value) {
+      if (value === null || value === undefined) return "-";
+      return (Number(value) / 1024 / 1024).toFixed(1) + " MB";
+    }
+    function gb(value) {
+      if (value === null || value === undefined) return "-";
+      return (Number(value) / 1024 / 1024 / 1024).toFixed(1) + " GB";
+    }
+    function pct(value) {
+      if (value === null || value === undefined) return "-";
+      return Number(value).toFixed(1) + "%";
+    }
+    function bytesPerSec(value) {
+      if (value === null || value === undefined) return "-";
+      var number = Number(value);
+      if (number >= 1024 * 1024) return (number / 1024 / 1024).toFixed(2) + " MB/s";
+      if (number >= 1024) return (number / 1024).toFixed(1) + " KB/s";
+      return number.toFixed(0) + " B/s";
+    }
+    var fields = [
+      ["主机 / 内核", (snapshot.hostname || "-") + " / " + (snapshot.kernel || "-")],
+      ["采集时间", formatTime(snapshot.collected_at) + " · " + (snapshot.source || "-")],
+      ["CPU", pct(cpu.usage_percent) + " · " + String(cpu.cores === undefined || cpu.cores === null ? "-" : cpu.cores) + " 核"],
+      ["Load", String(cpu.load_1 === null || cpu.load_1 === undefined ? "-" : cpu.load_1) + " / " + String(cpu.load_5 === null || cpu.load_5 === undefined ? "-" : cpu.load_5) + " / " + String(cpu.load_15 === null || cpu.load_15 === undefined ? "-" : cpu.load_15)],
+      ["内存", pct(memory.usage_percent) + " · " + gb(memory.used_bytes) + " / " + gb(memory.total_bytes)],
+      ["Swap", gb(memory.swap_used_bytes) + " / " + gb(memory.swap_total_bytes)],
+      ["根分区磁盘", pct(disk.usage_percent) + " · " + gb(disk.used_bytes) + " / " + gb(disk.total_bytes)],
+      ["GPU", String(gpu.count === undefined || gpu.count === null ? 0 : gpu.count) + " 卡 · 利用率 " + pct(gpu.avg_utilization_percent) + " · 显存 " + pct(gpu.avg_memory_usage_percent)],
+      ["网络累计", "收 " + gb(network.rx_bytes_total) + " / 发 " + gb(network.tx_bytes_total)],
+      ["网络速率", "收 " + bytesPerSec(networkRate.rx_bytes_per_sec) + " / 发 " + bytesPerSec(networkRate.tx_bytes_per_sec)],
+      ["运行时长", snapshot.uptime_seconds === null || snapshot.uptime_seconds === undefined
+        ? "-"
+        : (Number(snapshot.uptime_seconds) / 3600).toFixed(1) + " 小时"]
+    ];
+    fields.forEach(function (pair) {
+      var box = element("div", undefined, "detail-field");
+      box.appendChild(element("strong", pair[0]));
+      box.appendChild(element("span", pair[1]));
+      summary.appendChild(box);
+    });
+  }
+
+  function renderMachineResources(data) {
+    var latest = data.latest || null;
+    var rate = data.network_rate || {};
+    renderMachineResourceSummary(latest, rate);
+    var gpuBody = byId("machine-resource-gpu");
+    if (gpuBody) {
+      clearChildren(gpuBody);
+      var devices = latest && latest.gpu && Array.isArray(latest.gpu.devices)
+        ? latest.gpu.devices
+        : [];
+      if (!devices.length) {
+        var emptyGpu = element("tr");
+        var gpuCell = element("td", "未检测到 GPU 或 nvidia-smi 不可用", "empty-cell");
+        gpuCell.colSpan = 6;
+        emptyGpu.appendChild(gpuCell);
+        gpuBody.appendChild(emptyGpu);
+      } else {
+        devices.forEach(function (device) {
+          var row = element("tr");
+          row.appendChild(element("td", stringValue(device.index), "cell-num"));
+          row.appendChild(element("td", device.name || "-", "cell-resource"));
+          row.appendChild(element("td", device.memory_total_mb === null || device.memory_total_mb === undefined ? "-" : Number(device.memory_total_mb).toFixed(0), "cell-num"));
+          row.appendChild(element("td", device.memory_used_mb === null || device.memory_used_mb === undefined ? "-" : Number(device.memory_used_mb).toFixed(0), "cell-num"));
+          row.appendChild(element("td", device.utilization_percent === null || device.utilization_percent === undefined ? "-" : Number(device.utilization_percent).toFixed(1), "cell-num"));
+          row.appendChild(element("td", device.temperature_c === null || device.temperature_c === undefined ? "-" : Number(device.temperature_c).toFixed(1), "cell-num"));
+          gpuBody.appendChild(row);
+        });
+      }
+    }
+    var netBody = byId("machine-resource-network");
+    if (netBody) {
+      clearChildren(netBody);
+      var interfaces = latest && latest.network && Array.isArray(latest.network.interfaces)
+        ? latest.network.interfaces
+        : [];
+      if (!interfaces.length) {
+        var emptyNet = element("tr");
+        var netCell = element("td", "暂无网络接口数据", "empty-cell");
+        netCell.colSpan = 6;
+        emptyNet.appendChild(netCell);
+        netBody.appendChild(emptyNet);
+      } else {
+        interfaces.forEach(function (item) {
+          var row = element("tr");
+          row.appendChild(element("td", item.name || "-", "cell-code"));
+          row.appendChild(element("td", stringValue(item.rx_bytes), "cell-num"));
+          row.appendChild(element("td", stringValue(item.tx_bytes), "cell-num"));
+          row.appendChild(element("td", stringValue(item.rx_packets), "cell-num"));
+          row.appendChild(element("td", stringValue(item.tx_packets), "cell-num"));
+          row.appendChild(element("td", String(Number(item.rx_errors || 0) + Number(item.tx_errors || 0)), "cell-num"));
+          netBody.appendChild(row);
+        });
+      }
+    }
+    var historyBody = byId("machine-resource-history-rows");
+    if (historyBody) {
+      clearChildren(historyBody);
+      var items = Array.isArray(data.items) ? data.items : [];
+      if (!items.length) {
+        var emptyHistory = element("tr");
+        var historyCell = element("td", "暂无硬件资源历史", "empty-cell");
+        historyCell.colSpan = 9;
+        emptyHistory.appendChild(historyCell);
+        historyBody.appendChild(emptyHistory);
+      } else {
+        items.forEach(function (snapshot) {
+          var cpu = snapshot.cpu || {};
+          var memory = snapshot.memory || {};
+          var disk = snapshot.disk || {};
+          var gpu = snapshot.gpu || {};
+          var network = snapshot.network || {};
+          var row = element("tr");
+          row.appendChild(element("td", formatTime(snapshot.collected_at), "cell-nowrap"));
+          row.appendChild(element("td", cpu.usage_percent === null || cpu.usage_percent === undefined ? "-" : Number(cpu.usage_percent).toFixed(1), "cell-num"));
+          row.appendChild(element("td", cpu.load_1 === null || cpu.load_1 === undefined ? "-" : Number(cpu.load_1).toFixed(2), "cell-num"));
+          row.appendChild(element("td", memory.usage_percent === null || memory.usage_percent === undefined ? "-" : Number(memory.usage_percent).toFixed(1), "cell-num"));
+          row.appendChild(element("td", disk.usage_percent === null || disk.usage_percent === undefined ? "-" : Number(disk.usage_percent).toFixed(1), "cell-num"));
+          row.appendChild(element("td", stringValue(gpu.count), "cell-num"));
+          row.appendChild(element("td", gpu.avg_utilization_percent === null || gpu.avg_utilization_percent === undefined ? "-" : Number(gpu.avg_utilization_percent).toFixed(1), "cell-num"));
+          row.appendChild(element("td", stringValue(network.rx_bytes_total), "cell-num"));
+          row.appendChild(element("td", stringValue(network.tx_bytes_total), "cell-num"));
+          historyBody.appendChild(row);
+        });
+      }
+    }
+  }
+
+  function loadMachineResources(machineId) {
+    if (!byId("machine-resource-summary")) return Promise.resolve();
+    var pager = pagerFor("machineResources", 20);
+    return apiRequest(
+      "/api/v1/machines/" + encodeURIComponent(machineId) +
+      "/resources?limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
+      pager.total = Number(data.total || 0);
+      renderMachineResources(data);
+      renderPager("machine-resource-history-pagination", pager, function () {
+        loadMachineResources(machineId);
+      });
+      setMessage(
+        data.available ? "资源已更新 · " + formatTime(data.latest && data.latest.collected_at) : "暂无资源采集数据",
+        "machine-resource-message"
+      );
+    }).catch(function (error) {
+      setMessage("硬件资源加载失败: " + error.message, "machine-resource-message");
+    });
+  }
+
   function loadMachineScripts() {
     if (!state.machineId) return Promise.resolve();
     var pager = pagerFor("machineScripts", 25);
@@ -2850,6 +3077,7 @@
       return Promise.all([loadMachineUnreadable(), loadMachineDuplicateGroups()]);
     }
     if (section === "history") return loadMachineHistory(machineId);
+    if (section === "resources") return loadMachineResources(machineId);
     if (section === "actions") return loadMachineActions(machineId);
     return Promise.resolve();
   }
@@ -3064,6 +3292,46 @@
     key.appendChild(element("span", undefined, "overview-trend-swatch"));
     key.appendChild(element("span", label || "数量"));
     legend.appendChild(key);
+    container.appendChild(legend);
+  }
+
+  function renderAttackTrend(containerId, entries) {
+    var container = byId(containerId);
+    if (!container) return;
+    clearChildren(container);
+    var days = Array.isArray(entries) ? entries : [];
+    if (!days.length) {
+      container.appendChild(element("p", "暂无攻击统计数据", "overview-bar-empty"));
+      return;
+    }
+    var maxCount = 1;
+    days.forEach(function (day) {
+      maxCount = Math.max(maxCount, Number(day.attempts || 0), Number(day.blocked || 0));
+    });
+    days.forEach(function (day) {
+      var item = element("div", undefined, "overview-trend-day");
+      var bars = element("div", undefined, "overview-trend-bars");
+      var attemptsBar = element("div", undefined, "overview-trend-bar");
+      attemptsBar.style.height = Math.max(2, Math.round(Number(day.attempts || 0) / maxCount * 68)) + "px";
+      if (!Number(day.attempts || 0)) attemptsBar.style.opacity = "0.25";
+      bars.appendChild(attemptsBar);
+      var blockedBar = element("div", undefined, "overview-trend-bar is-closed");
+      blockedBar.style.height = Math.max(2, Math.round(Number(day.blocked || 0) / maxCount * 68)) + "px";
+      if (!Number(day.blocked || 0)) blockedBar.style.opacity = "0.25";
+      bars.appendChild(blockedBar);
+      item.appendChild(bars);
+      item.appendChild(element("span", String(day.date || "").slice(5), "overview-trend-date"));
+      container.appendChild(item);
+    });
+    var legend = element("div", undefined, "overview-trend-legend");
+    var attemptsKey = element("span", undefined, "overview-trend-key");
+    attemptsKey.appendChild(element("span", undefined, "overview-trend-swatch"));
+    attemptsKey.appendChild(element("span", "攻击尝试"));
+    legend.appendChild(attemptsKey);
+    var blockedKey = element("span", undefined, "overview-trend-key");
+    blockedKey.appendChild(element("span", undefined, "overview-trend-swatch is-closed"));
+    blockedKey.appendChild(element("span", "已拦截"));
+    legend.appendChild(blockedKey);
     container.appendChild(legend);
   }
 
@@ -3624,6 +3892,9 @@
     var events = state.networkOverview.events || {};
     var blocklist = state.networkOverview.blocklist || {};
     var exposure = state.networkOverview.exposure || {};
+    var attacks = state.networkOverview.attacks || {};
+    var today = attacks.today || {};
+    var windowAttacks = attacks.window || {};
     if (!byId("network-kpi-status-value")) return;
     byId("network-kpi-status-value").textContent = stringValue(state.networkOverview.status);
     byId("network-kpi-status-sub").textContent = "综合攻击监控与暴露面";
@@ -3639,6 +3910,21 @@
     byId("network-kpi-findings-value").textContent = stringValue(exposure.high_risk_findings);
     byId("network-kpi-findings-sub").textContent =
       "全部 " + stringValue(exposure.findings_total) + " · 有盘点机器 " + stringValue(exposure.machines_with_inventory);
+    byId("network-kpi-today-attacks-value").textContent = stringValue(today.attempts);
+    byId("network-kpi-today-attacks-sub").textContent =
+      "独立来源 " + stringValue(today.unique_sources) + " · 日期 " + stringValue(today.date);
+    byId("network-kpi-today-blocked-value").textContent = stringValue(today.blocked);
+    byId("network-kpi-today-blocked-sub").textContent =
+      "UFW/sshd 拦截 · 已阻断来源 " + stringValue(today.unique_blocked_sources);
+    byId("network-kpi-attacks-window-value").textContent = stringValue(windowAttacks.blocked);
+    byId("network-kpi-attacks-window-sub").textContent =
+      "7 天尝试 " + stringValue(windowAttacks.attempts) + " · 拦截 " + stringValue(windowAttacks.blocked);
+    var attackTop = Array.isArray(attacks.top_sources) ? attacks.top_sources : [];
+    byId("network-kpi-attack-sources-value").textContent =
+      attackTop.length ? stringValue(attackTop[0].label) : "-";
+    byId("network-kpi-attack-sources-sub").textContent =
+      "Top 来源次数 " + (attackTop.length ? stringValue(attackTop[0].count) : "0") +
+      " · 上报机器 " + stringValue(attacks.machines_reporting);
     var statusOrder = ["open", "acknowledged", "mitigated", "closed", "false_positive"];
     var eventByStatus = events.by_status || {};
     renderOverviewBars(
@@ -3656,6 +3942,19 @@
       })
     );
     renderSingleSeriesTrend("network-chart-event-trend", events.trend || [], "事件数");
+    renderAttackTrend("network-chart-attack-trend", attacks.trend || []);
+    renderOverviewBars(
+      "network-chart-attack-sources",
+      attackTop.map(function (item) {
+        return { label: item.label || "-", count: Number(item.count || 0), tone: "" };
+      })
+    );
+    renderOverviewBars(
+      "network-chart-attack-types",
+      (Array.isArray(attacks.top_event_types) ? attacks.top_event_types : []).map(function (item) {
+        return { label: item.label || "-", count: Number(item.count || 0), tone: "" };
+      })
+    );
     renderOverviewBars(
       "network-chart-finding-kind",
       keyCountEntries(exposure.findings_by_kind || {})
@@ -3785,6 +4084,63 @@
       renderPager("network-event-pagination", pager, loadNetworkEvents);
     }).catch(function (error) {
       pushNetworkError("网络事件", error);
+    });
+  }
+
+  function renderNetworkAttackDaily() {
+    var tbody = byId("network-attack-daily-rows");
+    if (!tbody) return;
+    clearChildren(tbody);
+    var pager = pagerFor("networkAttackDaily", 20);
+    byId("network-attack-daily-total").textContent = "共 " + pager.total + " 条每日攻击统计";
+    var items = state.networkAttackDaily || [];
+    if (!items.length) {
+      var emptyRow = element("tr");
+      var emptyCell = element("td", "暂无每日攻击拦截统计，请检查采集器与日志权限", "empty-cell");
+      emptyCell.colSpan = 8;
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+    items.forEach(function (item) {
+      var row = element("tr");
+      row.appendChild(element("td", item.day || "-", "cell-nowrap"));
+      var machineCell = element("td");
+      machineCell.appendChild(rowLink(item.machine_id || "-", "/dashboard/machines/" + encodeURIComponent(item.machine_id || "")));
+      row.appendChild(machineCell);
+      row.appendChild(element("td", stringValue(item.attempts), "cell-num"));
+      row.appendChild(element("td", stringValue(item.blocked), "cell-num"));
+      row.appendChild(element("td", stringValue(item.unique_sources), "cell-num"));
+      var typeParts = [];
+      var byType = item.by_type || {};
+      Object.keys(byType).forEach(function (key) {
+        typeParts.push(key + " " + byType[key]);
+      });
+      row.appendChild(element("td", typeParts.length ? typeParts.join(" · ") : "-", "cell-resource"));
+      var topParts = [];
+      var topSources = Array.isArray(item.top_sources) ? item.top_sources : [];
+      topSources.slice(0, 3).forEach(function (source) {
+        topParts.push((source.ip || "-") + " x" + stringValue(source.count));
+      });
+      row.appendChild(element("td", topParts.length ? topParts.join(", ") : "-", "cell-code"));
+      row.appendChild(element("td", formatTime(item.collected_at), "cell-nowrap"));
+      tbody.appendChild(row);
+    });
+  }
+
+  function loadNetworkAttackDaily() {
+    if (!byId("network-attack-daily-rows")) return Promise.resolve();
+    var pager = pagerFor("networkAttackDaily", 20);
+    return apiRequest(
+      "/api/v1/network-security/attacks?days=7&limit=" + encodeURIComponent(String(pager.limit)) +
+      "&offset=" + encodeURIComponent(String(pager.offset))
+    ).then(function (data) {
+      state.networkAttackDaily = Array.isArray(data.items) ? data.items : [];
+      pager.total = Number(data.total || state.networkAttackDaily.length);
+      renderNetworkAttackDaily();
+      renderPager("network-attack-daily-pagination", pager, loadNetworkAttackDaily);
+    }).catch(function (error) {
+      pushNetworkError("每日攻击统计", error);
     });
   }
 
@@ -4119,10 +4475,13 @@
       });
     }
     var refresh = byId("refresh-network-events");
-    if (refresh) refresh.addEventListener("click", loadNetworkEvents);
-    window.AIOPS_PAGE_REFRESH = loadNetworkEvents;
+    var loadEventsPage = function () {
+      return Promise.all([loadNetworkEvents(), loadNetworkAttackDaily()]);
+    };
+    if (refresh) refresh.addEventListener("click", loadEventsPage);
+    window.AIOPS_PAGE_REFRESH = loadEventsPage;
     networkLoadErrors = [];
-    return loadNetworkEvents().then(function () {
+    return loadEventsPage().then(function () {
       if (!networkLoadErrors.length) setNetworkMessage("网络攻击事件已刷新");
     });
   }

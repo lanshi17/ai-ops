@@ -17,7 +17,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
 from aiops.application.jobs import ACTIVE_JOB_STATUSES, FAILED, SUCCEEDED, CANCELED
-from aiops.application.machines import machine_status
+from aiops.application.machines import MachineService, machine_status
 from aiops.domain.state_machine import (
     AI_ANALYZING,
     ALL_STATUSES,
@@ -641,6 +641,119 @@ class DashboardOverviewService:
         environments = Counter(
             str(item.get("environment") or "unknown") for item in machines["items"]
         )
+        resource_map = MachineService(
+            self.session,
+            offline_seconds=self.settings.machine_offline_seconds,
+        ).latest_resource_map(
+            [str(item["machine_id"]) for item in machines["items"]],
+            stale_seconds=self.settings.machine_offline_seconds,
+            now=current,
+        )
+
+        def average(values: list[float]) -> float | None:
+            return round(sum(values) / len(values), 2) if values else None
+
+        def maximum(values: list[float]) -> float | None:
+            return round(max(values), 2) if values else None
+
+        cpu_values = [
+            float(item["cpu_usage_percent"])
+            for item in resource_map.values()
+            if item.get("cpu_usage_percent") is not None
+        ]
+        memory_values = [
+            float(item["memory_usage_percent"])
+            for item in resource_map.values()
+            if item.get("memory_usage_percent") is not None
+        ]
+        disk_values = [
+            float(item["disk_usage_percent"])
+            for item in resource_map.values()
+            if item.get("disk_usage_percent") is not None
+        ]
+        gpu_util_values = [
+            float(item["gpu"]["avg_utilization_percent"])
+            for item in resource_map.values()
+            if item.get("gpu", {}).get("count", 0) > 0
+            and item["gpu"].get("avg_utilization_percent") is not None
+        ]
+        gpu_mem_values = [
+            float(item["gpu"]["avg_memory_usage_percent"])
+            for item in resource_map.values()
+            if item.get("gpu", {}).get("count", 0) > 0
+            and item["gpu"].get("avg_memory_usage_percent") is not None
+        ]
+        rate_rx = [
+            float(item["network_rate"]["rx_bytes_per_sec"])
+            for item in resource_map.values()
+            if item.get("network_rate", {}).get("rx_bytes_per_sec") is not None
+        ]
+        rate_tx = [
+            float(item["network_rate"]["tx_bytes_per_sec"])
+            for item in resource_map.values()
+            if item.get("network_rate", {}).get("tx_bytes_per_sec") is not None
+        ]
+        per_machine = []
+        for machine_id in sorted(resource_map):
+            item = resource_map[machine_id]
+            per_machine.append(
+                {
+                    "machine_id": machine_id,
+                    "collected_at": item["collected_at"],
+                    "source": item["source"],
+                    "stale": item["stale"],
+                    "cpu_usage_percent": item["cpu_usage_percent"],
+                    "cpu_cores": item["cpu"]["cores"],
+                    "load_1": item["cpu"]["load_1"],
+                    "memory_usage_percent": item["memory_usage_percent"],
+                    "disk_usage_percent": item["disk_usage_percent"],
+                    "gpu_count": item["gpu"]["count"],
+                    "gpu_avg_utilization_percent": item["gpu"]["avg_utilization_percent"],
+                    "gpu_avg_memory_usage_percent": item["gpu"]["avg_memory_usage_percent"],
+                    "network_rx_bytes": item["network"]["rx_bytes_total"],
+                    "network_tx_bytes": item["network"]["tx_bytes_total"],
+                    "network_rx_bytes_per_sec": item["network_rate"]["rx_bytes_per_sec"],
+                    "network_tx_bytes_per_sec": item["network_rate"]["tx_bytes_per_sec"],
+                }
+            )
+        latest_collected = [
+            item["collected_at"] for item in resource_map.values()
+        ]
+        resources_summary = {
+            "machines_reporting": len(resource_map),
+            "machines_stale": sum(
+                1 for item in resource_map.values() if item.get("stale")
+            ),
+            "avg_cpu_usage_percent": average(cpu_values),
+            "max_cpu_usage_percent": maximum(cpu_values),
+            "avg_memory_usage_percent": average(memory_values),
+            "max_memory_usage_percent": maximum(memory_values),
+            "avg_disk_usage_percent": average(disk_values),
+            "max_disk_usage_percent": maximum(disk_values),
+            "gpu_total": sum(
+                int(item["gpu"]["count"]) for item in resource_map.values()
+            ),
+            "gpu_avg_utilization_percent": average(gpu_util_values),
+            "gpu_avg_memory_usage_percent": average(gpu_mem_values),
+            "network_rx_bytes_total": sum(
+                int(item["network"]["rx_bytes_total"] or 0)
+                for item in resource_map.values()
+            ),
+            "network_tx_bytes_total": sum(
+                int(item["network"]["tx_bytes_total"] or 0)
+                for item in resource_map.values()
+            ),
+            "network_rx_bytes_per_sec": (
+                round(sum(rate_rx), 2) if rate_rx else None
+            ),
+            "network_tx_bytes_per_sec": (
+                round(sum(rate_tx), 2) if rate_tx else None
+            ),
+            "latest_collected_at": (
+                max(latest_collected) if latest_collected else None
+            ),
+            "per_machine": per_machine,
+        }
         return {
             "schema_version": 1,
             "generated_at": isoformat_z(current),
@@ -666,6 +779,7 @@ class DashboardOverviewService:
             "runtime_attention": machines["runtime_attention"],
             "runtime_unknown": machines["runtime_unknown"],
             "secret_findings_total": machines["secret_findings_total"],
+            "resources": resources_summary,
         }
 
     def users_summary(

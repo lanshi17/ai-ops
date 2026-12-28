@@ -5,12 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from aiops.domain.errors import ApiError
 from aiops.application.identity import Principal
 from aiops.application.machines import MachineService
-from aiops.contracts.schemas import MachineCreate, MachineUpdate
+from aiops.contracts.schemas import MachineCreate, MachineUpdate, ResourceSnapshotCreate
 
 
 def build_machines_router(
@@ -139,6 +140,39 @@ def build_machines_router(
             request_id=_request_id(request),
             max_bytes=request.app.state.settings.max_request_bytes,
         )
+
+    @router.post("/api/v1/machines/{machine_id}/resources")
+    def report_machine_resources(
+        machine_id: str,
+        payload: ResourceSnapshotCreate,
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> JSONResponse:
+        require_role(principal, "operator")
+        _require_machine_access(principal, machine_id)
+        result = machines.record_resources(
+            machine_id,
+            payload,
+            actor=principal.username,
+            actor_role=principal.role,
+            request_id=_request_id(request),
+        )
+        return JSONResponse(
+            status_code=200 if result.get("idempotent") else 201,
+            content=result,
+        )
+
+    @router.get("/api/v1/machines/{machine_id}/resources")
+    def get_machine_resources(
+        machine_id: str,
+        limit: int = Query(default=50, ge=1, le=200),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        machines: MachineService = Depends(get_machine_service),
+    ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
+        return machines.get_resources(machine_id, limit=limit, offset=offset)
 
     @router.get("/api/v1/machines/{machine_id}/inventory")
     def get_machine_inventory(

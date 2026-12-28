@@ -12,5 +12,6 @@ Related: [目标架构](../02-target-architecture.md)、[契约目录](../03-con
 | 执行域 | `COMP-EXECUTION-RUNNERS` | Linux、Docker、Kubernetes Runner | Action 契约、权限清单 |
 | Incident Dashboard | `COMP-INCIDENT-DASHBOARD` | 只读故障中心、审批和审计视图 | Incident API |
 | Network security | `COMP-NETSEC` | 网络攻击事件接入、暴露面/漂移风险发现、受控封禁名单与 Dashboard 网络安全页 | Incident 契约、机器盘点 |
+| SSH monitoring | `COMP-SSH-MONITORING` | 只读 SSH/本地采集 CPU/GPU/内存/磁盘/网络资源与每日 UFW/sshd 攻击拦截统计并上传控制面 | 机器注册表、OpenSSH、Incident API |
 
 每个组件文档都包含建议目录、依赖、接口、测试、证据和停止条件。实现前必须把未决选项写入 ADR，并在任务记录中声明实际写入范围。

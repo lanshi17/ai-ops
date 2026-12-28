@@ -117,6 +117,33 @@
               </div>
               <div id="network-event-pagination" class="pagination"></div>
             </section>
+
+            <section class="form-section" aria-labelledby="network-attack-daily-title">
+              <div class="section-toolbar">
+                <h2 id="network-attack-daily-title" class="section-title">每日网络攻击与拦截统计</h2>
+                <span id="network-attack-daily-total" class="status-message" role="status">加载中...</span>
+              </div>
+              <p class="panel-caption">由只读 SSH/本地采集器按 UTC 日汇总 UFW 防火墙与 sshd 拒绝日志；仅统计公网来源。</p>
+              <div class="table-wrap">
+                <table class="data-table wide-table">
+                  <caption class="sr-only">每日网络攻击与拦截统计</caption>
+                  <thead>
+                    <tr>
+                      <th>日期</th>
+                      <th>机器</th>
+                      <th>攻击尝试</th>
+                      <th>已拦截</th>
+                      <th>独立来源</th>
+                      <th>攻击类型</th>
+                      <th>Top 来源</th>
+                      <th>采集时间</th>
+                    </tr>
+                  </thead>
+                  <tbody id="network-attack-daily-rows"></tbody>
+                </table>
+              </div>
+              <div id="network-attack-daily-pagination" class="pagination"></div>
+            </section>
           </section>
         </div>
       </main>

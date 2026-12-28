@@ -602,6 +602,7 @@ def create_app(
                 "notes",
                 "history",
                 "actions",
+                "resources",
             }:
                 raise StarletteHTTPException(status_code=404)
             return FileResponse(dashboard_dir / "machine.html")

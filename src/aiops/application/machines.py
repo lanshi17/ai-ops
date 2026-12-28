@@ -16,7 +16,13 @@ from sqlalchemy.orm import Session
 from aiops.domain.errors import ApiError
 from aiops.infrastructure.config import Settings
 from aiops.infrastructure.machine_config import ENV_NAME_RE, ENVIRONMENT_RE, MACHINE_ID_RE, MachineConfigError, MachineRegistry, load_machine_registry
-from aiops.infrastructure.persistence.models import Machine, MachineInventory, MachineInventorySnapshot
+from aiops.contracts.schemas import ResourceSnapshotCreate
+from aiops.infrastructure.persistence.models import (
+    Machine,
+    MachineInventory,
+    MachineInventorySnapshot,
+    MachineResourceSnapshot,
+)
 from aiops.application.platform_audit import list_platform_events, record_platform_event
 from aiops.infrastructure.execution.runners.base import HOST_RE
 from aiops.infrastructure.security import as_utc, isoformat_z, redact_data, utcnow
@@ -106,6 +112,7 @@ ACTION_CATALOG_KEYS = {
     "post_check_action",
 }
 SNAPSHOT_RETENTION = 20
+RESOURCE_SNAPSHOT_RETENTION = 2000
 SCRIPT_DIFF_FIELDS = (
     "status",
     "policy_category",
@@ -1824,6 +1831,317 @@ class MachineService:
             manifest=str(manifest_path.resolve()),
             catalog_source="local_manifest",
         )
+
+    @staticmethod
+    def resource_snapshot_to_dict(row: MachineResourceSnapshot) -> dict[str, Any]:
+        metrics = row.metrics if isinstance(row.metrics, dict) else {}
+        disk_metrics = metrics.get("disk") if isinstance(metrics.get("disk"), dict) else {}
+        gpu_metrics = metrics.get("gpu") if isinstance(metrics.get("gpu"), dict) else {}
+        network_metrics = (
+            metrics.get("network") if isinstance(metrics.get("network"), dict) else {}
+        )
+        return {
+            "snapshot_id": row.id,
+            "machine_id": row.machine_id,
+            "collected_at": isoformat_z(row.collected_at),
+            "received_at": isoformat_z(row.received_at),
+            "source": row.source,
+            "collected_by": row.collected_by,
+            "hostname": row.hostname,
+            "os": row.os,
+            "kernel": row.kernel,
+            "cpu": {
+                "usage_percent": row.cpu_usage_percent,
+                "cores": row.cpu_cores,
+                "load_1": row.cpu_load_1,
+                "load_5": row.cpu_load_5,
+                "load_15": row.cpu_load_15,
+            },
+            "memory": {
+                "total_bytes": row.memory_total_bytes,
+                "used_bytes": row.memory_used_bytes,
+                "usage_percent": row.memory_usage_percent,
+                "swap_total_bytes": row.swap_total_bytes,
+                "swap_used_bytes": row.swap_used_bytes,
+            },
+            "disk": {
+                "mount_point": disk_metrics.get("mount_point") or "/",
+                "total_bytes": row.disk_total_bytes,
+                "used_bytes": row.disk_used_bytes,
+                "usage_percent": row.disk_usage_percent,
+            },
+            "gpu": {
+                "available": bool(gpu_metrics.get("available")),
+                "count": int(row.gpu_count or 0),
+                "avg_utilization_percent": row.gpu_avg_utilization_percent,
+                "avg_memory_usage_percent": row.gpu_avg_memory_usage_percent,
+                "devices": gpu_metrics.get("devices")
+                if isinstance(gpu_metrics.get("devices"), list)
+                else [],
+            },
+            "network": {
+                "rx_bytes_total": row.network_rx_bytes,
+                "tx_bytes_total": row.network_tx_bytes,
+                "interfaces": network_metrics.get("interfaces")
+                if isinstance(network_metrics.get("interfaces"), list)
+                else [],
+            },
+            "uptime_seconds": row.uptime_seconds,
+            "cpu_usage_percent": row.cpu_usage_percent,
+            "memory_usage_percent": row.memory_usage_percent,
+            "disk_usage_percent": row.disk_usage_percent,
+        }
+
+    @staticmethod
+    def resource_network_rate(
+        latest: MachineResourceSnapshot | None,
+        previous: MachineResourceSnapshot | None,
+    ) -> dict[str, float | None]:
+        result: dict[str, float | None] = {
+            "rx_bytes_per_sec": None,
+            "tx_bytes_per_sec": None,
+        }
+        if latest is None or previous is None:
+            return result
+        elapsed = (
+            as_utc(latest.collected_at) - as_utc(previous.collected_at)
+        ).total_seconds()
+        if elapsed <= 0:
+            return result
+        for key, current, prior in (
+            ("rx_bytes_per_sec", latest.network_rx_bytes, previous.network_rx_bytes),
+            ("tx_bytes_per_sec", latest.network_tx_bytes, previous.network_tx_bytes),
+        ):
+            if current is None or prior is None:
+                continue
+            delta = int(current) - int(prior)
+            if delta >= 0:
+                result[key] = round(delta / elapsed, 2)
+        return result
+
+    def _latest_resource_pair(
+        self, machine_id: str
+    ) -> tuple[MachineResourceSnapshot | None, MachineResourceSnapshot | None]:
+        rows = self.session.scalars(
+            select(MachineResourceSnapshot)
+            .where(MachineResourceSnapshot.machine_id == machine_id)
+            .order_by(
+                MachineResourceSnapshot.collected_at.desc(),
+                MachineResourceSnapshot.id.desc(),
+            )
+            .limit(2)
+        ).all()
+        latest = rows[0] if rows else None
+        previous = rows[1] if len(rows) > 1 else None
+        return latest, previous
+
+    def latest_resource_map(
+        self,
+        machine_ids: list[str] | None = None,
+        *,
+        stale_seconds: int = 300,
+        now: datetime | None = None,
+    ) -> dict[str, dict[str, Any]]:
+        current = as_utc(now or utcnow())
+        if machine_ids is None:
+            machine_ids = [
+                machine.machine_id
+                for machine in self.session.scalars(
+                    select(Machine).order_by(Machine.machine_id.asc())
+                ).all()
+            ]
+        result: dict[str, dict[str, Any]] = {}
+        for machine_id in machine_ids:
+            latest, previous = self._latest_resource_pair(machine_id)
+            if latest is None:
+                continue
+            age_seconds = max(
+                0.0, (current - as_utc(latest.collected_at)).total_seconds()
+            )
+            summary = self.resource_snapshot_to_dict(latest)
+            rate = self.resource_network_rate(latest, previous)
+            result[machine_id] = {
+                **summary,
+                "stale": age_seconds > max(1, int(stale_seconds)),
+                "age_seconds": round(age_seconds, 2),
+                "network_rate": rate,
+            }
+        return result
+
+    def record_resources(
+        self,
+        machine_id: str,
+        payload: ResourceSnapshotCreate,
+        *,
+        actor: str,
+        actor_role: str,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        now = utcnow()
+        metrics = json.loads(payload.model_dump_json())
+        devices = payload.gpu.devices
+        gpu_avg_util = (
+            round(
+                sum(float(item.utilization_percent) for item in devices if item.utilization_percent is not None)
+                / len([item for item in devices if item.utilization_percent is not None]),
+                2,
+            )
+            if any(item.utilization_percent is not None for item in devices)
+            else None
+        )
+        memory_usage_ratios = [
+            float(item.memory_used_mb) / float(item.memory_total_mb) * 100.0
+            for item in devices
+            if item.memory_total_mb
+            and float(item.memory_total_mb) > 0
+            and item.memory_used_mb is not None
+        ]
+        gpu_avg_mem = (
+            round(sum(memory_usage_ratios) / len(memory_usage_ratios), 2)
+            if memory_usage_ratios
+            else None
+        )
+        fields: dict[str, Any] = {
+            "machine_id": machine.machine_id,
+            "collected_at": as_utc(payload.collected_at),
+            "received_at": now,
+            "source": payload.source,
+            "collected_by": actor[:128],
+            "hostname": payload.hostname,
+            "os": payload.os,
+            "kernel": payload.kernel,
+            "cpu_usage_percent": payload.cpu.usage_percent,
+            "cpu_cores": payload.cpu.cores,
+            "cpu_load_1": payload.cpu.load_1,
+            "cpu_load_5": payload.cpu.load_5,
+            "cpu_load_15": payload.cpu.load_15,
+            "memory_total_bytes": payload.memory.total_bytes,
+            "memory_used_bytes": payload.memory.used_bytes,
+            "memory_usage_percent": payload.memory.usage_percent,
+            "swap_total_bytes": payload.memory.swap_total_bytes,
+            "swap_used_bytes": payload.memory.swap_used_bytes,
+            "disk_total_bytes": payload.disk.total_bytes,
+            "disk_used_bytes": payload.disk.used_bytes,
+            "disk_usage_percent": payload.disk.usage_percent,
+            "gpu_count": payload.gpu.count,
+            "gpu_avg_utilization_percent": gpu_avg_util,
+            "gpu_avg_memory_usage_percent": gpu_avg_mem,
+            "network_rx_bytes": payload.network.rx_bytes_total,
+            "network_tx_bytes": payload.network.tx_bytes_total,
+            "uptime_seconds": payload.uptime_seconds,
+            "metrics": metrics,
+        }
+        existing = self.session.scalar(
+            select(MachineResourceSnapshot).where(
+                MachineResourceSnapshot.machine_id == machine.machine_id,
+                MachineResourceSnapshot.collected_at == fields["collected_at"],
+            )
+        )
+        audit_event = None
+        idempotent = existing is not None
+        if existing is not None:
+            for key, value in fields.items():
+                setattr(existing, key, value)
+            row = existing
+        else:
+            row = MachineResourceSnapshot(**fields, created_at=now)
+            self.session.add(row)
+            self.session.flush()
+            audit_event = record_platform_event(
+                self.session,
+                actor=actor,
+                actor_role=actor_role,
+                action="machine_resources_reported",
+                resource_type="machine",
+                resource_id=machine.machine_id,
+                details={
+                    "collected_at": isoformat_z(fields["collected_at"]),
+                    "source": row.source,
+                    "cpu_usage_percent": row.cpu_usage_percent,
+                    "memory_usage_percent": row.memory_usage_percent,
+                    "disk_usage_percent": row.disk_usage_percent,
+                    "gpu_count": row.gpu_count,
+                    "gpu_avg_utilization_percent": row.gpu_avg_utilization_percent,
+                    "snapshot_id": row.id,
+                },
+                request_id=request_id,
+            )
+        machine.last_seen_at = now
+        extra_ids = [
+            item
+            for item in self.session.scalars(
+                select(MachineResourceSnapshot.id)
+                .where(MachineResourceSnapshot.machine_id == machine.machine_id)
+                .order_by(
+                    MachineResourceSnapshot.collected_at.desc(),
+                    MachineResourceSnapshot.id.desc(),
+                )
+                .offset(RESOURCE_SNAPSHOT_RETENTION)
+            ).all()
+        ]
+        for extra_id in extra_ids:
+            extra = self.session.get(MachineResourceSnapshot, extra_id)
+            if extra is not None:
+                self.session.delete(extra)
+        self.session.commit()
+        latest, previous = self._latest_resource_pair(machine.machine_id)
+        result = self.resource_snapshot_to_dict(row)
+        return {
+            **result,
+            "snapshot": result,
+            "network_rate": self.resource_network_rate(latest, previous),
+            "idempotent": idempotent,
+            "audit_event_id": audit_event.id if audit_event is not None else None,
+        }
+
+    def get_resources(
+        self,
+        machine_id: str,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        condition = MachineResourceSnapshot.machine_id == machine.machine_id
+        total = int(
+            self.session.scalar(
+                select(func.count())
+                .select_from(MachineResourceSnapshot)
+                .where(condition)
+            )
+            or 0
+        )
+        limit = max(1, min(int(limit), 200))
+        offset = max(0, int(offset))
+        rows = self.session.scalars(
+            select(MachineResourceSnapshot)
+            .where(condition)
+            .order_by(
+                MachineResourceSnapshot.collected_at.desc(),
+                MachineResourceSnapshot.id.desc(),
+            )
+            .offset(offset)
+            .limit(limit)
+        ).all()
+        latest, previous = self._latest_resource_pair(machine.machine_id)
+        items = [self.resource_snapshot_to_dict(row) for row in rows]
+        latest_dict = (
+            {**self.resource_snapshot_to_dict(latest), "network_rate": self.resource_network_rate(latest, previous)}
+            if latest is not None
+            else None
+        )
+        return {
+            "machine_id": machine.machine_id,
+            "available": latest is not None,
+            "latest": latest_dict,
+            "network_rate": self.resource_network_rate(latest, previous),
+            "items": items,
+            "snapshots": items,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        }
 
     def sync_registry(self, registry: MachineRegistry) -> dict[str, Any]:
         created: list[str] = []

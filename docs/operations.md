@@ -113,6 +113,10 @@ evidence.
 | `AIOPS_OPENCLAW_AGENT_ID` / `AIOPS_OPENCLAW_RESPONSES_PATH` | OpenClaw adapter | Default `ops-agent` and `/v1/responses`; verify against deployed version |
 | `AIOPS_OPENCLAW_TIMEOUT_SECONDS` / `AIOPS_OPENCLAW_MAX_RESPONSE_BYTES` | OpenClaw adapter | Bounded call and response |
 | `AIOPS_SSH_USER` / `AIOPS_SSH_KEY_PATH` | Linux SSH runner / remote script fallback | Secret reference names only, not values; per-machine registry can set `ssh_user`, `ssh_port` and `ssh_key_env` (env var name) |
+| `AIOPS_MONITOR_INTERVAL_SECONDS` / `AIOPS_MONITOR_ATTACK_INTERVAL_SECONDS` | SSH monitoring collector | Resource poll interval (default 60s) and attack-log aggregation interval (default 300s) |
+| `AIOPS_MONITOR_ATTACK_WINDOW_DAYS` | SSH monitoring collector | Daily attack aggregation window (default 7, max 14) |
+| `AIOPS_MONITOR_SSH_TIMEOUT_SECONDS` | SSH monitoring collector | Local/SSH fixed-script timeout (default 15s) |
+| `AIOPS_MONITOR_KNOWN_HOSTS` | SSH monitoring collector | Optional explicit known_hosts path; `StrictHostKeyChecking=yes` is always used |
 
 ## Lifecycle operations and governance APIs
 
@@ -195,6 +199,46 @@ evidence.
   existing admin session login and does not accept or store an API token in the
   page.
 
+## Hardware resource and daily network attack monitoring
+
+- The read-only collector `aiops-ssh-monitor` (or
+  `python -m aiops.workers.monitoring_collector`) reads
+  `AIOPS_MACHINE_REGISTRY`, uses local fixed commands for `local` machines and
+  the system OpenSSH client for `ssh` machines (`BatchMode=yes`,
+  `StrictHostKeyChecking=yes`, optional `AIOPS_MONITOR_KNOWN_HOSTS` /
+  `AIOPS_SSH_KNOWN_HOSTS`, optional `ssh_key_env` or
+  `AIOPS_SSH_KEY_PATH`). It never accepts a user command, never modifies a host
+  or firewall, and redacts output/errors; run `--once` for a one-shot cycle or
+  use the same image's `monitor` role for the collector.
+
+  ```bash
+  AIOPS_API_TOKEN=... AIOPS_MACHINE_REGISTRY=data/machines.yaml \
+  AIOPS_INCIDENT_API_URL=https://aiops-api-production.up.railway.app \
+  .venv/bin/aiops-ssh-monitor --once
+  ```
+
+- Hardware resources are posted to
+  `POST /api/v1/machines/{machine_id}/resources` (operator; whitelisted schema,
+  idempotent by `machine_id + collected_at`, platform audit) and read through
+  `GET /api/v1/machines/{machine_id}/resources` (latest, history and network
+  bytes/sec computed from the previous snapshot). The snapshot covers CPU
+  usage/load/cores, memory/swap, root disk, optional `nvidia-smi` GPU
+  devices, non-loopback network interfaces, hostname/kernel and uptime.
+  `GET /api/v1/dashboard/machines/summary` adds a `resources` section with
+  per-machine latest values and averages/maxima.
+- Daily network attack statistics are collected read-only from recent UFW
+  `BLOCK`/`DROP`/`REJECT` lines and sshd rejected/failed-login lines (private
+  and loopback sources excluded), aggregated per UTC day and posted to
+  `POST /api/v1/machines/{machine_id}/network-attacks`. The service upserts
+  `network_attack_daily_stats`, aggregates bounded top-source sample events
+  (status `mitigated`, `occurrences` keeps the maximum, no Incident is created)
+  and exposes `GET /api/v1/machines/{machine_id}/network-attacks`,
+  `GET /api/v1/network-security/attacks` and the `attacks` field of
+  `GET /api/v1/network-security/overview`
+  with today, 7-day trend, top sources/types and `machine_scope` filtering.
+  Log permission failures or rotation can undercount a day; use
+  `sudo -n`-readable logs or `adm`/`syslog` group membership.
+
 ## Local development and tests
 
 ```bash
@@ -239,9 +283,11 @@ Dashboard routes are intentionally split per view:
 | `/dashboard/machines/{machine_id}/secrets` | Paginated masked secret findings and scan-unreadable files |
 | `/dashboard/machines/{machine_id}/notes` | Paginated unreadable files and duplicate groups |
 | `/dashboard/machines/{machine_id}/history` | Paginated inventory history and snapshot diff |
+| `/dashboard/machines/{machine_id}/resources` | Hardware resource snapshot, GPU/network details and history |
 | `/dashboard/machines/{machine_id}/actions` | Paginated registered Actions |
 | `/dashboard/network-security/` | Network security module entry: KPIs and event/finding/block-list charts |
 | `/dashboard/network-security/events/` | Network attack monitoring event entry, filters and status actions |
+| `/dashboard/network-security/events/` (daily stats section) | Daily UFW/sshd attack attempts, blocked counts and top sources |
 | `/dashboard/network-security/blocklist/` | Controlled prevention block-list proposal, approval and revocation |
 | `/dashboard/network-security/exposure/` | Exposure findings, machine exposure, drift and detail views |
 | `/dashboard/users/` | Admin-only user module entry: KPIs, role/status/credential charts |

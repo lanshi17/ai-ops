@@ -228,9 +228,14 @@ def test_dashboard_assets_and_serving(client):
             "machines-summary-message",
             "machines-kpi-total-value",
             "machines-kpi-online-value",
+            "machines-kpi-cpu-value",
+            "machines-kpi-memory-value",
+            "machines-kpi-gpu-value",
             "machines-chart-status",
             "machines-chart-environment",
             "machines-chart-health",
+            "machines-chart-resources-cpu",
+            "machines-chart-resources-other",
             "machines-detail-link",
             'data-page="machines"',
         ),
@@ -288,9 +293,23 @@ def test_dashboard_assets_and_serving(client):
             "machine-action-pagination",
             'data-page="machine"',
         ),
+        "/dashboard/machines/ui-host/resources": (
+            "machine-resource-summary",
+            "machine-resource-gpu",
+            "machine-resource-network",
+            "machine-resource-history-rows",
+            "machine-resource-history-pagination",
+            'data-page="machine"',
+        ),
         "/dashboard/network-security/": (
             "网络安全",
             "network-kpi-status-value",
+            "network-kpi-today-attacks-value",
+            "network-kpi-today-blocked-value",
+            "network-kpi-attacks-window-value",
+            "network-chart-attack-trend",
+            "network-chart-attack-sources",
+            "network-chart-attack-types",
             "network-chart-event-status",
             "network-chart-event-severity",
             "network-chart-event-trend",
@@ -310,6 +329,9 @@ def test_dashboard_assets_and_serving(client):
             "network-event-rows",
             "network-event-pagination",
             "network-event-filters",
+            "network-attack-daily-rows",
+            "network-attack-daily-total",
+            "network-attack-daily-pagination",
             "refresh-network-events",
             'data-page="network-security-events"',
         ),
@@ -479,6 +501,12 @@ def test_dashboard_assets_and_serving(client):
     assert "initNetworkSecurityEventsPage" in js_text
     assert "initNetworkSecurityBlocklistPage" in js_text
     assert "initNetworkSecurityExposurePage" in js_text
+    assert "renderMachineResources" in js_text
+    assert "loadMachineResources" in js_text
+    assert "renderAttackTrend" in js_text
+    assert "/api/v1/network-security/attacks" in js_text
+    assert "/resources?limit=" in js_text
+    assert "/api/v1/machines/" in js_text
     assert "innerHTML" not in js_text
 
 

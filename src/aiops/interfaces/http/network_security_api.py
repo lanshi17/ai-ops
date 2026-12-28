@@ -18,6 +18,7 @@ from aiops.application.services.service import IncidentService
 from aiops.contracts.schemas import (
     IncidentCreate,
     NetworkBlockRuleCreate,
+    NetworkAttackReportCreate,
     NetworkSecurityEventCreate,
     NetworkSecurityEventStatusRequest,
 )
@@ -496,6 +497,65 @@ def build_network_security_router(
     ) -> dict[str, Any]:
         return NetworkSecurityService(session).overview(
             machine_ids=_machine_scope(principal)
+        )
+
+    # ---------------------------------------------------------------- collected attack stats
+
+    @router.post("/api/v1/machines/{machine_id}/network-attacks")
+    def record_machine_network_attacks(
+        machine_id: str,
+        payload: NetworkAttackReportCreate,
+        request: Request,
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> JSONResponse:
+        require_role(principal, "operator")
+        _require_machine_access(principal, machine_id)
+        result = NetworkSecurityService(session).record_attack_report(
+            machine_id,
+            payload,
+            actor=principal.username,
+            actor_role=principal.role,
+            request_id=_request_id(request),
+        )
+        created = bool(result.get("daily_created") or result.get("events_created"))
+        return JSONResponse(status_code=201 if created else 200, content=result)
+
+    @router.get("/api/v1/machines/{machine_id}/network-attacks")
+    def get_machine_network_attacks(
+        machine_id: str,
+        days: int = Query(default=7, ge=1, le=31),
+        limit: int = Query(default=200, ge=1, le=200),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        _require_machine_access(principal, machine_id)
+        return NetworkSecurityService(session).list_attack_stats(
+            machine_ids=_machine_scope(principal),
+            machine_id=machine_id,
+            days=days,
+            limit=limit,
+            offset=offset,
+        )
+
+    @router.get("/api/v1/network-security/attacks")
+    def list_network_attack_stats(
+        machine_id: str | None = Query(default=None),
+        days: int = Query(default=7, ge=1, le=31),
+        limit: int = Query(default=200, ge=1, le=200),
+        offset: int = Query(default=0, ge=0),
+        principal: Principal = Depends(authenticate),
+        session: Session = Depends(get_session),
+    ) -> dict[str, Any]:
+        if machine_id:
+            _require_machine_access(principal, machine_id)
+        return NetworkSecurityService(session).list_attack_stats(
+            machine_ids=_machine_scope(principal),
+            machine_id=machine_id,
+            days=days,
+            limit=limit,
+            offset=offset,
         )
 
     return router

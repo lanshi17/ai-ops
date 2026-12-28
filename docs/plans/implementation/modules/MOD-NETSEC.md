@@ -24,10 +24,15 @@ dsh-pi 分诊、审批与 Job 执行闭环。
 - 输入：
   - `POST /api/v1/webhooks/network-security` 安全设备告警批次（Webhook Token 鉴权）。
   - 认证用户手工/API 录入 `POST /api/v1/network-security/events`。
+  - SSH 采集器只读汇总的 UFW/sshd 每日攻击拦截统计与样本事件：
+    `POST /api/v1/machines/{machine_id}/network-attacks`（operator）。
   - 机器盘点报告中的 `listening_ports`、`services`、`certificates`、
     `firewall_rules`（及既有别名）。
 - 输出：
   - 规范化网络攻击事件、状态流转与平台审计。
+  - 每日攻击统计（尝试/拦截/独立攻击源/Top 来源/类型/传感器分布），
+    `GET /api/v1/network-security/attacks` 与 `overview.attacks` 聚合；
+    样本事件按稳定外部 ID 幂等更新 `occurrences` 且不自动创建 Incident。
   - 按机器快照计算的暴露面清单与 `listening_ports`/`services`/`certificates`/
     `firewall_rules` 漂移。
   - 暴露风险发现：公网监听的高危端口、过期/30 天内到期证书、任意来源放行

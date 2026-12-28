@@ -15,6 +15,7 @@ Related: `SPEC-001`, `01-scope-and-governance.md`
 | [ADR-006 飞书交互式审批卡片](ADR-006-feishu-approval-cards.md) | 飞书卡片发送、绑定参数摘要的审批/拒绝按钮、卡片 action 回调与白名单校验 | approved | P2 |
 | [ADR-007 架构收敛](ADR-007-architecture-convergence.md) | 模块化单体、单执行管线、统一目录模型与控制面/执行面边界 | approved | P0 后续重构 |
 | [ADR-008 网络安全预防与监控模块](ADR-008-network-security-module.md) | 网络攻击事件接入/去重、暴露面与防火墙漂移风险、受控封禁名单与 Dashboard | reviewed | P3 网络安全 |
+| [ADR-009 SSH 硬件资源与每日网络攻击拦截监控](ADR-009-ssh-hardware-and-network-monitoring.md) | 只读 SSH 采集硬件资源/UFW+sshd 攻击日志、每日攻击统计与 Dashboard 展示 | reviewed | P3 硬件与网络安全观测 |
 
 后续候选 ADR 包括首批脚本清单、OpenClaw API 版本、审批语义映射、备份恢复目标、指标命名和灰度回退阈值。
 

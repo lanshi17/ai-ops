@@ -55,6 +55,26 @@
                 <strong id="network-kpi-findings-value" class="overview-kpi-value">-</strong>
                 <span id="network-kpi-findings-sub" class="overview-kpi-sub">高危 / 全部</span>
               </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">今日攻击尝试</span>
+                <strong id="network-kpi-today-attacks-value" class="overview-kpi-value">-</strong>
+                <span id="network-kpi-today-attacks-sub" class="overview-kpi-sub">今日 / 独立来源</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">今日已拦截攻击</span>
+                <strong id="network-kpi-today-blocked-value" class="overview-kpi-value">-</strong>
+                <span id="network-kpi-today-blocked-sub" class="overview-kpi-sub">UFW/sshd 拦截尝试</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">近 7 天拦截</span>
+                <strong id="network-kpi-attacks-window-value" class="overview-kpi-value">-</strong>
+                <span id="network-kpi-attacks-window-sub" class="overview-kpi-sub">7 天攻击尝试 / 拦截</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">攻击来源 Top</span>
+                <strong id="network-kpi-attack-sources-value" class="overview-kpi-value">-</strong>
+                <span id="network-kpi-attack-sources-sub" class="overview-kpi-sub">独立来源 / 上报机器</span>
+              </article>
             </div>
 
             <div class="overview-grid">
@@ -75,6 +95,25 @@
               <p class="overview-card-caption">近 7 天每日发现的网络攻击监控事件数量。</p>
               <div id="network-chart-event-trend" class="overview-trend" aria-label="近 7 天网络事件趋势图表"></div>
             </section>
+
+            <section class="overview-card overview-card-spaced" aria-labelledby="network-chart-attack-trend-title">
+              <h2 id="network-chart-attack-trend-title" class="section-title">近 7 天每日网络攻击与拦截</h2>
+              <p class="overview-card-caption">来自 SSH 只读采集的 UFW 防火墙与 sshd 登录拒绝日志，按 UTC 日统计每日攻击尝试与已拦截数量。</p>
+              <div id="network-chart-attack-trend" class="overview-trend" aria-label="近 7 天每日攻击与拦截趋势图表"></div>
+            </section>
+
+            <div class="overview-grid overview-card-spaced">
+              <section class="overview-card" aria-labelledby="network-chart-attack-sources-title">
+                <h2 id="network-chart-attack-sources-title" class="section-title">每日攻击来源 Top 5</h2>
+                <p class="overview-card-caption">按公网来源 IP 统计近 7 天攻击尝试数量。</p>
+                <div id="network-chart-attack-sources" class="overview-bar-list"></div>
+              </section>
+              <section class="overview-card" aria-labelledby="network-chart-attack-types-title">
+                <h2 id="network-chart-attack-types-title" class="section-title">攻击类型 Top 5</h2>
+                <p class="overview-card-caption">按 UFW 阻断与 sshd 拒绝类型统计近 7 天攻击数量。</p>
+                <div id="network-chart-attack-types" class="overview-bar-list"></div>
+              </section>
+            </div>
 
             <div class="overview-grid overview-card-spaced">
               <section class="overview-card" aria-labelledby="network-chart-finding-kind-title">

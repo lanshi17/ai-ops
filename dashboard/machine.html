@@ -39,6 +39,7 @@
               <a class="section-link" data-machine-section="secrets" href="/dashboard/machines/">凭据扫描</a>
               <a class="section-link" data-machine-section="notes" href="/dashboard/machines/">不可读与重复组</a>
               <a class="section-link" data-machine-section="history" href="/dashboard/machines/">盘点历史与差异</a>
+              <a class="section-link" data-machine-section="resources" href="/dashboard/machines/">硬件资源</a>
               <a class="section-link" data-machine-section="actions" href="/dashboard/machines/">Actions</a>
             </nav>
 
@@ -218,6 +219,69 @@
                 <h2 id="machine-diff-title" class="section-title">快照差异</h2>
               </div>
               <pre id="machine-diff" class="code-block">选择历史记录的“查看差异”显示快照对比</pre>
+            </section>
+
+            <section class="machine-section" data-machine-section="resources" aria-labelledby="machine-resources-title">
+              <div class="section-toolbar">
+                <h2 id="machine-resources-title" class="section-title">硬件资源</h2>
+                <span id="machine-resource-message" class="status-message" role="status"></span>
+              </div>
+              <div id="machine-resource-summary" class="detail-grid"></div>
+              <h3 class="section-title">GPU 设备</h3>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">GPU 设备</caption>
+                  <thead>
+                    <tr>
+                      <th>Index</th>
+                      <th>型号</th>
+                      <th>显存总量(MB)</th>
+                      <th>显存已用(MB)</th>
+                      <th>利用率(%)</th>
+                      <th>温度(°C)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="machine-resource-gpu"></tbody>
+                </table>
+              </div>
+              <h3 class="section-title">网络接口</h3>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">网络接口</caption>
+                  <thead>
+                    <tr>
+                      <th>接口</th>
+                      <th>接收字节</th>
+                      <th>发送字节</th>
+                      <th>接收包</th>
+                      <th>发送包</th>
+                      <th>错误</th>
+                    </tr>
+                  </thead>
+                  <tbody id="machine-resource-network"></tbody>
+                </table>
+              </div>
+              <h3 class="section-title">资源历史</h3>
+              <div class="table-wrap">
+                <table class="data-table wide-table">
+                  <caption class="sr-only">硬件资源历史</caption>
+                  <thead>
+                    <tr>
+                      <th>采集时间</th>
+                      <th>CPU(%)</th>
+                      <th>Load1</th>
+                      <th>内存(%)</th>
+                      <th>磁盘(%)</th>
+                      <th>GPU 数</th>
+                      <th>GPU 利用率(%)</th>
+                      <th>接收字节</th>
+                      <th>发送字节</th>
+                    </tr>
+                  </thead>
+                  <tbody id="machine-resource-history-rows"></tbody>
+                </table>
+              </div>
+              <div id="machine-resource-history-pagination" class="pagination"></div>
             </section>
 
             <section class="machine-section" data-machine-section="actions" aria-labelledby="machine-actions-title">

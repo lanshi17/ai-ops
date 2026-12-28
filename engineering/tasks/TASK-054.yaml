@@ -1,0 +1,22 @@
+schema_version: 1
+id: TASK-054
+type: feature
+objective: 新增 SSH 只读硬件资源监控与每日网络攻击拦截统计，提供资源/攻击 API、Dashboard 展示与采集器
+acceptance:
+- "AC-64 资源上报/查询幂等、白名单校验、机器范围、审计与机器汇总 resources 和迁移 0015"
+- "AC-65 每日攻击统计幂等、样本事件去重/occurrences 取最大且不建 Incident、attacks API/overview 与机器范围"
+- "AC-66 aiops-ssh-monitor 固定只读命令 local/SSH 采集、严格主机指纹、日志过滤与安全上传"
+- "AC-67 Dashboard 机器资源/每日攻击展示与静态安全约束、全量测试/JS/文档检查通过"
+risk: high
+target_entities:
+- MOD-ORCHESTRATION
+- MOD-NETSEC
+- MOD-CORE
+- MOD-DASHBOARD
+- COMP-SSH-MONITORING
+- ADR-009
+- SPEC-001
+- TASK-054
+changeset: CHANGE-054
+status: planned
+revision: 1

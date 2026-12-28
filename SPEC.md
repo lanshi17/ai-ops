@@ -612,3 +612,68 @@ Acceptance conditions added:
   `tests/test_dashboard_browser.py` 流程更新。
 - AC-63: 全量 pytest、JS 语法与文档检查通过并登记 EPE 记录；不新增数据库模型/
   迁移，不改变认证、审批与执行边界。— 验证：下方 Verification 表。
+
+## SSH hardware resource monitoring and daily network attack/block statistics (TASK-054)
+
+Design status: reviewed (implemented by explicit owner session request, 2026-12-28).
+Design record: [ADR-009](docs/plans/implementation/08-decisions/ADR-009-ssh-hardware-and-network-monitoring.md)、
+[TASK-054](docs/plans/TASK-054-ssh-hardware-resource-monitoring.md)、
+[COMP-SSH-MONITORING](docs/plans/implementation/04-components/ssh-monitoring.md)。
+
+- REQ-050 机器硬件资源监控：新增 `machine_resource_snapshots` 持久化
+  CPU 使用率/load/核数、内存与 swap、根分区磁盘、可选 GPU 设备（型号/显存/
+  利用率/温度）、非回环网络接口收发计数、uptime 与主机/内核信息；提供
+  `POST /api/v1/machines/{machine_id}/resources`（operator，白名单 Schema、
+  幂等、写平台审计）与 `GET /api/v1/machines/{machine_id}/resources`
+  （最新/历史与网络速率，遵循 `machine_scope`）。`GET /api/v1/dashboard/
+  machines/summary` 增加 `resources` 汇总供 Dashboard 机器中心与详情展示。
+- REQ-051 只读 SSH 采集器 `aiops-ssh-monitor`：读取 `AIOPS_MACHINE_REGISTRY`，
+  对 `local` 机器运行本地固定命令、对 `ssh` 机器通过系统 OpenSSH 客户端
+  （`BatchMode=yes` + `StrictHostKeyChecking=yes`，可选
+  `AIOPS_SSH_KNOWN_HOSTS`、`ssh_key_env`/`AIOPS_SSH_KEY_PATH`）执行固定只读
+  命令；不接收任意用户命令、不修改主机、不修改防火墙、不输出凭据；采集
+  CPU/GPU/内存/磁盘/网络资源并上传资源快照。
+- REQ-052 每日网络攻击拦截统计：采集器只读汇总最近 7 天 UFW
+  BLOCK/DROP/REJECT 与 sshd 拒绝/失败登录记录，按 UTC 日生成
+  `network_attack_daily_stats`（尝试数、拦截数、独立攻击源数、Top 来源、
+  按类型/传感器/动作分布与来源 IP 列表）与有界 Top 聚合样本事件；
+  `POST /api/v1/machines/{machine_id}/network-attacks`（operator，幂等）保存
+  统计并聚合去重事件（`occurrences` 取最大、状态 `mitigated`、不自动创建
+  Incident），`GET /api/v1/machines/{machine_id}/network-attacks` 与
+  `GET /api/v1/network-security/attacks` 查询每日统计，
+  `GET /api/v1/network-security/overview` 增加 `attacks` 今日/7 天拦截 KPI、
+  每日趋势与 Top 来源/类型；平台仍不自动修改主机防火墙。
+
+Contracts added by this task:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 硬件资源上报/查询 | `POST/GET /api/v1/machines/{machine_id}/resources` | operator 写入；白名单 Schema、幂等、审计；读取遵循 `machine_scope`；返回最新/历史与本次网络速率 |
+| 机器资源汇总 | `GET /api/v1/dashboard/machines/summary` → `resources` | 平均/最大 CPU、内存、磁盘、GPU 利用率与分页（按机器）最新资源项 |
+| 每日攻击上报/查询 | `POST/GET /api/v1/machines/{machine_id}/network-attacks`、`GET /api/v1/network-security/attacks` | 按 `machine_id + day` 幂等聚合；返回今日/窗口 Trend、Top 来源/类型与每日明细 |
+| 网络安全概览扩展 | `GET /api/v1/network-security/overview` → `attacks` | 今日尝试/拦截/独立攻击源、7 天趋势、Top 来源与类型 |
+| SSH 采集器 | `aiops-ssh-monitor`（`python -m aiops.workers.monitoring_collector`） | 固定只读命令、严格主机指纹、local/SSH 传输、Bearer 上传、脱敏输出 |
+| Dashboard 页面 | `/dashboard/machines/`、`/dashboard/machines/{id}/resources`、`/dashboard/network-security/`、`/dashboard/network-security/events/` | 资源 KPI/图表/机器资源分区、今日/7 天攻击拦截 KPI/趋势与每日攻击统计表；无 Token 字样、无 `innerHTML`、无 storage |
+
+Acceptance conditions added:
+
+- AC-64: `POST /api/v1/machines/{machine_id}/resources` 校验白名单字段/范围并
+  幂等保存资源快照；查询返回最新/历史与网络速率；机器汇总返回 `resources`
+  指标；写入写平台审计、读取遵循 `machine_scope`；迁移 `0015_monitoring.sql`
+  幂等且与 ORM 表覆盖一致。— 验证：`tests/test_monitoring.py`、
+  `tests/test_migration_baseline.py`。
+- AC-65: `POST /api/v1/machines/{machine_id}/network-attacks` 幂等写入每日统计
+  并聚合去重样本事件（`occurrences` 取最大值、状态 `mitigated`、不自动创建
+  Incident）；`GET /api/v1/network-security/attacks` 与网络安全 `overview`
+  返回今日/7 天拦截数、独立攻击源数、趋势与 Top 来源/类型并遵循
+  `machine_scope`。— 验证：`tests/test_monitoring.py`、
+  `tests/test_network_security.py`。
+- AC-66: `aiops-ssh-monitor` 经 local/SSH 执行固定只读命令采集资源与 UFW/sshd
+  日志，严格校验 known_hosts、过滤私有/回环来源、支持 ISO 与 syslog 时间格式、
+  生成规范化负载并上传，不执行用户命令/不修改主机/不输出凭据。—
+  验证：`tests/test_ssh_monitor.py`。
+- AC-67: Dashboard 机器中心展示资源 KPI/图表、机器详情新增“硬件资源”分区、
+  网络安全入口展示今日/近 7 天攻击拦截 KPI/趋势、事件子页展示每日攻击统计表，
+  保持无 Token 字样/无 `innerHTML`/无 storage；全量 pytest、JS 语法与文档检查
+  通过并登记 EPE 记录。— 验证：`tests/test_pack_and_dashboard.py`、
+  `tests/test_dashboard_modules.py`、下方 Verification 表。

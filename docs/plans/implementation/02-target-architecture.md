@@ -56,6 +56,7 @@ Alertmanager / Zabbix / 外部 Webhook
 | 管理视图 | `MOD-DASHBOARD` | Incident API 查询 | 故障中心、审批和审计视图 | 前端只读为主 |
 | 共享核心 | `MOD-CORE` | 配置、错误、安全、Schema、数据库基座 | 公共能力与状态机 | 各模块单向依赖 |
 | 网络安全 | `MOD-NETSEC` | 安全设备 Webhook/手工事件、机器盘点网络字段 | 攻击事件、暴露面/风险发现、受控封禁名单 | Incident API 与 PostgreSQL |
+| SSH 硬件与攻击观测 | `COMP-SSH-MONITORING` | 机器注册表、本地/SSH 固定只读命令、UFW/sshd 日志 | 资源快照、每日攻击拦截统计与聚合样本事件 | Incident API 与 PostgreSQL |
 
 执行闭环：控制面把审批通过、AI 低风险修复、Runbook 确定性路由与手动操作写入
 `jobs` 队列；主机侧 `triage_worker` 通过出向 HTTPS 认领本机 Job 并续约，经

@@ -10,6 +10,9 @@ idempotent (`IF NOT EXISTS` plus a guarded foreign-key constraint).
 for non-admin fleet isolation and is idempotent.
 `postgres/0004_machine_inventory_snapshots.sql` adds bounded per-machine
 inventory report snapshots for history/diff and is idempotent.
+`postgres/0001_initial.sql` … `0015_monitoring.sql` is the current forward-only
+baseline; `0015_monitoring.sql` adds machine hardware resource snapshots and
+daily network attack/block statistics.
 
 ```bash
 # Apply all migrations using the platform Python package

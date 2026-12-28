@@ -48,6 +48,7 @@ aiops-secret-scan = "aiops.infrastructure.secret_scan:main"
 aiops-openclaw = "aiops.infrastructure.integrations.ai.adapter:main"
 aiops-admin-password = "aiops.infrastructure.passwords:main"
 aiops-triage-worker = "aiops.workers.triage_worker:main"
+aiops-ssh-monitor = "aiops.workers.monitoring_collector:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

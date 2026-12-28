@@ -1,0 +1,96 @@
+schema_version: 1
+id: CHANGE-054
+task: TASK-054
+owner: dsh-pi
+affected_entities:
+- MOD-ORCHESTRATION
+- MOD-NETSEC
+- MOD-CORE
+- MOD-DASHBOARD
+- COMP-SSH-MONITORING
+- ADR-009
+- SPEC-001
+- TASK-054
+write_scope:
+- SPEC.md
+- README.md
+- docs/operations.md
+- docs/plans/TASK-054-ssh-hardware-resource-monitoring.md
+- docs/plans/implementation/02-target-architecture.md
+- docs/plans/implementation/04-components/README.md
+- docs/plans/implementation/04-components/ssh-monitoring.md
+- docs/plans/implementation/04-components/dashboard.md
+- docs/plans/implementation/modules/MOD-NETSEC.md
+- docs/plans/implementation/modules/MOD-ORCHESTRATION.md
+- docs/plans/implementation/08-decisions/README.md
+- docs/plans/implementation/08-decisions/ADR-009-ssh-hardware-and-network-monitoring.md
+- migrations/README.md
+- migrations/postgres/README.md
+- migrations/postgres/0015_monitoring.sql
+- src/aiops/infrastructure/persistence/models_monitoring.py
+- src/aiops/infrastructure/persistence/models.py
+- src/aiops/contracts/schemas.py
+- src/aiops/application/machines.py
+- src/aiops/application/network_security.py
+- src/aiops/application/overview.py
+- src/aiops/infrastructure/monitoring.py
+- src/aiops/workers/monitoring_collector.py
+- src/aiops/interfaces/http/machines_api.py
+- src/aiops/interfaces/http/network_security_api.py
+- src/aiops/interfaces/http/api.py
+- deploy/entrypoint.sh
+- pyproject.toml
+- dashboard/app.js
+- dashboard/styles.css
+- dashboard/machines/index.html
+- dashboard/machine.html
+- dashboard/network-security/index.html
+- dashboard/network-security/events/index.html
+- tests/test_monitoring.py
+- tests/test_ssh_monitor.py
+- tests/test_migration_baseline.py
+- tests/test_pack_and_dashboard.py
+- tests/test_dashboard_modules.py
+- tests/test_network_security.py
+- tests/test_railway_deploy.py
+- tests/test_governance_status.py
+- engineering/epe.yaml
+- engineering/tasks/TASK-054.yaml
+- engineering/tasks/TASK-054.json
+- engineering/changesets/CHANGE-054.yaml
+- engineering/changesets/CHANGE-054.json
+- engineering/changesets/CHANGE-054.baseline.json
+- engineering/evidence/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- '**/.env'
+- '**/.env.local'
+- '**/.env.*.local'
+- '**/config/channels.yaml'
+- '**/certs/**'
+- '**/nginx/ssl/**'
+- '~/.ssh/**'
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: ADR-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

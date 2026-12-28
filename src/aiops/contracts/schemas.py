@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import date, datetime
+import math
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -1038,6 +1039,358 @@ class NetworkBlockRuleCreate(StrictModel):
         return as_utc(value) if value is not None else None
 
 
+def _finite_number(value: float | None) -> float | None:
+    if value is None:
+        return None
+    if not math.isfinite(float(value)):
+        raise ValueError("value must be finite")
+    return float(value)
+
+
+class ResourceCpuMetrics(StrictModel):
+    usage_percent: float | None = Field(default=None, ge=0, le=100)
+    load_1: float | None = Field(default=None, ge=0, le=100000)
+    load_5: float | None = Field(default=None, ge=0, le=100000)
+    load_15: float | None = Field(default=None, ge=0, le=100000)
+    cores: int | None = Field(default=None, ge=1, le=4096)
+
+    @field_validator("usage_percent", "load_1", "load_5", "load_15")
+    @classmethod
+    def validate_finite(cls, value: float | None) -> float | None:
+        return _finite_number(value)
+
+
+class ResourceMemoryMetrics(StrictModel):
+    total_bytes: int = Field(ge=0)
+    used_bytes: int = Field(ge=0)
+    available_bytes: int | None = Field(default=None, ge=0)
+    usage_percent: float | None = Field(default=None, ge=0, le=100)
+    swap_total_bytes: int | None = Field(default=None, ge=0)
+    swap_used_bytes: int | None = Field(default=None, ge=0)
+    swap_usage_percent: float | None = Field(default=None, ge=0, le=100)
+
+    @field_validator("usage_percent", "swap_usage_percent")
+    @classmethod
+    def validate_finite(cls, value: float | None) -> float | None:
+        return _finite_number(value)
+
+
+class ResourceDiskMetrics(StrictModel):
+    mount_point: str = Field(default="/", min_length=1, max_length=256)
+    total_bytes: int = Field(ge=0)
+    used_bytes: int = Field(ge=0)
+    available_bytes: int | None = Field(default=None, ge=0)
+    usage_percent: float | None = Field(default=None, ge=0, le=100)
+
+    @field_validator("usage_percent")
+    @classmethod
+    def validate_finite(cls, value: float | None) -> float | None:
+        return _finite_number(value)
+
+
+class ResourceGpuDevice(StrictModel):
+    index: int = Field(ge=0, le=64)
+    name: str = Field(min_length=1, max_length=128)
+    memory_total_mb: float | None = Field(default=None, ge=0)
+    memory_used_mb: float | None = Field(default=None, ge=0)
+    utilization_percent: float | None = Field(default=None, ge=0, le=100)
+    temperature_c: float | None = Field(default=None, ge=-50, le=200)
+
+    @field_validator(
+        "memory_total_mb",
+        "memory_used_mb",
+        "utilization_percent",
+        "temperature_c",
+    )
+    @classmethod
+    def validate_finite(cls, value: float | None) -> float | None:
+        return _finite_number(value)
+
+
+class ResourceGpuMetrics(StrictModel):
+    available: bool = False
+    count: int = Field(default=0, ge=0, le=16)
+    devices: list[ResourceGpuDevice] = Field(default_factory=list, max_length=16)
+
+
+class ResourceNetworkInterface(StrictModel):
+    name: str = Field(min_length=1, max_length=64)
+    rx_bytes: int = Field(ge=0)
+    tx_bytes: int = Field(ge=0)
+    rx_packets: int | None = Field(default=None, ge=0)
+    tx_packets: int | None = Field(default=None, ge=0)
+    rx_errors: int | None = Field(default=None, ge=0)
+    tx_errors: int | None = Field(default=None, ge=0)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        import re
+
+        text = value.strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.:@-]{1,64}", text):
+            raise ValueError("network interface name has invalid format")
+        return text
+
+
+class ResourceNetworkMetrics(StrictModel):
+    interfaces: list[ResourceNetworkInterface] = Field(
+        default_factory=list, max_length=64
+    )
+    rx_bytes_total: int = Field(default=0, ge=0)
+    tx_bytes_total: int = Field(default=0, ge=0)
+
+
+class ResourceSnapshotCreate(StrictModel):
+    schema_version: Literal[1] = 1
+    collected_at: datetime
+    source: str = Field(default="ssh", min_length=1, max_length=32)
+    hostname: str | None = Field(default=None, max_length=256)
+    os: str | None = Field(default=None, max_length=256)
+    kernel: str | None = Field(default=None, max_length=256)
+    cpu: ResourceCpuMetrics
+    memory: ResourceMemoryMetrics
+    disk: ResourceDiskMetrics
+    gpu: ResourceGpuMetrics = Field(default_factory=ResourceGpuMetrics)
+    network: ResourceNetworkMetrics
+    uptime_seconds: float | None = Field(default=None, ge=0)
+
+    @field_validator("source")
+    @classmethod
+    def validate_source(cls, value: str) -> str:
+        import re
+
+        text = value.strip().lower()
+        if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,31}", text):
+            raise ValueError("source has invalid format")
+        return text
+
+    @field_validator("hostname", "os", "kernel")
+    @classmethod
+    def clean_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = value.strip()
+        if not text:
+            return None
+        return _reject_control_chars(text, "text")[:256]
+
+    @field_validator("uptime_seconds")
+    @classmethod
+    def validate_uptime(cls, value: float | None) -> float | None:
+        return _finite_number(value)
+
+    @field_validator("collected_at")
+    @classmethod
+    def clean_collected_at(cls, value: datetime) -> datetime:
+        return as_utc(value)
+
+
+class NetworkAttackSource(StrictModel):
+    ip: str = Field(min_length=1, max_length=64)
+    count: int = Field(ge=1, le=1_000_000_000)
+
+    @field_validator("ip")
+    @classmethod
+    def validate_ip(cls, value: str) -> str:
+        import ipaddress
+
+        try:
+            return str(ipaddress.ip_address(value.strip()))
+        except ValueError as exc:
+            raise ValueError("top source ip must be a valid IP address") from exc
+
+
+def _count_map(value: Any, field_name: str) -> dict[str, int]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"{field_name} must be an object")
+    if len(value) > 32:
+        raise ValueError(f"{field_name} has too many keys")
+    cleaned: dict[str, int] = {}
+    for key, count in value.items():
+        if not isinstance(key, str) or not key.strip() or len(key) > 64:
+            raise ValueError(f"{field_name} keys must be short non-empty strings")
+        if any(ord(char) < 32 or ord(char) == 127 for char in key):
+            raise ValueError(f"{field_name} keys must not contain control characters")
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0 or count > 1_000_000_000:
+            raise ValueError(f"{field_name} values must be non-negative integers")
+        cleaned[key.strip()] = count
+    return cleaned
+
+
+class NetworkAttackDailyCreate(StrictModel):
+    day: date
+    attempts: int = Field(default=0, ge=0, le=1_000_000_000)
+    blocked: int = Field(default=0, ge=0, le=1_000_000_000)
+    unique_sources: int = Field(default=0, ge=0, le=1_000_000_000)
+    unique_blocked_sources: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    top_sources: list[NetworkAttackSource] = Field(default_factory=list, max_length=10)
+    source_ips: list[str] = Field(default_factory=list, max_length=500)
+    by_type: dict[str, int] = Field(default_factory=dict)
+    by_sensor: dict[str, int] = Field(default_factory=dict)
+    by_action: dict[str, int] = Field(default_factory=dict)
+    first_seen_at: datetime | None = None
+    last_seen_at: datetime | None = None
+
+    @field_validator("by_type", "by_sensor", "by_action", mode="before")
+    @classmethod
+    def validate_maps(cls, value: Any, info: Any) -> dict[str, int]:
+        return _count_map(value, info.field_name)
+
+    @field_validator("source_ips")
+    @classmethod
+    def validate_source_ips(cls, values: list[str]) -> list[str]:
+        import ipaddress
+
+        cleaned: list[str] = []
+        for value in values:
+            try:
+                canonical = str(ipaddress.ip_address(value.strip()))
+            except ValueError as exc:
+                raise ValueError("source_ips must contain valid IP addresses") from exc
+            if canonical not in cleaned:
+                cleaned.append(canonical)
+        return cleaned
+
+    @field_validator("first_seen_at", "last_seen_at")
+    @classmethod
+    def clean_time(cls, value: datetime | None) -> datetime | None:
+        return as_utc(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def validate_counts(self) -> "NetworkAttackDailyCreate":
+        if self.blocked > self.attempts:
+            raise ValueError("blocked must not exceed attempts")
+        if self.unique_blocked_sources is None:
+            self.unique_blocked_sources = self.unique_sources
+        if self.unique_blocked_sources > self.unique_sources:
+            raise ValueError("unique_blocked_sources must not exceed unique_sources")
+        if len(self.source_ips) > self.unique_sources:
+            raise ValueError("source_ips must not exceed unique_sources")
+        if self.first_seen_at and self.last_seen_at and self.last_seen_at < self.first_seen_at:
+            raise ValueError("last_seen_at must not be before first_seen_at")
+        return self
+
+
+class CollectedNetworkEvent(StrictModel):
+    external_id: str = Field(min_length=1, max_length=128)
+    sensor: str = Field(min_length=1, max_length=64)
+    event_type: str = Field(min_length=1, max_length=128)
+    severity: str = Field(min_length=1, max_length=32)
+    action: str = Field(default="blocked", min_length=1, max_length=32)
+    src_ip: str | None = Field(default=None, max_length=64)
+    dst_ip: str | None = Field(default=None, max_length=64)
+    dst_port: int | None = Field(default=None, ge=1, le=65535)
+    protocol: str | None = Field(default=None, max_length=16)
+    occurred_at: datetime
+    occurrences: int = Field(default=1, ge=1, le=1_000_000)
+    details: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("sensor")
+    @classmethod
+    def validate_sensor(cls, value: str) -> str:
+        import re
+
+        text = _strip_nonempty(value.lower(), "sensor")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_.:-]{0,63}", text):
+            raise ValueError("sensor has invalid format")
+        return text
+
+    @field_validator("event_type", "external_id")
+    @classmethod
+    def clean_text(cls, value: str, info: Any) -> str:
+        text = value.strip()
+        return _strip_nonempty(text, info.field_name)
+
+    @field_validator("severity")
+    @classmethod
+    def validate_severity(cls, value: str) -> str:
+        text = value.strip().lower()
+        if text not in ALLOWED_SEVERITIES:
+            raise ValueError(f"severity must be one of {sorted(ALLOWED_SEVERITIES)}")
+        return text
+
+    @field_validator("src_ip", "dst_ip")
+    @classmethod
+    def validate_ip(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = value.strip()
+        if not text:
+            return None
+        import ipaddress
+
+        try:
+            return str(ipaddress.ip_address(text))
+        except ValueError as exc:
+            raise ValueError("ip fields must be valid IP addresses") from exc
+
+    @field_validator("protocol")
+    @classmethod
+    def validate_protocol(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = value.strip().lower()
+        if not text:
+            return None
+        import re
+
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_+.-]{0,15}", text):
+            raise ValueError("protocol has invalid format")
+        return text
+
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, value: str) -> str:
+        text = _strip_nonempty(value.lower(), "action")
+        if text not in {"detected", "blocked", "allowed", "unknown"}:
+            raise ValueError("action must be one of detected, blocked, allowed, unknown")
+        return text
+
+    @field_validator("occurred_at")
+    @classmethod
+    def clean_occurred_at(cls, value: datetime) -> datetime:
+        return as_utc(value)
+
+
+class NetworkAttackReportCreate(StrictModel):
+    schema_version: Literal[1] = 1
+    collected_at: datetime
+    source: str = Field(default="ssh", min_length=1, max_length=32)
+    window_days: int = Field(default=7, ge=1, le=14)
+    daily: list[NetworkAttackDailyCreate] = Field(default_factory=list, max_length=14)
+    events: list[CollectedNetworkEvent] = Field(default_factory=list, max_length=100)
+
+    @field_validator("source")
+    @classmethod
+    def validate_source(cls, value: str) -> str:
+        import re
+
+        text = value.strip().lower()
+        if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,31}", text):
+            raise ValueError("source has invalid format")
+        return text
+
+    @field_validator("collected_at")
+    @classmethod
+    def clean_collected_at(cls, value: datetime) -> datetime:
+        return as_utc(value)
+
+    @model_validator(mode="after")
+    def validate_days(self) -> "NetworkAttackReportCreate":
+        days = [item.day for item in self.daily]
+        if len(days) != len(set(days)):
+            raise ValueError("daily entries must have unique days")
+        if len(self.daily) > self.window_days:
+            raise ValueError("daily entries exceed window_days")
+        return self
+
+
 def parse_occurred_at(value: str | None) -> datetime:
+    parsed = parse_datetime(value)
+    return parsed or as_utc(datetime.now().astimezone())
+
     parsed = parse_datetime(value)
     return parsed or as_utc(datetime.now().astimezone())

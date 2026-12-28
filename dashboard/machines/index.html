@@ -50,6 +50,21 @@
                 <strong id="machines-kpi-runtime-value" class="overview-kpi-value">-</strong>
                 <span id="machines-kpi-runtime-sub" class="overview-kpi-sub">异常 / 未知 / 凭据发现</span>
               </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">平均 CPU</span>
+                <strong id="machines-kpi-cpu-value" class="overview-kpi-value">-</strong>
+                <span id="machines-kpi-cpu-sub" class="overview-kpi-sub">最高 / 已采集机器</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">平均内存 / 磁盘</span>
+                <strong id="machines-kpi-memory-value" class="overview-kpi-value">-</strong>
+                <span id="machines-kpi-memory-sub" class="overview-kpi-sub">内存 / 根分区使用率</span>
+              </article>
+              <article class="overview-kpi-card">
+                <span class="mini-label">GPU 利用率</span>
+                <strong id="machines-kpi-gpu-value" class="overview-kpi-value">-</strong>
+                <span id="machines-kpi-gpu-sub" class="overview-kpi-sub">GPU 数 / 显存使用率</span>
+              </article>
             </div>
 
             <div class="overview-grid">
@@ -70,6 +85,19 @@
               <p class="overview-card-caption">汇总盘点一致性、Runtime 审计覆盖与脱敏凭据发现。</p>
               <div id="machines-chart-health" class="overview-bar-list"></div>
             </section>
+
+            <div class="overview-grid overview-card-spaced">
+              <section class="overview-card" aria-labelledby="machines-chart-cpu-title">
+                <h2 id="machines-chart-cpu-title" class="section-title">机器 CPU 使用率</h2>
+                <p class="overview-card-caption">来自最新 SSH/本地硬件资源采集的 CPU 使用率（%）。</p>
+                <div id="machines-chart-resources-cpu" class="overview-bar-list"></div>
+              </section>
+              <section class="overview-card" aria-labelledby="machines-chart-memory-title">
+                <h2 id="machines-chart-memory-title" class="section-title">机器内存 / 磁盘 / GPU</h2>
+                <p class="overview-card-caption">按机器展示最新内存、根分区磁盘与 GPU 利用率（%）。</p>
+                <div id="machines-chart-resources-other" class="overview-bar-list"></div>
+              </section>
+            </div>
 
             <section class="overview-card overview-card-spaced" aria-labelledby="machines-nav-title">
               <h2 id="machines-nav-title" class="section-title">详细入口</h2>

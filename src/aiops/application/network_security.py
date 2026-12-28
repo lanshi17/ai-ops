@@ -16,7 +16,10 @@ from sqlalchemy.orm import Session
 
 from aiops.application.platform_audit import record_platform_event
 from aiops.contracts.schemas import (
+    CollectedNetworkEvent,
     NetworkBlockRuleCreate,
+    NetworkAttackDailyCreate,
+    NetworkAttackReportCreate,
     NetworkSecurityEventCreate,
     NetworkSecurityEventStatusRequest,
 )
@@ -26,6 +29,7 @@ from aiops.infrastructure.persistence.models import (
     MachineInventory,
     MachineInventorySnapshot,
     NetworkBlockRule,
+    NetworkAttackDailyStat,
     NetworkSecurityEvent,
 )
 from aiops.infrastructure.security import (
@@ -1610,6 +1614,390 @@ class NetworkSecurityService:
 
     # ------------------------------------------------------------------ overview
 
+    @staticmethod
+    def _attack_stat_to_dict(row: NetworkAttackDailyStat) -> dict[str, Any]:
+        return {
+            "stat_id": row.id,
+            "machine_id": row.machine_id,
+            "day": row.day.isoformat(),
+            "attempts": int(row.attempts or 0),
+            "blocked": int(row.blocked or 0),
+            "unique_sources": int(row.unique_sources or 0),
+            "unique_blocked_sources": int(row.unique_blocked_sources or 0),
+            "top_sources": row.top_sources if isinstance(row.top_sources, list) else [],
+            "source_ips": row.source_ips if isinstance(row.source_ips, list) else [],
+            "by_type": row.by_type if isinstance(row.by_type, dict) else {},
+            "by_sensor": row.by_sensor if isinstance(row.by_sensor, dict) else {},
+            "by_action": row.by_action if isinstance(row.by_action, dict) else {},
+            "source": row.source,
+            "collected_by": row.collected_by,
+            "collected_at": isoformat_z(row.collected_at),
+            "updated_at": isoformat_z(row.updated_at),
+        }
+
+    def record_attack_report(
+        self,
+        machine_id: str,
+        payload: NetworkAttackReportCreate,
+        *,
+        actor: str,
+        actor_role: str,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
+        machine = self._get_machine(machine_id)
+        now = utcnow()
+        daily_created = 0
+        daily_updated = 0
+        for item in payload.daily:
+            row = self.session.scalar(
+                select(NetworkAttackDailyStat).where(
+                    NetworkAttackDailyStat.machine_id == machine.machine_id,
+                    NetworkAttackDailyStat.day == item.day,
+                )
+            )
+            fields: dict[str, Any] = {
+                "attempts": int(item.attempts),
+                "blocked": int(item.blocked),
+                "unique_sources": int(item.unique_sources),
+                "unique_blocked_sources": int(
+                    item.unique_blocked_sources or 0
+                ),
+                "top_sources": [
+                    {"ip": source.ip, "count": int(source.count)}
+                    for source in item.top_sources
+                ],
+                "source_ips": list(item.source_ips),
+                "by_type": dict(item.by_type),
+                "by_sensor": dict(item.by_sensor),
+                "by_action": dict(item.by_action),
+                "source": payload.source,
+                "collected_by": actor[:128],
+                "collected_at": as_utc(payload.collected_at),
+                "updated_at": now,
+            }
+            if row is None:
+                row = NetworkAttackDailyStat(
+                    machine_id=machine.machine_id, day=item.day, **fields
+                )
+                self.session.add(row)
+                daily_created += 1
+            else:
+                for key, value in fields.items():
+                    setattr(row, key, value)
+                daily_updated += 1
+        events_created = 0
+        events_updated = 0
+        for collected in payload.events:
+            fingerprint = hashlib.sha256(
+                canonical_json(
+                    {"sensor": collected.sensor, "external_id": collected.external_id}
+                ).encode("utf-8")
+            ).hexdigest()
+            existing = self.session.scalar(
+                select(NetworkSecurityEvent).where(
+                    NetworkSecurityEvent.fingerprint == fingerprint
+                )
+            )
+            details = redact_data(
+                {
+                    **collected.details,
+                    "external_id": collected.external_id,
+                    "collected": True,
+                    "machine_id": machine.machine_id,
+                },
+                max_string=512,
+                max_items=100,
+            )
+            if existing is None:
+                occurred_at = as_utc(collected.occurred_at)
+                event = NetworkSecurityEvent(
+                    event_id=f"NSE-{now.year}-{secrets.token_hex(5).upper()}",
+                    external_id=collected.external_id,
+                    fingerprint=fingerprint,
+                    source=payload.source[:32],
+                    sensor=collected.sensor,
+                    event_type=redact_text(collected.event_type, max_length=128),
+                    severity=collected.severity,
+                    status="mitigated" if collected.action == "blocked" else "open",
+                    action=collected.action,
+                    src_ip=collected.src_ip,
+                    dst_ip=collected.dst_ip,
+                    dst_port=collected.dst_port,
+                    protocol=collected.protocol,
+                    machine_id=machine.machine_id,
+                    target=machine.machine_id,
+                    details=details,
+                    occurred_at=occurred_at,
+                    first_seen_at=occurred_at,
+                    last_seen_at=occurred_at,
+                    occurrences=max(1, int(collected.occurrences)),
+                    created_by=actor[:128],
+                    created_at=now,
+                    updated_at=now,
+                )
+                self.session.add(event)
+                self.session.flush()
+                events_created += 1
+            else:
+                existing.occurrences = max(
+                    int(existing.occurrences or 1), max(1, int(collected.occurrences))
+                )
+                previous_last = as_utc(existing.last_seen_at)
+                existing.last_seen_at = max(previous_last, as_utc(collected.occurred_at))
+                if _severity_rank(collected.severity) > _severity_rank(existing.severity):
+                    existing.severity = collected.severity
+                existing.details = details
+                existing.updated_at = now
+                events_updated += 1
+        attempts_total = sum(int(item.attempts) for item in payload.daily)
+        blocked_total = sum(int(item.blocked) for item in payload.daily)
+        latest_daily = max(payload.daily, key=lambda item: item.day) if payload.daily else None
+        event = record_platform_event(
+            self.session,
+            actor=actor,
+            actor_role=actor_role,
+            action="network_attack_report_ingested",
+            resource_type="machine",
+            resource_id=machine.machine_id,
+            details={
+                "source": payload.source,
+                "collected_at": isoformat_z(payload.collected_at),
+                "window_days": payload.window_days,
+                "daily_created": daily_created,
+                "daily_updated": daily_updated,
+                "events_created": events_created,
+                "events_updated": events_updated,
+                "attempts_total": attempts_total,
+                "blocked_total": blocked_total,
+                "latest_day": latest_daily.day.isoformat() if latest_daily else None,
+                "latest_unique_sources": (
+                    int(latest_daily.unique_sources) if latest_daily else None
+                ),
+            },
+            request_id=request_id,
+        )
+        self.session.commit()
+        return {
+            "machine_id": machine.machine_id,
+            "source": payload.source,
+            "recorded_at": isoformat_z(now),
+            "daily_created": daily_created,
+            "daily_updated": daily_updated,
+            "events_created": events_created,
+            "events_updated": events_updated,
+            "totals": {
+                "attempts": attempts_total,
+                "blocked": blocked_total,
+                "days": len(payload.daily),
+            },
+            "audit_event_id": event.id,
+        }
+
+    def list_attack_stats(
+        self,
+        *,
+        machine_ids: frozenset[str] | None = None,
+        machine_id: str | None = None,
+        days: int = 7,
+        limit: int = 200,
+        offset: int = 0,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        current = as_utc(now or utcnow())
+        days = max(1, min(int(days), 31))
+        if machine_id:
+            machine = self._get_machine(machine_id)
+            if machine_ids is not None and machine.machine_id not in machine_ids:
+                raise ApiError(
+                    "FORBIDDEN",
+                    "Machine is outside the user's machine scope",
+                    details={"machine_id": machine_id},
+                )
+        start = current.date() - timedelta(days=days - 1)
+        end = current.date()
+        query = select(NetworkAttackDailyStat).where(
+            NetworkAttackDailyStat.day >= start,
+            NetworkAttackDailyStat.day <= end,
+        )
+        if machine_id:
+            query = query.where(NetworkAttackDailyStat.machine_id == machine_id)
+        if machine_ids is not None:
+            query = query.where(
+                NetworkAttackDailyStat.machine_id.in_(tuple(sorted(machine_ids)))
+            )
+        rows = self.session.scalars(
+            query.order_by(
+                NetworkAttackDailyStat.day.desc(),
+                NetworkAttackDailyStat.machine_id.asc(),
+            )
+        ).all()
+        dates = [
+            (start + timedelta(days=index)).isoformat() for index in range(days)
+        ]
+        buckets: dict[str, dict[str, Any]] = {
+            day: {
+                "attempts": 0,
+                "blocked": 0,
+                "unique_sources": 0,
+                "unique_blocked_sources": 0,
+                "sources": set(),
+                "truncated": False,
+                "by_type": Counter(),
+                "by_sensor": Counter(),
+                "by_action": Counter(),
+                "top_sources": Counter(),
+                "collected_at": None,
+            }
+            for day in dates
+        }
+        machine_totals: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            day = row.day.isoformat()
+            bucket = buckets.get(day)
+            if bucket is None:
+                continue
+            bucket["attempts"] += int(row.attempts or 0)
+            bucket["blocked"] += int(row.blocked or 0)
+            source_ips = row.source_ips if isinstance(row.source_ips, list) else []
+            bucket["sources"].update(str(item) for item in source_ips)
+            if int(row.unique_sources or 0) > len(source_ips):
+                bucket["truncated"] = True
+            if isinstance(row.by_type, dict):
+                for key, value in row.by_type.items():
+                    bucket["by_type"][str(key)] += int(value or 0)
+            if isinstance(row.by_sensor, dict):
+                for key, value in row.by_sensor.items():
+                    bucket["by_sensor"][str(key)] += int(value or 0)
+            if isinstance(row.by_action, dict):
+                for key, value in row.by_action.items():
+                    bucket["by_action"][str(key)] += int(value or 0)
+            if isinstance(row.top_sources, list):
+                for item in row.top_sources:
+                    if isinstance(item, dict) and item.get("ip"):
+                        bucket["top_sources"][str(item["ip"])] += int(
+                            item.get("count") or 0
+                        )
+            collected_at = isoformat_z(row.collected_at)
+            existing_collected = bucket["collected_at"]
+            if existing_collected is None or collected_at > existing_collected:
+                bucket["collected_at"] = collected_at
+            machine_entry = machine_totals.setdefault(
+                row.machine_id,
+                {
+                    "machine_id": row.machine_id,
+                    "attempts": 0,
+                    "blocked": 0,
+                    "sources": set(),
+                    "truncated": False,
+                    "last_collected_at": None,
+                    "latest_day": None,
+                },
+            )
+            machine_entry["attempts"] += int(row.attempts or 0)
+            machine_entry["blocked"] += int(row.blocked or 0)
+            machine_entry["sources"].update(str(item) for item in source_ips)
+            if int(row.unique_sources or 0) > len(source_ips):
+                machine_entry["truncated"] = True
+            if machine_entry["last_collected_at"] is None or collected_at > machine_entry["last_collected_at"]:
+                machine_entry["last_collected_at"] = collected_at
+                machine_entry["latest_day"] = day
+        daily: list[dict[str, Any]] = []
+        total_top_sources: Counter[str] = Counter()
+        total_types: Counter[str] = Counter()
+        total_attempts = 0
+        total_blocked = 0
+        for day in dates:
+            bucket = buckets[day]
+            unique_sources = (
+                sum(
+                    int(row.unique_sources or 0)
+                    for row in rows
+                    if row.day.isoformat() == day
+                )
+                if bucket["truncated"]
+                else len(bucket["sources"])
+            )
+            unique_blocked = unique_sources if bucket["blocked"] > 0 else 0
+            total_top_sources.update(bucket["top_sources"])
+            total_types.update(bucket["by_type"])
+            total_attempts += bucket["attempts"]
+            total_blocked += bucket["blocked"]
+            daily.append(
+                {
+                    "date": day,
+                    "attempts": bucket["attempts"],
+                    "blocked": bucket["blocked"],
+                    "unique_sources": unique_sources,
+                    "unique_blocked_sources": unique_blocked,
+                    "by_type": dict(sorted(bucket["by_type"].items())),
+                    "by_sensor": dict(sorted(bucket["by_sensor"].items())),
+                    "by_action": dict(sorted(bucket["by_action"].items())),
+                    "top_sources": [
+                        {"ip": ip, "count": count}
+                        for ip, count in bucket["top_sources"].most_common(10)
+                    ],
+                    "collected_at": bucket["collected_at"],
+                }
+            )
+        today_entry = daily[-1]
+        limit = max(1, min(int(limit), 200))
+        offset = max(0, int(offset))
+        items = [self._attack_stat_to_dict(row) for row in rows]
+        page = items[offset : offset + limit]
+        machines = [
+            {
+                "machine_id": machine_id_value,
+                "attempts": entry["attempts"],
+                "blocked": entry["blocked"],
+                "unique_sources": (
+                    sum(
+                        int(row.unique_sources or 0)
+                        for row in rows
+                        if row.machine_id == machine_id_value
+                    )
+                    if entry["truncated"]
+                    else len(entry["sources"])
+                ),
+                "last_collected_at": entry["last_collected_at"],
+                "latest_day": entry["latest_day"],
+            }
+            for machine_id_value, entry in sorted(machine_totals.items())
+        ]
+        return {
+            "schema_version": 1,
+            "generated_at": isoformat_z(current),
+            "scope": {
+                "restricted": machine_ids is not None,
+                "machine_ids": (
+                    sorted(machine_ids) if machine_ids is not None else None
+                ),
+            },
+            "machine_id": machine_id,
+            "window_days": days,
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "daily": daily,
+            "today": today_entry,
+            "totals": {
+                "attempts": total_attempts,
+                "blocked": total_blocked,
+                "days": days,
+            },
+            "top_sources": [
+                {"label": label, "count": count}
+                for label, count in total_top_sources.most_common(5)
+            ],
+            "top_event_types": [
+                {"label": label, "count": count}
+                for label, count in total_types.most_common(5)
+            ],
+            "machines": machines,
+            "items": page,
+            "total": len(items),
+            "limit": limit,
+            "offset": offset,
+        }
+
     def overview(
         self, *, machine_ids: frozenset[str] | None = None
     ) -> dict[str, Any]:
@@ -1697,9 +2085,16 @@ class NetworkSecurityService:
             status = "high"
         elif active or findings_total:
             status = "medium"
-        elif events or block_rules:
+        attack_stats = self.list_attack_stats(
+            machine_ids=machine_ids,
+            days=7,
+            limit=1,
+            now=now,
+        )
+        attack_window_blocked = int(attack_stats["totals"]["blocked"])
+        if status == "normal" and (events or block_rules or attack_window_blocked):
             status = "low"
-        else:
+        elif status == "normal":
             status = "normal"
 
         return {
@@ -1743,5 +2138,36 @@ class NetworkSecurityService:
                 "high_risk_findings": high_risk_findings,
                 "findings_by_severity": findings_by_severity,
                 "findings_by_kind": dict(sorted(findings_by_kind.items())),
+            },
+            "attacks": {
+                "window_days": attack_stats["window_days"],
+                "start_date": attack_stats["start_date"],
+                "end_date": attack_stats["end_date"],
+                "today": {
+                    key: attack_stats["today"][key]
+                    for key in (
+                        "date",
+                        "attempts",
+                        "blocked",
+                        "unique_sources",
+                        "unique_blocked_sources",
+                    )
+                },
+                "window": {
+                    "attempts": attack_stats["totals"]["attempts"],
+                    "blocked": attack_stats["totals"]["blocked"],
+                },
+                "trend": [
+                    {
+                        "date": item["date"],
+                        "attempts": item["attempts"],
+                        "blocked": item["blocked"],
+                        "unique_sources": item["unique_sources"],
+                    }
+                    for item in attack_stats["daily"]
+                ],
+                "top_sources": attack_stats["top_sources"],
+                "top_event_types": attack_stats["top_event_types"],
+                "machines_reporting": len(attack_stats["machines"]),
             },
         }

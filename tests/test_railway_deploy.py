@@ -255,7 +255,7 @@ def test_unified_entrypoint_agent_role_and_compose_images(tmp_path):
         check=False,
     )
     assert invalid.returncode == 2
-    assert "AIOPS_ROLE must be 'api', 'agent' or 'triage'" in invalid.stderr
+    assert "AIOPS_ROLE must be 'api', 'agent', 'triage' or 'monitor'" in invalid.stderr
 
     triage_log = tmp_path / "triage-env.log"
     triage = subprocess.run(

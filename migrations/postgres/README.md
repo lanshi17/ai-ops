@@ -6,7 +6,7 @@ and idempotent so repeated deployment runs are safe.
 
 ## Baseline
 
-- `0001_initial.sql` … `0014_network_security.sql` are the current baseline.
+- `0001_initial.sql` … `0015_monitoring.sql` are the current baseline.
 - Table/column/index definitions must stay in sync with the SQLAlchemy models;
   `tests/test_migration_baseline.py` checks numbering, transaction wrappers,
   table coverage, and outbox schema/indexes.
@@ -15,6 +15,8 @@ and idempotent so repeated deployment runs are safe.
 - `0013_dsh_pi_permissions.sql` adds dsh-pi permission modes/requests.
 - `0014_network_security.sql` adds network attack monitoring events and the
   controlled prevention block-list rules.
+- `0015_monitoring.sql` adds machine hardware resource snapshots and daily
+  network attack/block statistics.
 
 ## Rollback policy
 
