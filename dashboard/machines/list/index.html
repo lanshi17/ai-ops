@@ -25,7 +25,7 @@
             <div class="panel-heading">
               <div>
                 <h1 id="machine-center-title" class="page-title">机器列表与注册</h1>
-                <p class="panel-caption">统一管理本机与 SSH 机器、启停状态和最近盘点摘要；点击机器 ID 或行尾“查看详情”进入单机详情，可查看概览、脚本盘点、Runtime、凭据、历史差异、硬件资源与 Actions。</p>
+                <p class="panel-caption">统一管理本机与 SSH 机器、启停状态和最近盘点摘要；支持按关键字、状态、环境与传输筛选并保留 URL 上下文；点击机器 ID 或行尾“查看详情”进入单机详情，可查看概览、脚本盘点、Runtime、凭据、历史差异、硬件资源与 Actions。</p>
               </div>
               <button id="refresh-machines" type="button" class="secondary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -36,6 +36,34 @@
               </button>
             </div>
 
+            <form id="machine-list-filters" class="filters" aria-label="筛选机器">
+              <label class="field field-wide">搜索机器
+                <input id="machine-filter-q" type="search" autocomplete="off" placeholder="Machine ID / 名称 / 地址 / 标签">
+              </label>
+              <label class="field">状态
+                <select id="machine-filter-status">
+                  <option value="">全部</option>
+                  <option value="online">online · 在线</option>
+                  <option value="offline">offline · 离线</option>
+                  <option value="registered">registered · 已登记未心跳</option>
+                  <option value="disabled">disabled · 已禁用</option>
+                </select>
+              </label>
+              <label class="field">环境
+                <input id="machine-filter-environment" type="text" autocomplete="off" placeholder="production">
+              </label>
+              <label class="field">传输
+                <select id="machine-filter-transport">
+                  <option value="">全部</option>
+                  <option value="local">local</option>
+                  <option value="ssh">ssh</option>
+                </select>
+              </label>
+              <div class="filter-actions">
+                <button type="submit">查询机器</button>
+                <button id="machine-filter-clear" type="button" class="secondary">清除筛选</button>
+              </div>
+            </form>
             <p id="machine-message" class="status-message" role="status"></p>
             <div class="table-wrap">
               <table class="data-table machine-table">

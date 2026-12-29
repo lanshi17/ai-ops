@@ -74,9 +74,18 @@
               <div class="section-toolbar">
                 <div>
                   <h2 id="machines-quick-title" class="section-title">机器快捷入口</h2>
-                  <p class="overview-card-caption">优先展示离线、未上报或存在盘点/Runtime/凭据风险的机器；点击卡片直接进入单机详情。</p>
+                  <p class="overview-card-caption">优先展示离线、未上报或存在盘点/Runtime/凭据风险的机器；可按需搜索或仅看需关注机器，点击卡片直接进入单机详情。</p>
                 </div>
                 <a class="button-link" href="/dashboard/machines/list/">全部机器 →</a>
+              </div>
+              <div class="machine-quick-controls">
+                <label class="field field-wide">搜索机器
+                  <input id="machines-quick-search" type="search" autocomplete="off" placeholder="Machine ID / 名称 / 地址 / 环境 / 标签">
+                </label>
+                <label class="checkbox-field">
+                  <input id="machines-quick-attention-only" type="checkbox"> 仅看需关注
+                </label>
+                <button id="machines-quick-clear" type="button" class="secondary hidden">清除筛选</button>
               </div>
               <p id="machines-quick-message" class="status-message" role="status">加载中...</p>
               <div id="machines-quick-list" class="machine-quick-grid"></div>

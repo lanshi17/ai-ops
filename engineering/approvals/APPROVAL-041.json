@@ -1,0 +1,18 @@
+{
+  "authorization_source": "repository owner explicit instruction in session (2026-12-29): 批准",
+  "decision": "approved",
+  "entity_id": "MOD-ORCHESTRATION",
+  "id": "APPROVAL-041",
+  "identity": {
+    "id": "repository-owner-session3"
+  },
+  "revision": "0251b07d6581ea605b7a289dbefbbfdc5e3067cb643a05fbfe6f14ae18780398",
+  "risk_scope": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "schema_version": 1,
+  "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgVq5lBPQj5kDTXeaoPVEwQIUIWq\n4O0Kl/16MjZq10aCUAAAAMZXBlLWFwcHJvdmFsAAAAAAAAAAZzaGE1MTIAAABTAAAAC3Nz\naC1lZDI1NTE5AAAAQDcypX1Yh2HU1RGd2doZq9nJNe/yT32FI/oelxnOqO4EK5QDgC0Xs3\nzrWOqRa9uuEc8jVB9/++Lw+eFv/cEgkwc=\n-----END SSH SIGNATURE-----\n",
+  "timestamp": "2026-12-29T03:52:45.813389Z"
+}

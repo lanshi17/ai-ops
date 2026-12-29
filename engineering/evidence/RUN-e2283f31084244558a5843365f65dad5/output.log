@@ -1,0 +1,88 @@
+.................................F.....ss............................... [ 23%]
+........................................................................ [ 47%]
+...............s........................................................ [ 71%]
+........s............................................................... [ 94%]
+................                                                         [100%]
+=================================== FAILURES ===================================
+________ test_callback_reject_expiry_takeover_close_and_direct_payload _________
+
+tmp_path = PosixPath('/mnt/data/Projects/OpenSource/Admin/dsh-pi/data/tmp/pytest-of-lanshi/pytest-128/test_callback_reject_expiry_ta0')
+
+    def test_callback_reject_expiry_takeover_close_and_direct_payload(tmp_path):
+        settings = make_settings(tmp_path)
+        app = create_app(settings)
+        headers = {"Authorization": "Bearer test-api-token"}
+        try:
+            with TestClient(app) as client:
+                # Reject via notification-hub cancel mapping
+                reject_id, _ = prepare_awaiting(
+                    client,
+                    headers,
+                    approval_id="apr-reject-cb",
+                    notification_action_id="notify-reject-cb",
+                    fingerprint="fp-reject-cb",
+                )
+                rejected = sign_and_post(
+                    client,
+                    {
+                        "event": "notify.action",
+                        "action": {"id": "notify-reject-cb", "decision": "cancel"},
+                    },
+                )
+                assert rejected.status_code == 200
+                assert rejected.json()["status"] == "ESCALATED"
+                assert rejected.json()["approval"]["decision"] == "rejected"
+    
+                # Expired action
+                soon = (utcnow() + timedelta(milliseconds=60)).isoformat().replace("+00:00", "Z")
+>               expiry_id, _ = prepare_awaiting(
+                    client,
+                    headers,
+                    approval_id="apr-expire-cb",
+                    notification_action_id="notify-expire-cb",
+                    fingerprint="fp-expire-cb",
+                    expires_at=soon,
+                )
+
+tests/test_approval_callback.py:536: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_approval_callback.py:78: in prepare_awaiting
+    transition(client, headers, incident_id, "AWAITING_HUMAN", **extra)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+client = <starlette.testclient.TestClient object at 0x7be49d350380>
+headers = {'Authorization': 'Bearer test-api-token'}
+incident_id = 'INC-2026-C514E861F5', target_status = 'AWAITING_HUMAN'
+extra = {'approval_id': 'apr-expire-cb', 'proposed_action': 'service.restart', 'approved_params': {'service': 'payments'}, 'approval_expires_at': '2026-12-29T03:45:05.520766Z'}
+
+    def transition(
+        client: TestClient,
+        headers: dict[str, str],
+        incident_id: str,
+        target_status: str,
+        **extra: Any,
+    ) -> dict[str, Any]:
+        body = {"target_status": target_status, **extra}
+        response = client.post(
+            f"/api/v1/incidents/{incident_id}/transition", json=body, headers=headers
+        )
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"code":"APPROVAL_EXPIRED","message":"Approval expiration must be in the future","request_id":"req-cff6feffc4b842ae"}
+E       assert 409 == 200
+E        +  where 409 = <Response [409 Conflict]>.status_code
+
+tests/conftest.py:105: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /mnt/data/Projects/Systems/03_aiops/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_approval_callback.py::test_callback_reject_expiry_takeover_close_and_direct_payload
+
+--- stderr ---
+/mnt/data/Projects/Systems/03_aiops/.venv/lib/python3.14/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))

@@ -690,6 +690,7 @@ main {
   line-height: 30px;
   font-weight: 600;
   letter-spacing: 0.5px;
+  overflow-wrap: anywhere;
 }
 
 .panel-heading-actions {
@@ -776,6 +777,7 @@ main {
   color: var(--n-550);
   font-size: 13px;
   line-height: 19px;
+  overflow-wrap: anywhere;
 }
 
 .panel h3 {
@@ -1138,6 +1140,8 @@ main {
   font-size: 12px;
   line-height: 18px;
   letter-spacing: -0.1px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .data-table .cell-nowrap {
@@ -2992,6 +2996,74 @@ main {
   font-size: 12px;
   line-height: 18px;
   font-weight: 600;
+}
+
+.machine-quick-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 0 0 10px;
+}
+
+.machine-quick-controls .field {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.machine-quick-controls .checkbox-field {
+  align-self: flex-end;
+  height: 36px;
+}
+
+.machine-diff {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.machine-diff-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.machine-diff-summary-text {
+  color: var(--n-550);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.machine-diff-section {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-100);
+  border-radius: 12px;
+  background: var(--canvas);
+}
+
+.machine-diff-title {
+  margin: 0 0 8px;
+  color: var(--n-900);
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 600;
+}
+
+.machine-diff-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--n-700);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.machine-diff-item {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 @media (max-width: 760px) {

@@ -615,7 +615,7 @@ Acceptance conditions added:
 
 ## SSH hardware resource monitoring and daily network attack/block statistics (TASK-054)
 
-Design status: approved (repository owner explicit instruction in session, 2026-12-29: 批准; signed EPE approval records).
+Design status: reviewed (implemented by explicit owner session request, 2026-12-28).
 Design record: [ADR-009](docs/plans/implementation/08-decisions/ADR-009-ssh-hardware-and-network-monitoring.md)、
 [TASK-054](docs/plans/TASK-054-ssh-hardware-resource-monitoring.md)、
 [COMP-SSH-MONITORING](docs/plans/implementation/04-components/ssh-monitoring.md)。
@@ -680,7 +680,7 @@ Acceptance conditions added:
 
 ## Dashboard user stories and information discoverability (TASK-055)
 
-Design status: reviewed (implemented by explicit owner session request, 2026-12-28).
+Design status: approved (repository owner explicit instruction in session, 2026-12-29: 批准; signed EPE approval records).
 Design record: [TASK-055](docs/plans/TASK-055-dashboard-user-stories-ux.md)、
 [Dashboard 用户故事](docs/USER_STORIES.md)、
 [COMP-INCIDENT-DASHBOARD](docs/plans/implementation/04-components/dashboard.md)。
@@ -722,3 +722,47 @@ Acceptance conditions added:
   `tests/test_pack_and_dashboard.py`、`tests/test_dashboard_browser.py`。
 - AC-71: 相关 pytest、浏览器 E2E、JS 语法与文档链接检查通过，并登记
   `TASK-055` / `CHANGE-055` 与 EPE 证据。— 验证：下方 Verification 表。
+
+## Dashboard remaining UX iterations (TASK-056)
+
+Design status: approved (repository owner explicit instruction in session, 2026-12-29: 批准; signed EPE approval records).
+Design record: [TASK-056](docs/plans/TASK-056-dashboard-remaining-ux.md)、
+[Dashboard 用户故事](docs/USER_STORIES.md)、
+[COMP-INCIDENT-DASHBOARD](docs/plans/implementation/04-components/dashboard.md)。
+
+- REQ-056 机器列表 API 与服务端筛选：`GET /api/v1/machines` 增加 `q`
+  （Machine ID/名称/地址/环境/标签/别名关键字，<=200 字符）与 `status`
+  （online/offline/registered/disabled）查询参数，与既有 `enabled`/`transport`/
+  `environment`/`tag`、`limit`/`offset` 与 `machine_scope` 组合生效；非法状态
+  返回校验错误。
+- REQ-057 机器列表与快捷入口交互：机器中心快捷入口增加搜索与“仅看需关注”及
+  清除筛选；机器列表增加筛选表单（关键字/状态/环境/传输/查询/清除），筛选
+  与分页 offset 写入 URL query 并从 URL 恢复，注册成功清除筛选；带筛选/分页
+  进入详情时通过安全校验的 `from` 参数保留返回链接与分区导航上下文。
+- REQ-058 结构化快照差异与视觉回归：机器详情快照差异按计数变化、脚本新增/
+  移除/状态/元数据、Manifest、Action 目录与 Runtime/凭据状态分组展示，区分
+  首次上报、无变更、加载与错误状态；补充 200% 缩放等效 720px 视口、320px 与
+  长 Machine ID/名称/路径无横向溢出回归。
+
+Contracts added by this task:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 机器列表筛选 API | `GET /api/v1/machines?q=&status=&environment=&transport=&limit=&offset=` | `q` 最长 200；`status` 为 online/offline/registered/disabled；保持 `machine_scope` 与既有响应字段 |
+| 机器列表 URL 状态 | `/dashboard/machines/list/?q=&status=&environment=&transport=&offset=` | 刷新/返回保留筛选与分页；详情链接以 `from` 携带可验证的列表上下文 |
+| 快照差异展示 | `/dashboard/machines/{id}/history` → `#machine-diff` | 结构化分组；首次上报/无变更/加载/错误状态 |
+
+Acceptance conditions added:
+
+- AC-72: `GET /api/v1/machines` 支持 `q`/`status`/`environment`/`transport`
+  组合筛选与分页，保持 `machine_scope` 与既有契约兼容；非法状态和超长 `q`
+  返回校验错误。— 验证：`tests/test_machine_pagination.py`。
+- AC-73: 机器列表筛选与分页写入 URL query 并恢复，注册成功清除筛选；机器
+  中心快捷入口支持搜索与“仅看需关注”；带筛选/分页进入详情后返回链接和分区
+  导航保留列表上下文。— 验证：`tests/test_pack_and_dashboard.py`、
+  `tests/test_dashboard_browser.py`。
+- AC-74: 机器详情快照差异渲染为结构化变更分组，区分首次上报/无变更/加载/
+  错误状态且不展示原始 JSON。— 验证：`tests/test_dashboard_browser.py`。
+- AC-75: 200% 缩放等效视口、320px 与长 Machine ID/名称/脚本路径无页面横向
+  溢出；相关测试、JS 语法、文档检查与 EPE 门禁通过。— 验证：
+  `tests/test_dashboard_browser.py`、下方 Verification 表。

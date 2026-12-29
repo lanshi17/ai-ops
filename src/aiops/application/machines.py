@@ -499,10 +499,26 @@ class MachineService:
         transport: str | None = None,
         environment: str | None = None,
         tag: str | None = None,
+        q: str | None = None,
+        status: str | None = None,
         machine_ids: frozenset[str] | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> dict[str, Any]:
+        status_filter = (status or "").strip().lower() or None
+        if status_filter is not None and status_filter not in {
+            "online",
+            "offline",
+            "registered",
+            "disabled",
+        }:
+            raise ApiError(
+                "VALIDATION_ERROR",
+                "status must be one of online, offline, registered, disabled",
+            )
+        query = (q or "").strip().lower()
+        if len(query) > 200:
+            raise ApiError("VALIDATION_ERROR", "q must be at most 200 characters")
         inventories = {
             row.machine_id: row
             for row in self.session.scalars(select(MachineInventory)).all()
@@ -521,6 +537,25 @@ class MachineService:
                 continue
             if tag and tag not in (machine.tags or []):
                 continue
+            if status_filter and machine_status(
+                machine, offline_seconds=self.offline_seconds
+            ) != status_filter:
+                continue
+            if query:
+                haystack = " ".join(
+                    part
+                    for part in [
+                        machine.machine_id,
+                        machine.name,
+                        machine.address,
+                        machine.environment,
+                        *(machine.tags or []),
+                        *(machine.aliases or []),
+                    ]
+                    if part
+                ).lower()
+                if query not in haystack:
+                    continue
             items.append(self.machine_to_dict(machine, inventories.get(machine.machine_id)))
         total = len(items)
         limit = max(1, min(int(limit), 200))

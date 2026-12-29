@@ -241,6 +241,9 @@ def test_dashboard_assets_and_serving(client):
             "machines-top-detail-link",
             "machines-quick-title",
             "machines-quick-list",
+            "machines-quick-search",
+            "machines-quick-attention-only",
+            "machines-quick-clear",
             'data-page="machines"',
         ),
         "/dashboard/machines/list/": (
@@ -248,6 +251,12 @@ def test_dashboard_assets_and_serving(client):
             "machine-rows",
             "machine-form",
             "refresh-machines",
+            "machine-list-filters",
+            "machine-filter-q",
+            "machine-filter-status",
+            "machine-filter-environment",
+            "machine-filter-transport",
+            "machine-filter-clear",
             'data-page="machines-list"',
         ),
         "/dashboard/machines/ui-host": (
@@ -506,6 +515,10 @@ def test_dashboard_assets_and_serving(client):
     assert "initIncidentsEntryPage" in js_text
     assert "initMachinesEntryPage" in js_text
     assert "renderMachinesQuickList" in js_text
+    assert "machineQuickMatches" in js_text
+    assert "buildMachineListQuery" in js_text
+    assert "syncMachineListUrl" in js_text
+    assert "appendMachineDiffSection" in js_text
     assert "renderMachineSectionCards" in js_text
     assert "machine-attention-summary" in js_text
     assert "initUsersEntryPage" in js_text

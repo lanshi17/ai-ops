@@ -23,3 +23,8 @@ StackStorm 是唯一工作流引擎；Action Wrapper 只接受注册 Action、Sc
 `ssh` 通过 OpenSSH 严格主机指纹执行固定只读命令），采集硬件资源快照与每日
 UFW/sshd 攻击拦截统计并上传 Incident API；采集器不接收任意命令、不修改主机，
 详见 [COMP-SSH-MONITORING](../04-components/ssh-monitoring.md)。
+
+机器注册列表查询 `GET /api/v1/machines` 支持 `q`（Machine ID/名称/地址/
+环境/标签/别名关键字）与 `status`（online/offline/registered/disabled）及既有
+`enabled`/`transport`/`environment`/`tag` 组合过滤，并保持 `limit`/`offset`
+分页与 `machine_scope` 限制不变。

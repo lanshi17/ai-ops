@@ -410,6 +410,22 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             assert page.locator("#machines-top-detail-link").get_attribute("href") == "/dashboard/machines/list/"
             quick_card = page.locator("#machines-quick-list .machine-quick-card").first
             assert quick_card.get_attribute("href") == "/dashboard/machines/ui-host"
+            page.fill("#machines-quick-search", "missing-machine")
+            page.wait_for_function(
+                "document.querySelector('#machines-quick-list').textContent.includes('没有匹配的机器')",
+                timeout=10000,
+            )
+            page.click("#machines-quick-clear")
+            page.wait_for_function(
+                "document.querySelectorAll('#machines-quick-list .machine-quick-card').length === 1",
+                timeout=10000,
+            )
+            page.check("#machines-quick-attention-only")
+            page.wait_for_function(
+                "document.querySelectorAll('#machines-quick-list .machine-quick-card').length === 1",
+                timeout=10000,
+            )
+            page.uncheck("#machines-quick-attention-only")
             page.click("#machines-detail-link")
             page.wait_for_url("**/dashboard/machines/list/", timeout=10000)
             page.wait_for_function(
@@ -424,6 +440,35 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             detail_action = page.locator("#machine-rows tr .table-action-link").first
             assert detail_action.inner_text().strip() == "查看详情 →"
             assert detail_action.get_attribute("href") == "/dashboard/machines/ui-host"
+            page.fill("#machine-filter-q", "missing-machine")
+            page.click("#machine-list-filters button[type=submit]")
+            page.wait_for_function(
+                "document.querySelector('#machine-rows').textContent.includes('没有匹配的机器')",
+                timeout=10000,
+            )
+            assert "q=missing-machine" in page.url
+            page.click("#machine-filter-clear")
+            page.wait_for_function(
+                "document.querySelectorAll('#machine-rows tr').length === 1"
+                " && document.querySelector('#machine-rows').textContent.includes('ui-host')",
+                timeout=10000,
+            )
+            assert "q=missing-machine" not in page.url
+            page.select_option("#machine-filter-status", "online")
+            page.fill("#machine-filter-environment", "test")
+            page.click("#machine-list-filters button[type=submit]")
+            page.wait_for_function(
+                "window.location.search.includes('status=online')"
+                " && window.location.search.includes('environment=test')",
+                timeout=10000,
+            )
+            filtered_action = page.locator("#machine-rows tr .table-action-link").first
+            assert "?from=" in filtered_action.get_attribute("href")
+            page.click("#machine-filter-clear")
+            page.wait_for_function(
+                "window.location.search === '' && document.querySelectorAll('#machine-rows tr').length === 1",
+                timeout=10000,
+            )
             page.locator("#machine-rows tr a.row-link").first.click()
             page.wait_for_url("**/dashboard/machines/ui-host", timeout=10000)
             page.wait_for_function(
@@ -504,7 +549,47 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             assert "Snapshot" in page.locator('.machine-section[data-machine-section="history"] thead').inner_text()
             page.locator("#machine-history-rows .machine-diff-button").click()
             page.wait_for_function(
-                "document.querySelector('#machine-diff').textContent.includes('\"available\": false')",
+                "document.querySelector('#machine-diff').textContent.includes('首次上报')",
+                timeout=10000,
+            )
+            with httpx.Client(base_url=base, timeout=10, trust_env=False) as client:
+                updated_report = {
+                    **report,
+                    "generated_at": "2026-12-22T13:10:00Z",
+                    "counts": {
+                        **report["counts"],
+                        "scanned": 4,
+                        "managed": 2,
+                    },
+                    "scripts": [
+                        *report["scripts"],
+                        {
+                            "path": "/home/ops/d.sh",
+                            "status": "managed",
+                            "sha256": "e" * 64,
+                            "duplicate_count": 0,
+                        },
+                    ],
+                }
+                updated_upload = client.post(
+                    "/api/v1/machines/ui-host/inventory",
+                    json=updated_report,
+                    headers=headers,
+                )
+                assert updated_upload.status_code == 200, updated_upload.text
+            page.evaluate("() => window.AIOPS_PAGE_REFRESH()")
+            page.wait_for_function(
+                "document.querySelector('#machine-history-total').textContent.includes('共 2 条')"
+                " && document.querySelector('#machine-history-rows').textContent.includes('scanned 4 / managed 2')",
+                timeout=10000,
+            )
+            page.locator("#machine-history-rows tr").filter(
+                has_text="scanned 4 / managed 2"
+            ).locator(".machine-diff-button").click()
+            page.wait_for_function(
+                "document.querySelector('#machine-diff').textContent.includes('新增脚本')"
+                " && document.querySelector('#machine-diff').textContent.includes('/home/ops/d.sh')"
+                " && document.querySelector('#machine-diff').textContent.includes('计数变化')",
                 timeout=10000,
             )
             page.screenshot(path=str(screenshot_machine), full_page=True)
@@ -699,6 +784,110 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                     "/api/v1/machines", headers=scoped_headers
                 ).json()
                 assert [item["machine_id"] for item in scoped_machines["items"]] == ["ui-host"]
+
+            long_machine_id = "m" + "a" * 63
+            long_path = "/srv/" + "/".join(["long-segment"] * 12) + "/maintenance.sh"
+            with httpx.Client(base_url=base, timeout=10, trust_env=False) as client:
+                long_machine = client.post(
+                    "/api/v1/machines",
+                    json={
+                        "machine_id": long_machine_id,
+                        "name": "Long Host " + "Name " * 12,
+                        "address": "long-host.example.invalid",
+                        "transport": "ssh",
+                        "environment": "prod-" + "x" * 40,
+                        "tags": ["long-id"],
+                    },
+                    headers=headers,
+                )
+                assert long_machine.status_code == 200, long_machine.text
+                long_inventory = client.post(
+                    f"/api/v1/machines/{long_machine_id}/inventory",
+                    json={
+                        "schema_version": 1,
+                        "machine_id": long_machine_id,
+                        "generated_at": "2026-12-22T14:00:00Z",
+                        "manifest": None,
+                        "policy": None,
+                        "policy_rule_count": 0,
+                        "roots": [],
+                        "counts": {"scanned": 1, "managed": 1},
+                        "policy_categories": {},
+                        "unreadable_policy_categories": {},
+                        "manifest_scripts": [],
+                        "duplicate_groups": [],
+                        "scripts": [
+                            {
+                                "path": long_path,
+                                "status": "managed",
+                                "sha256": "f" * 64,
+                                "duplicate_count": 0,
+                            }
+                        ],
+                        "unreadable": [],
+                        "action_catalog": [],
+                        "ok": True,
+                        "inventory_ok": True,
+                        "runtime_ok": True,
+                        "runtime_bindings": {
+                            "schema_version": 1,
+                            "generated_at": "2026-12-22T14:00:00Z",
+                            "inventory": f"machine:{long_machine_id}",
+                            "references_count": 0,
+                            "classification_counts": {},
+                            "uncovered_references": [],
+                            "references": [],
+                            "ok": True,
+                        },
+                        "secret_ok": None,
+                        "secret_scan": None,
+                    },
+                    headers=headers,
+                )
+                assert long_inventory.status_code == 200, long_inventory.text
+
+            page.set_viewport_size({"width": 720, "height": 900})
+            page.goto(base + "/dashboard/machines/")
+            page.wait_for_function(
+                "document.querySelector('#machines-summary-message').textContent.includes('已更新')"
+                " && document.querySelectorAll('#machines-quick-list .machine-quick-card').length === 2",
+                timeout=10000,
+            )
+            assert page.evaluate(
+                "() => document.documentElement.scrollWidth - window.innerWidth"
+            ) <= 1
+            page.goto(base + "/dashboard/machines/list/?q=" + long_machine_id)
+            page.wait_for_function(
+                "document.querySelectorAll('#machine-rows tr').length === 1"
+                " && document.querySelector('#machine-rows').textContent.includes('" + long_machine_id + "')",
+                timeout=10000,
+            )
+            assert page.evaluate(
+                "() => document.documentElement.scrollWidth - window.innerWidth"
+            ) <= 1
+            page.goto(base + "/dashboard/machines/" + long_machine_id)
+            page.wait_for_function(
+                "document.querySelector('#machine-detail-title').textContent.includes('" + long_machine_id + "')"
+                " && document.querySelectorAll('#machine-section-cards .machine-section-card').length === 7",
+                timeout=10000,
+            )
+            assert page.evaluate(
+                "() => document.documentElement.scrollWidth - window.innerWidth"
+            ) <= 1
+            page.locator(".section-link[data-machine-section=\"scripts\"]").click()
+            page.wait_for_function(
+                "document.querySelector('#machine-script-rows').textContent.includes('" + long_path + "')",
+                timeout=10000,
+            )
+            assert page.evaluate(
+                "() => document.documentElement.scrollWidth - window.innerWidth"
+            ) <= 1
+            page.set_viewport_size({"width": 320, "height": 700})
+            page.wait_for_timeout(150)
+            assert page.evaluate(
+                "() => document.documentElement.scrollWidth - window.innerWidth"
+            ) <= 1
+            page.set_viewport_size({"width": 1280, "height": 900})
 
             page.click("#logout-button")
             page.wait_for_url("**/dashboard/", timeout=10000)

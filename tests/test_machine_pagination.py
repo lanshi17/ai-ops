@@ -1,17 +1,27 @@
 from __future__ import annotations
 
+from datetime import timedelta
+
+from sqlalchemy import select
+
+from aiops.models import Machine
+from aiops.security import utcnow
+
+
 def _bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _create_machine(client, headers: dict[str, str], machine_id: str):
+def _create_machine(client, headers: dict[str, str], machine_id: str, **extra):
+    payload = {
+        "machine_id": machine_id,
+        "address": f"{machine_id}.example.invalid",
+        "transport": "ssh",
+        **extra,
+    }
     response = client.post(
         "/api/v1/machines",
-        json={
-            "machine_id": machine_id,
-            "address": f"{machine_id}.example.invalid",
-            "transport": "ssh",
-        },
+        json=payload,
         headers=headers,
     )
     assert response.status_code == 200, response.text
@@ -66,6 +76,137 @@ def test_machine_list_pagination_and_scope(client, auth_headers):
     ).json()
     assert scoped["total"] == 1
     assert [item["machine_id"] for item in scoped["items"]] == ["host-b"]
+
+
+def test_machine_list_search_and_filters(app, client, auth_headers):
+    _create_machine(
+        client,
+        auth_headers,
+        "gpu-online",
+        name="GPU Render Host",
+        transport="ssh",
+        environment="production",
+        tags=["gpu", "render"],
+        aliases=["render-node"],
+    )
+    _create_machine(
+        client,
+        auth_headers,
+        "dev-local",
+        name="Local Dev",
+        transport="local",
+        environment="staging",
+        tags=["dev"],
+    )
+    _create_machine(
+        client,
+        auth_headers,
+        "old-offline",
+        name="Old SSH",
+        transport="ssh",
+        environment="production",
+        enabled=False,
+    )
+    _create_machine(
+        client,
+        auth_headers,
+        "offline-node",
+        name="Offline Node",
+        transport="ssh",
+        environment="production",
+    )
+    assert client.post(
+        "/api/v1/machines/gpu-online/heartbeat", headers=auth_headers
+    ).status_code == 200
+    assert client.post(
+        "/api/v1/machines/offline-node/heartbeat", headers=auth_headers
+    ).status_code == 200
+    session = app.state.session_factory()
+    try:
+        machine = session.scalar(
+            select(Machine).where(Machine.machine_id == "offline-node")
+        )
+        assert machine is not None
+        machine.last_seen_at = utcnow() - timedelta(seconds=1000)
+        session.commit()
+    finally:
+        session.close()
+
+    def ids(params):
+        response = client.get(
+            "/api/v1/machines",
+            params=params,
+            headers=auth_headers,
+        )
+        assert response.status_code == 200, response.text
+        return [item["machine_id"] for item in response.json()["items"]]
+
+    assert ids({"q": "render-node"}) == ["gpu-online"]
+    assert ids({"q": "gpu render"}) == ["gpu-online"]
+    assert ids({"q": "staging"}) == ["dev-local"]
+    assert ids({"status": "online"}) == ["gpu-online"]
+    assert ids({"status": "offline"}) == ["offline-node"]
+    assert ids({"status": "registered"}) == ["dev-local"]
+    assert ids({"status": "disabled"}) == ["old-offline"]
+    assert ids(
+        {
+            "q": "gpu",
+            "status": "online",
+            "environment": "production",
+            "transport": "ssh",
+        }
+    ) == ["gpu-online"]
+    assert ids(
+        {
+            "status": "registered",
+            "environment": "staging",
+            "transport": "local",
+        }
+    ) == ["dev-local"]
+    assert ids({"q": "missing-machine"}) == []
+    assert client.get(
+        "/api/v1/machines",
+        params={"status": "unknown"},
+        headers=auth_headers,
+    ).status_code == 422
+    assert client.get(
+        "/api/v1/machines",
+        params={"q": "x" * 201},
+        headers=auth_headers,
+    ).status_code == 422
+
+    scoped_user = client.post(
+        "/api/v1/users",
+        json={
+            "username": "filter-scoped-viewer",
+            "role": "viewer",
+            "machine_scope": ["gpu-online"],
+        },
+        headers=auth_headers,
+    )
+    assert scoped_user.status_code == 200, scoped_user.text
+    scoped_access_value = client.post(
+        f"/api/v1/users/{scoped_user.json()['user_id']}/tokens",
+        json={"label": "machine-filter-scope"},
+        headers=auth_headers,
+    ).json()["token"]
+    scoped_headers = _bearer(scoped_access_value)
+    scoped_filtered = client.get(
+        "/api/v1/machines",
+        params={"q": "offline", "status": "offline"},
+        headers=scoped_headers,
+    )
+    assert scoped_filtered.status_code == 200, scoped_filtered.text
+    assert scoped_filtered.json()["total"] == 0
+    assert scoped_filtered.json()["items"] == []
+    scoped_online = client.get(
+        "/api/v1/machines",
+        params={"status": "online"},
+        headers=scoped_headers,
+    ).json()
+    assert [item["machine_id"] for item in scoped_online["items"]] == [
+        "gpu-online"
+    ]
 
 
 def test_machine_detail_collection_pagination(client, auth_headers):

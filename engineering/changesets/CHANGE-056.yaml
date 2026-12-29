@@ -1,0 +1,69 @@
+schema_version: 1
+id: CHANGE-056
+task: TASK-056
+owner: dsh-pi
+affected_entities:
+- MOD-DASHBOARD
+- COMP-INCIDENT-DASHBOARD
+- MOD-ORCHESTRATION
+- SPEC-001
+- TASK-056
+write_scope:
+- README.md
+- SPEC.md
+- docs/USER_STORIES.md
+- docs/plans/TASK-056-dashboard-remaining-ux.md
+- docs/plans/implementation/04-components/dashboard.md
+- docs/plans/implementation/modules/MOD-DASHBOARD.md
+- docs/plans/implementation/modules/MOD-ORCHESTRATION.md
+- src/aiops/application/machines.py
+- src/aiops/interfaces/http/machines_api.py
+- dashboard/app.js
+- dashboard/styles.css
+- dashboard/machines/index.html
+- dashboard/machines/list/index.html
+- dashboard/machine.html
+- tests/test_machine_pagination.py
+- tests/test_pack_and_dashboard.py
+- tests/test_dashboard_browser.py
+- tests/test_governance_status.py
+- engineering/tasks/TASK-056.yaml
+- engineering/tasks/TASK-056.json
+- engineering/changesets/CHANGE-056.yaml
+- engineering/changesets/CHANGE-056.json
+- engineering/changesets/CHANGE-056.baseline.json
+- engineering/approvals/**
+- engineering/evidence/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- "**/.env"
+- "**/.env.local"
+- "**/.env.*.local"
+- "**/config/channels.yaml"
+- "**/certs/**"
+- "**/nginx/ssl/**"
+- "~/.ssh/**"
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: ADR-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

@@ -1,0 +1,23 @@
+{
+  "acceptance": [
+    "AC-72 机器列表 API 支持 q/status/environment/transport 组合筛选与分页，保持 machine_scope 与现有契约兼容",
+    "AC-73 机器列表前端筛选表单写入 URL query 并保留分页/返回上下文；机器中心快捷入口支持搜索与仅看需关注",
+    "AC-74 机器详情快照差异渲染为结构化变更列表，首次上报/无变更/错误状态清晰",
+    "AC-75 200% 缩放与长机器 ID/路径无横向溢出；测试/JS/文档/EPE 门禁通过"
+  ],
+  "changeset": "CHANGE-056",
+  "id": "TASK-056",
+  "objective": "按 Dashboard 用户故事继续实现机器列表服务端搜索与筛选、URL 上下文、快捷入口筛选搜索、结构化快照差异与 200% 缩放视觉回归",
+  "revision": 3,
+  "risk": "medium",
+  "schema_version": 1,
+  "status": "completed",
+  "target_entities": [
+    "MOD-DASHBOARD",
+    "COMP-INCIDENT-DASHBOARD",
+    "MOD-ORCHESTRATION",
+    "SPEC-001",
+    "TASK-056"
+  ],
+  "type": "feature"
+}

@@ -50,6 +50,12 @@ Dashboard 只做 Incident 列表和详情、状态时间线、审批状态、AI 
   增加 `resources` 分区展示最新资源、GPU/网络明细和资源历史；网络安全入口
   展示今日/近 7 天攻击拦截 KPI、每日尝试/拦截趋势与 Top 来源/类型，事件子页
   展示每日攻击拦截统计表（数据来自 `GET /api/v1/network-security/attacks`）。
+- TASK-056 增量：机器中心快捷入口支持搜索与“仅看需关注”；机器列表接入
+  `GET /api/v1/machines` 的 `q`/`status`/`environment`/`transport` 服务端筛选，
+  筛选与分页写入 URL query，注册成功清除筛选；机器列表进入详情时附带
+  `from` 上下文，详情返回链接与分区导航保留筛选/分页；机器快照差异从原始
+  JSON 改为结构化变更分组；补充 200% 缩放等效视口、320px 与长 Machine ID/
+  路径的无横向溢出回归。
 
 ## 门禁
 

@@ -9,6 +9,8 @@
   var state = {
     principal: null,
     machines: [],
+    machinesQuickItems: [],
+    machinesQuickTotal: 0,
     incidents: [],
     users: [],
     platformAudit: [],
@@ -23,6 +25,7 @@
     currentApprovals: [],
     guidanceSubmitting: false,
     machineSection: "overview",
+    machineListFrom: "",
     networkEvents: [],
     networkBlocks: [],
     networkFindings: [],
@@ -2186,11 +2189,36 @@
     return parts.join(" · ");
   }
 
-  function renderMachinesQuickList(items, total) {
+  function machineQuickMatches(machine, query, attentionOnly) {
+    if (attentionOnly && machineAttentionScore(machine) <= 0) return false;
+    if (!query) return true;
+    var haystack = [
+      machine.machine_id,
+      machine.name,
+      machine.address,
+      machine.environment,
+      machine.transport,
+      machine.status,
+      (machine.tags || []).join(" "),
+      (machine.aliases || []).join(" ")
+    ].filter(function (part) { return Boolean(part); }).join(" ").toLowerCase();
+    return haystack.indexOf(query) >= 0;
+  }
+
+  function renderMachinesQuickList() {
     var container = byId("machines-quick-list");
     if (!container) return;
     clearChildren(container);
-    if (!items.length) {
+    var items = state.machinesQuickItems || [];
+    var total = Number(state.machinesQuickTotal || items.length);
+    var searchNode = byId("machines-quick-search");
+    var attentionNode = byId("machines-quick-attention-only");
+    var clearButton = byId("machines-quick-clear");
+    var query = searchNode ? searchNode.value.trim().toLowerCase() : "";
+    var attentionOnly = Boolean(attentionNode && attentionNode.checked);
+    var filtersActive = Boolean(query || attentionOnly);
+    if (clearButton) clearButton.classList.toggle("hidden", !filtersActive);
+    if (!total) {
       var empty = element("div", undefined, "machine-quick-empty");
       empty.appendChild(element(
         "p",
@@ -2201,9 +2229,12 @@
       registerLink.href = "/dashboard/machines/list/";
       empty.appendChild(registerLink);
       container.appendChild(empty);
+      setMessage("", "machines-quick-message");
       return;
     }
-    var ranked = items.slice().map(function (machine) {
+    var ranked = items.filter(function (machine) {
+      return machineQuickMatches(machine, query, attentionOnly);
+    }).map(function (machine) {
       return {
         machine: machine,
         reasons: machineAttentionReasons(machine),
@@ -2213,6 +2244,17 @@
       if (right.score !== left.score) return right.score - left.score;
       return String(left.machine.machine_id || "").localeCompare(String(right.machine.machine_id || ""));
     });
+    if (!ranked.length) {
+      var noResults = element("div", undefined, "machine-quick-empty");
+      noResults.appendChild(element(
+        "p",
+        "没有匹配的机器，请调整搜索条件或取消“仅看需关注”。",
+        "empty-state"
+      ));
+      container.appendChild(noResults);
+      setMessage("筛选结果 0 台", "machines-quick-message");
+      return;
+    }
     var limit = 6;
     var visible = ranked.slice(0, limit);
     visible.forEach(function (entry) {
@@ -2243,13 +2285,17 @@
       card.appendChild(element("span", "查看详情 →", "machine-quick-cta"));
       container.appendChild(card);
     });
-    if (total > visible.length) {
+    if (ranked.length > visible.length) {
       container.appendChild(element(
         "p",
-        "共 " + total + " 台机器，当前显示最需关注的 " + visible.length + " 台。",
+        "筛选结果 " + ranked.length + " 台，当前显示最需关注的 " + visible.length + " 台。",
         "overview-card-caption machine-quick-more"
       ));
     }
+    setMessage(
+      "显示 " + ranked.length + " / 共 " + total + " 台机器 · 点击任意卡片进入单机详情",
+      "machines-quick-message"
+    );
   }
 
   function loadMachinesQuickList() {
@@ -2259,17 +2305,82 @@
     return apiRequest("/api/v1/machines?limit=200&offset=0").then(function (data) {
       var items = Array.isArray(data.items) ? data.items : [];
       var total = Number(data.total || items.length);
-      renderMachinesQuickList(items, total);
-      setMessage(
-        total
-          ? "共 " + total + " 台机器 · 点击任意卡片进入单机详情"
-          : "",
-        "machines-quick-message"
-      );
+      state.machinesQuickItems = items;
+      state.machinesQuickTotal = total;
+      renderMachinesQuickList();
     }).catch(function (error) {
       clearChildren(container);
       setMessage("机器快捷入口加载失败: " + error.message, "machines-quick-message");
     });
+  }
+
+  function machineListFilterValues() {
+    return {
+      q: byId("machine-filter-q") ? byId("machine-filter-q").value.trim() : "",
+      status: byId("machine-filter-status") ? byId("machine-filter-status").value : "",
+      environment: byId("machine-filter-environment")
+        ? byId("machine-filter-environment").value.trim()
+        : "",
+      transport: byId("machine-filter-transport")
+        ? byId("machine-filter-transport").value
+        : ""
+    };
+  }
+
+  function machineListFiltersActive() {
+    var values = machineListFilterValues();
+    return Boolean(values.q || values.status || values.environment || values.transport);
+  }
+
+  function resetMachineListFilterFields() {
+    ["machine-filter-q", "machine-filter-status", "machine-filter-environment", "machine-filter-transport"]
+      .forEach(function (id) {
+        var node = byId(id);
+        if (node) node.value = "";
+      });
+  }
+
+  function restoreMachineListStateFromLocation() {
+    var params = new URLSearchParams(window.location.search);
+    var mapping = [
+      ["q", "machine-filter-q"],
+      ["status", "machine-filter-status"],
+      ["environment", "machine-filter-environment"],
+      ["transport", "machine-filter-transport"]
+    ];
+    mapping.forEach(function (pair) {
+      var node = byId(pair[1]);
+      if (node) node.value = params.get(pair[0]) || "";
+    });
+    var offset = parseInt(params.get("offset") || "0", 10);
+    pagerFor("machines", 20).offset = Number.isFinite(offset) && offset > 0 ? offset : 0;
+  }
+
+  function buildMachineListQuery() {
+    var pager = pagerFor("machines", 20);
+    var values = machineListFilterValues();
+    var params = new URLSearchParams();
+    Object.keys(values).forEach(function (key) {
+      if (values[key]) params.set(key, values[key]);
+    });
+    params.set("limit", String(pager.limit));
+    params.set("offset", String(pager.offset));
+    return params.toString();
+  }
+
+  function syncMachineListUrl() {
+    var pager = pagerFor("machines", 20);
+    var values = machineListFilterValues();
+    var params = new URLSearchParams();
+    Object.keys(values).forEach(function (key) {
+      if (values[key]) params.set(key, values[key]);
+    });
+    if (pager.offset > 0) params.set("offset", String(pager.offset));
+    var query = params.toString();
+    var nextUrl = window.location.pathname + (query ? "?" + query : "");
+    if (window.history && typeof window.history.replaceState === "function") {
+      window.history.replaceState(null, "", nextUrl);
+    }
   }
 
   function renderMachines() {
@@ -2277,7 +2388,11 @@
     clearChildren(tbody);
     if (state.machines.length === 0) {
       var emptyRow = element("tr");
-      var emptyCell = element("td", "暂无机器", "empty-cell");
+      var emptyCell = element(
+        "td",
+        machineListFiltersActive() ? "没有匹配的机器，请调整或清除筛选条件" : "暂无机器",
+        "empty-cell"
+      );
       emptyCell.colSpan = 8;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
@@ -2287,7 +2402,11 @@
       var row = element("tr");
       row.className = "clickable";
       row.dataset.machineId = machine.machine_id;
+      var listUrl = window.location.pathname + window.location.search;
       var href = "/dashboard/machines/" + encodeURIComponent(machine.machine_id);
+      if (machineListFiltersActive() || pagerFor("machines", 20).offset > 0) {
+        href += "?from=" + encodeURIComponent(listUrl);
+      }
       var machineIdCell = element("td", undefined, "cell-id");
       machineIdCell.appendChild(rowLink(machine.machine_id, href));
       row.appendChild(machineIdCell);
@@ -2332,11 +2451,11 @@
     var pager = pagerFor("machines", 20);
     setMessage("加载中...", "machine-message");
     return apiRequest(
-      "/api/v1/machines?limit=" + encodeURIComponent(String(pager.limit)) +
-      "&offset=" + encodeURIComponent(String(pager.offset))
+      "/api/v1/machines?" + buildMachineListQuery()
     ).then(function (data) {
       state.machines = Array.isArray(data.items) ? data.items : [];
       pager.total = Number(data.total || state.machines.length);
+      syncMachineListUrl();
       renderMachines();
       renderPager("machine-pagination", pager, loadMachines);
       setMessage("共 " + pager.total + " 台机器 · 点击机器 ID 或“查看详情”进入单机详情", "machine-message");
@@ -2365,6 +2484,7 @@
       setMessage("机器已注册: " + payload.machine_id, "machine-message");
       byId("machine-form").reset();
       pagerFor("machines", 20).offset = 0;
+      resetMachineListFilterFields();
       return loadMachines();
     }).catch(function (error) {
       setMessage("机器注册失败: " + error.message, "machine-message");
@@ -2373,6 +2493,25 @@
 
   function initMachinesPage() {
     byId("machine-form").addEventListener("submit", registerMachine);
+    restoreMachineListStateFromLocation();
+    var filters = byId("machine-list-filters");
+    if (filters) {
+      filters.addEventListener("submit", function (event) {
+        event.preventDefault();
+        pagerFor("machines", 20).offset = 0;
+        loadMachines();
+      });
+    }
+    var clearFilters = byId("machine-filter-clear");
+    if (clearFilters) {
+      clearFilters.addEventListener("click", function () {
+        resetMachineListFilterFields();
+        pagerFor("machines", 20).offset = 0;
+        loadMachines();
+        var search = byId("machine-filter-q");
+        if (search) search.focus();
+      });
+    }
     byId("refresh-machines").addEventListener("click", loadMachines);
     window.AIOPS_PAGE_REFRESH = loadMachines;
     return loadMachines();
@@ -2492,6 +2631,19 @@
 
   function initMachinesEntryPage() {
     var refresh = byId("refresh-machines-summary");
+    var search = byId("machines-quick-search");
+    var attentionOnly = byId("machines-quick-attention-only");
+    var clear = byId("machines-quick-clear");
+    if (search) search.addEventListener("input", renderMachinesQuickList);
+    if (attentionOnly) attentionOnly.addEventListener("change", renderMachinesQuickList);
+    if (clear) {
+      clear.addEventListener("click", function () {
+        if (search) search.value = "";
+        if (attentionOnly) attentionOnly.checked = false;
+        renderMachinesQuickList();
+        if (search) search.focus();
+      });
+    }
     var loadAll = function () {
       return Promise.all([loadMachinesSummary(), loadMachinesQuickList()]);
     };
@@ -2516,9 +2668,25 @@
     return machineLocationFromLocation().machineId;
   }
 
+  function machineListContextFromLocation() {
+    var from = new URLSearchParams(window.location.search).get("from") || "";
+    if (
+      from.indexOf("/dashboard/machines/list/") === 0 &&
+      from.indexOf("//") !== 0 &&
+      from.indexOf("\\") < 0
+    ) {
+      return from;
+    }
+    return "";
+  }
+
   function machineSectionHref(section) {
     var base = "/dashboard/machines/" + encodeURIComponent(state.machineId || "");
-    return section === "overview" ? base : base + "/" + section;
+    var href = section === "overview" ? base : base + "/" + section;
+    if (state.machineListFrom) {
+      href += "?from=" + encodeURIComponent(state.machineListFrom);
+    }
+    return href;
   }
 
   function configureMachineSectionNav() {
@@ -3249,21 +3417,177 @@
 
   function loadMachineDiff(machineId, toSnapshotId) {
     if (!machineId || !Number.isInteger(toSnapshotId) || toSnapshotId <= 0) {
-      byId("machine-diff").textContent = "差异加载失败: invalid snapshot id";
+      setMachineDiffMessage("差异加载失败: invalid snapshot id");
       return Promise.resolve();
     }
+    setMachineDiffMessage("正在加载快照差异...");
     return apiRequest(
       "/api/v1/machines/" + encodeURIComponent(machineId) +
       "/inventory/diff?to_snapshot_id=" + encodeURIComponent(String(toSnapshotId))
     ).then(function (data) {
       renderMachineDiff(data);
     }).catch(function (error) {
-      byId("machine-diff").textContent = "差异加载失败: " + error.message;
+      setMachineDiffMessage("差异加载失败: " + error.message);
     });
   }
 
+  function setMachineDiffMessage(message) {
+    var container = byId("machine-diff");
+    if (!container) return;
+    clearChildren(container);
+    container.className = "machine-diff";
+    var node = element("p", message, "status-message");
+    setNodeMessage(node, message);
+    container.appendChild(node);
+  }
+
+  function diffValueText(value) {
+    if (value === null || value === undefined) return "-";
+    if (typeof value === "boolean") return value ? "是" : "否";
+    if (typeof value === "object") return stringValue(value);
+    return String(value);
+  }
+
+  function appendMachineDiffSection(container, title, items) {
+    if (!items.length) return false;
+    var section = element("section", undefined, "machine-diff-section");
+    section.appendChild(element("h3", title, "machine-diff-title"));
+    var list = element("ul", undefined, "machine-diff-list");
+    items.forEach(function (text) {
+      list.appendChild(element("li", text, "machine-diff-item"));
+    });
+    section.appendChild(list);
+    container.appendChild(section);
+    return true;
+  }
+
   function renderMachineDiff(data) {
-    byId("machine-diff").textContent = JSON.stringify(data, null, 2);
+    var container = byId("machine-diff");
+    if (!container) return;
+    clearChildren(container);
+    container.className = "machine-diff";
+    var diff = data && data.changes && typeof data.changes === "object"
+      ? data.changes
+      : data;
+    if (!data || data.available === false || !diff || diff.first_report === true) {
+      container.appendChild(element("p", "首次上报，暂无历史快照可对比。", "empty-state"));
+      return;
+    }
+    if (diff.changed !== true) {
+      container.appendChild(element("p", "快照之间没有检测到变更。", "empty-state"));
+      return;
+    }
+    var summary = element("div", undefined, "machine-diff-summary");
+    summary.appendChild(badge("有变更", "pending"));
+    summary.appendChild(element("span", "以下为快照差异明细", "machine-diff-summary-text"));
+    container.appendChild(summary);
+    var hasDetail = false;
+    var countsChanges = Array.isArray(diff.counts_changes) ? diff.counts_changes : [];
+    hasDetail = appendMachineDiffSection(
+      container,
+      "计数变化",
+      countsChanges.map(function (item) {
+        return (item.key || "-") + ": " + diffValueText(item.from) + " → " + diffValueText(item.to);
+      })
+    ) || hasDetail;
+    var scriptsAdded = Array.isArray(diff.scripts_added) ? diff.scripts_added : [];
+    hasDetail = appendMachineDiffSection(
+      container,
+      "新增脚本",
+      scriptsAdded.map(function (path) { return "新增 · " + path; })
+    ) || hasDetail;
+    var scriptsRemoved = Array.isArray(diff.scripts_removed) ? diff.scripts_removed : [];
+    hasDetail = appendMachineDiffSection(
+      container,
+      "移除脚本",
+      scriptsRemoved.map(function (path) { return "移除 · " + path; })
+    ) || hasDetail;
+    var scriptsStatusChanged = Array.isArray(diff.scripts_status_changed)
+      ? diff.scripts_status_changed
+      : [];
+    hasDetail = appendMachineDiffSection(
+      container,
+      "脚本状态变化",
+      scriptsStatusChanged.map(function (item) {
+        return (item.path || "-") + ": " + diffValueText(item.from) + " → " + diffValueText(item.to);
+      })
+    ) || hasDetail;
+    var metadataItems = [];
+    var scriptsMetadataChanged = Array.isArray(diff.scripts_metadata_changed)
+      ? diff.scripts_metadata_changed
+      : [];
+    scriptsMetadataChanged.forEach(function (item) {
+      var fields = Array.isArray(item.fields) ? item.fields : [];
+      fields.forEach(function (field) {
+        var fromValue = item.from && item.from[field];
+        var toValue = item.to && item.to[field];
+        metadataItems.push(
+          (item.path || "-") + " · " + field + ": " +
+          diffValueText(fromValue) + " → " + diffValueText(toValue)
+        );
+      });
+      if (!fields.length) {
+        metadataItems.push((item.path || "-") + " 元数据发生变化");
+      }
+    });
+    hasDetail = appendMachineDiffSection(container, "脚本元数据变化", metadataItems) || hasDetail;
+    var manifestAdded = Array.isArray(diff.manifest_added) ? diff.manifest_added : [];
+    hasDetail = appendMachineDiffSection(
+      container,
+      "Manifest 新增",
+      manifestAdded.map(function (name) { return "+ " + name; })
+    ) || hasDetail;
+    var manifestRemoved = Array.isArray(diff.manifest_removed) ? diff.manifest_removed : [];
+    hasDetail = appendMachineDiffSection(
+      container,
+      "Manifest 移除",
+      manifestRemoved.map(function (name) { return "- " + name; })
+    ) || hasDetail;
+    var manifestChanged = Array.isArray(diff.manifest_changed) ? diff.manifest_changed : [];
+    hasDetail = appendMachineDiffSection(
+      container,
+      "Manifest 变更",
+      manifestChanged.map(function (item) {
+        var fields = Array.isArray(item.fields) ? item.fields.join(", ") : "-";
+        return (item.action || "-") + " · 字段: " + fields;
+      })
+    ) || hasDetail;
+    var catalogAdded = Array.isArray(diff.action_catalog_added) ? diff.action_catalog_added : [];
+    hasDetail = appendMachineDiffSection(
+      container,
+      "Action 目录新增",
+      catalogAdded.map(function (name) { return "+ " + name; })
+    ) || hasDetail;
+    var catalogRemoved = Array.isArray(diff.action_catalog_removed)
+      ? diff.action_catalog_removed
+      : [];
+    hasDetail = appendMachineDiffSection(
+      container,
+      "Action 目录移除",
+      catalogRemoved.map(function (name) { return "- " + name; })
+    ) || hasDetail;
+    var catalogChanged = Array.isArray(diff.action_catalog_changed)
+      ? diff.action_catalog_changed
+      : [];
+    hasDetail = appendMachineDiffSection(
+      container,
+      "Action 目录变更",
+      catalogChanged.map(function (item) {
+        var fields = Array.isArray(item.changed_fields) ? item.changed_fields.join(", ") : "-";
+        return (item.name || "-") + " · 字段: " + fields;
+      })
+    ) || hasDetail;
+    var stateChanges = [];
+    if (diff.runtime_ok_changed) stateChanges.push("Runtime 审计状态发生变化");
+    if (diff.masked_scan_ok_changed) stateChanges.push("脱敏凭据扫描状态发生变化");
+    hasDetail = appendMachineDiffSection(container, "状态变化", stateChanges) || hasDetail;
+    if (!hasDetail) {
+      container.appendChild(element(
+        "p",
+        "检测到变更，但当前响应没有可展示的明细。",
+        "empty-state"
+      ));
+    }
   }
 
   function renderMachineActions(data) {
@@ -3539,6 +3863,11 @@
     var location = machineLocationFromLocation();
     state.machineId = location.machineId;
     state.machineSection = location.section;
+    state.machineListFrom = machineListContextFromLocation();
+    var backLink = document.querySelector(
+      'nav.page-toolbar a.back-link[href^="/dashboard/machines/list/"]'
+    );
+    if (backLink && state.machineListFrom) backLink.href = state.machineListFrom;
     byId("machine-script-filters").addEventListener("submit", function (event) {
       event.preventDefault();
       pagerFor("machineScripts", 25).offset = 0;
