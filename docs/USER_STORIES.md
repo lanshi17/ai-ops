@@ -157,6 +157,10 @@
   - 验收：页面刷新函数可被 SSE 防抖调用；刷新按钮触发同一加载逻辑；不产生重复绑定或重复加载。
 - **US-E10-07 深链与浏览器历史（P1）**：作为运维，我想收藏或分享列表/详情/分区/模块入口，以便协作。
   - 验收：机器分区、Incident 详情、各模块子页可直接访问；刷新保持当前页；登录后回到原地址。
+- **US-E10-08 返回与滚动位置记忆（P0）**：作为值班运维，我想在从详情返回列表、刷新页面或浏览器后退时恢复之前的筛选、分页和滚动位置，以便继续查看同一批结果。
+  - 验收：Incident、机器、审计事件、网络事件、暴露发现与用户列表的筛选/分页写入 URL query 并在刷新后恢复；从 Incident 列表或机器列表进入详情后，返回链接与分区导航保留列表上下文；页面滚动位置在刷新/浏览器返回时恢复；不使用 `localStorage`/`sessionStorage` 或页面 Token 存储。
+- **US-E10-09 前端渲染一致性（P0）**：作为值班运维，我想所有已展示按钮和状态样式都能正常工作，不出现无响应刷新按钮、未定义样式变量导致的裸状态或空白数据区。
+  - 验收：网络安全入口刷新按钮绑定并触发 overview 请求；空数据库的网络安全 overview 返回正常状态而不是 500；CSS 引用变量全部有定义；相关静态与浏览器测试覆盖。
 
 ## 4. 本次交互优化映射
 
@@ -174,6 +178,8 @@
 | US-E5-02 / US-E5-03 / US-E5-05 | 机器快捷入口支持搜索与“仅看需关注”；机器列表支持服务端 q/status/environment/transport 组合筛选、分页写入 URL query 与返回上下文保留 | `dashboard/machines/index.html`, `dashboard/machines/list/index.html`, `dashboard/app.js`, `dashboard/styles.css`, `src/aiops/application/machines.py`, `src/aiops/interfaces/http/machines_api.py` |
 | US-E6-08 | 机器详情快照差异改为结构化变更分组，保留首次上报/无变更/加载/错误状态 | `dashboard/machine.html`, `dashboard/app.js`, `dashboard/styles.css` |
 | US-E10-04 | 200% 缩放等效视口与长 Machine ID/名称/路径视觉回归和无溢出样式加固 | `dashboard/styles.css`, `tests/test_dashboard_browser.py` |
+| US-E10-01 / US-E10-07 / US-E10-08 | 滚动/返回记忆态：history.state 滚动恢复、`_scroll` 上下文回填、列表筛选分页 URL query 化 | `dashboard/app.js`, `tests/test_dashboard_browser.py` |
+| US-E10-09 | 修复网络入口刷新按钮 ID 不匹配、未定义 CSS token 与空库网络安全 overview 状态变量错误 | `dashboard/app.js`, `dashboard/styles.css`, `src/aiops/application/network_security.py`, `tests/test_pack_and_dashboard.py`, `tests/test_network_security.py` |
 
 ## 5. 后续可迭代项
 
@@ -183,6 +189,12 @@
 - 机器详情快照差异结构化变更列表。
 - 机器中心快捷入口“仅看需关注”切换与快速搜索。
 - 200% 缩放等效视口、320px 宽度及长 Machine ID/路径视觉回归。
+
+### 已落地（TASK-057）
+
+- 页面滚动位置与返回上下文记忆态（history.state + URL query + `_scroll` 回填）。
+- Incident/审计事件/网络事件/暴露发现/用户列表筛选与分页 URL 状态恢复。
+- 修复网络入口刷新按钮无效、未定义 CSS token、空库网络安全 overview 500 渲染问题。
 
 ### 后续可继续
 

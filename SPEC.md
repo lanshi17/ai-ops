@@ -766,3 +766,46 @@ Acceptance conditions added:
 - AC-75: 200% 缩放等效视口、320px 与长 Machine ID/名称/脚本路径无页面横向
   溢出；相关测试、JS 语法、文档检查与 EPE 门禁通过。— 验证：
   `tests/test_dashboard_browser.py`、下方 Verification 表。
+
+## Dashboard state memory and rendering fixes (TASK-057)
+
+Design status: reviewed (implemented by explicit owner session request, 2026-12-29).
+Design record: [TASK-057](docs/plans/TASK-057-dashboard-state-memory-rendering.md)、
+[Dashboard 用户故事](docs/USER_STORIES.md)、
+[COMP-INCIDENT-DASHBOARD](docs/plans/implementation/04-components/dashboard.md)。
+
+- REQ-059 页面返回记忆态：以 `history.state` 在滚动/离开页面时保存当前路径与
+  滚动位置，在刷新、浏览器后退/前进与 pageshow 恢复时按同路径还原；列表进入
+  详情时可通过 `from` 与 `_scroll` 携带列表筛选/分页/滚动上下文，详情返回链接
+  与分区导航保留该上下文并在列表加载后清理 `_scroll`。不使用
+  `localStorage`/`sessionStorage` 或页面 Token 存储。
+- REQ-060 列表筛选/分页 URL 状态：Incident 列表、审计事件、网络事件、暴露发现
+  与用户列表将筛选条件及分页 offset 写入 URL query 并在加载时恢复；注册/清除
+  筛选、分页、刷新或返回时保持用户视图状态；从 Incident 列表进入详情时更新
+  返回链接为“返回故障事件列表”并保留列表 query。
+- REQ-061 前端渲染问题修复：修正网络安全入口刷新按钮 ID 绑定
+  （`refresh-network-overview`）；修正 `.realtime-status` 引用未定义 CSS token；
+  修正空数据库下网络安全 overview 未初始化 `status` 导致 500 的问题（无事件/
+  发现/封禁/攻击时返回 `normal`）。
+
+Contracts added by this task:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 页面记忆态 | URL query + `history.state`（`path`/`scrollY`）+ `from`/`_scroll` | 不引入浏览器持久化存储或 Token |
+| 列表 URL 状态 | `/dashboard/incidents/list/?service=&status=&offset=`、`/dashboard/audit/events/?incident_id=&operator=&event_type=&stage=&offset=`、`/dashboard/network-security/events/?severity=&status=&sensor=&offset=`、`/dashboard/network-security/exposure/?severity=&offset=&exposure_offset=`、`/dashboard/users/manage/?offset=&audit_offset=` | 刷新/返回恢复筛选与分页 |
+| 网络安全 overview | `GET /api/v1/network-security/overview` | 空库无数据返回 200 且 `status="normal"` |
+
+Acceptance conditions added:
+
+- AC-76: 页面滚动位置与返回上下文可恢复，列表筛选/分页写入 URL 并在返回或刷新
+  后保持，且不使用 `localStorage`/`sessionStorage`。— 验证：
+  `tests/test_dashboard_browser.py`、`tests/test_pack_and_dashboard.py`。
+- AC-77: 故障列表/审计事件/网络事件/暴露发现/用户列表支持筛选与分页 URL 记忆；
+  故障与机器详情返回保留列表上下文。— 验证：
+  `tests/test_dashboard_browser.py`。
+- AC-78: 修复网络入口刷新按钮绑定与未定义 CSS token 渲染问题，并修复空数据库
+  网络安全 overview 500。— 验证：`tests/test_pack_and_dashboard.py`、
+  `tests/test_network_security.py`、`tests/test_dashboard_browser.py`。
+- AC-79: 相关前端/后端测试、浏览器 E2E、JS 语法、文档检查与 EPE 门禁通过。—
+  验证：下方 Verification 表。

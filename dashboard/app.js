@@ -26,6 +26,8 @@
     guidanceSubmitting: false,
     machineSection: "overview",
     machineListFrom: "",
+    incidentListFrom: "",
+    pendingScrollRestore: null,
     networkEvents: [],
     networkBlocks: [],
     networkFindings: [],
@@ -597,6 +599,26 @@
     window.addEventListener("resize", function () {
       if (window.innerWidth > 1023) setMobileNav(false);
     });
+    if (window.history && "scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+    window.addEventListener("scroll", scheduleScrollMemorySave, { passive: true });
+    window.addEventListener("pagehide", saveScrollMemory);
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted) restoreRememberedScroll();
+    });
+    window.addEventListener("popstate", function () {
+      window.setTimeout(restoreRememberedScroll, 0);
+    });
+    document.addEventListener("click", function (event) {
+      var target = event.target;
+      var link = target && typeof target.closest === "function"
+        ? target.closest("a[href]")
+        : null;
+      if (!link) return;
+      var href = link.getAttribute("href") || "";
+      if (href.indexOf("/dashboard/") === 0) saveScrollMemory();
+    }, true);
   }
 
   function setRealtimeState(text, status) {
@@ -649,6 +671,145 @@
 
   function newRequestId(prefix) {
     return prefix + "-" + String(Date.now()) + "-" + Math.random().toString(16).slice(2, 10);
+  }
+
+  var scrollMemoryTimer = null;
+
+  function currentPageLocation() {
+    return window.location.pathname + window.location.search;
+  }
+
+  function mergeHistoryState(patch) {
+    var current = window.history && window.history.state && typeof window.history.state === "object"
+      ? window.history.state
+      : {};
+    return Object.assign({}, current, patch || {});
+  }
+
+  function replaceHistoryUrl(url, patch) {
+    if (!window.history || typeof window.history.replaceState !== "function") return;
+    var next = mergeHistoryState(patch || {});
+    if (!next.path) next.path = url;
+    window.history.replaceState(next, "", url);
+  }
+
+  function updateHistoryState(patch) {
+    if (!window.history || typeof window.history.replaceState !== "function") return;
+    window.history.replaceState(mergeHistoryState(patch || {}), "");
+  }
+
+  function saveScrollMemory() {
+    updateHistoryState({
+      path: currentPageLocation(),
+      scrollY: Math.round(window.scrollY || window.pageYOffset || 0)
+    });
+  }
+
+  function scheduleScrollMemorySave() {
+    if (scrollMemoryTimer) return;
+    scrollMemoryTimer = window.setTimeout(function () {
+      scrollMemoryTimer = null;
+      saveScrollMemory();
+    }, 120);
+  }
+
+  function restoreScrollPosition() {
+    if (!window.history || !window.history.state) return;
+    var saved = window.history.state;
+    if (!saved || saved.path !== currentPageLocation() || typeof saved.scrollY !== "number") return;
+    window.requestAnimationFrame(function () {
+      window.scrollTo(0, Math.max(0, saved.scrollY));
+    });
+  }
+
+  function applyPendingScrollRestore() {
+    if (typeof state.pendingScrollRestore !== "number") return;
+    var target = Math.max(0, state.pendingScrollRestore);
+    state.pendingScrollRestore = null;
+    window.requestAnimationFrame(function () {
+      window.scrollTo(0, target);
+      updateHistoryState({ path: currentPageLocation(), scrollY: target });
+    });
+  }
+
+  function restoreRememberedScroll() {
+    if (state.pendingScrollRestore !== null) applyPendingScrollRestore();
+    else restoreScrollPosition();
+  }
+
+  function listScrollParamFromLocation() {
+    var raw = new URLSearchParams(window.location.search).get("_scroll");
+    if (!raw) return null;
+    var value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
+
+  function syncQueryState(values) {
+    var params = new URLSearchParams();
+    Object.keys(values || {}).forEach(function (key) {
+      var value = values[key];
+      if (value !== null && value !== undefined && String(value) !== "") {
+        params.set(key, String(value));
+      }
+    });
+    var query = params.toString();
+    var next = window.location.pathname + (query ? "?" + query : "");
+    replaceHistoryUrl(next, { path: next });
+  }
+
+  function queryText(name) {
+    return new URLSearchParams(window.location.search).get(name) || "";
+  }
+
+  function queryOffset(name) {
+    var value = parseInt(queryText(name || "offset"), 10);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+
+  function hrefWithReturnScroll(href) {
+    var separator = href.indexOf("?");
+    if (separator < 0) return href;
+    var params = new URLSearchParams(href.slice(separator + 1));
+    if (!params.has("from")) return href;
+    var listUrl = currentPageLocation();
+    var listSeparator = listUrl.indexOf("?") >= 0 ? "&" : "?";
+    params.set(
+      "from",
+      listUrl + listSeparator + "_scroll=" +
+        encodeURIComponent(String(Math.round(window.scrollY || window.pageYOffset || 0)))
+    );
+    return href.slice(0, separator) + "?" + params.toString();
+  }
+
+  function navigateToDetail(href) {
+    saveScrollMemory();
+    window.location.assign(hrefWithReturnScroll(href));
+  }
+
+  function bindDetailNavigation(link, href) {
+    if (!link) return;
+    link.addEventListener("click", function (event) {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      navigateToDetail(href);
+    });
+  }
+
+  function bindBackLinkMemory(backLink, targetPathPrefix) {
+    if (!backLink || !document.referrer) return;
+    var prefix = window.location.origin + targetPathPrefix;
+    if (document.referrer.indexOf(prefix) !== 0) return;
+    backLink.addEventListener("click", function (event) {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      if (window.history.length > 1) {
+        event.preventDefault();
+        window.history.back();
+      }
+    });
   }
 
   function approvalActionable(incident, approval) {
@@ -1033,6 +1194,57 @@
 
   // ---------------------------------------------------------------- incidents list
 
+  function incidentListFilterValues() {
+    var values = {};
+    var mapping = [
+      ["service", "filter-service"],
+      ["severity", "filter-severity"],
+      ["status", "filter-status"],
+      ["fingerprint", "filter-fingerprint"],
+      ["machine_id", "filter-machine"],
+      ["from", "filter-from"],
+      ["to", "filter-to"]
+    ];
+    mapping.forEach(function (pair) {
+      var node = byId(pair[1]);
+      if (!node) return;
+      var value = trimmedValueOf(node);
+      if (value) values[pair[0]] = value;
+    });
+    return values;
+  }
+
+  function trimmedValueOf(node) {
+    return String(node.value || "").trim();
+  }
+
+  function incidentListFiltersActive() {
+    return Object.keys(incidentListFilterValues()).length > 0;
+  }
+
+  function restoreIncidentListStateFromLocation() {
+    var mapping = [
+      ["service", "filter-service"],
+      ["severity", "filter-severity"],
+      ["status", "filter-status"],
+      ["fingerprint", "filter-fingerprint"],
+      ["machine_id", "filter-machine"],
+      ["from", "filter-from"],
+      ["to", "filter-to"]
+    ];
+    mapping.forEach(function (pair) {
+      var node = byId(pair[1]);
+      if (node) node.value = queryText(pair[0]);
+    });
+    state.offset = queryOffset("offset");
+  }
+
+  function syncIncidentListUrl() {
+    var values = incidentListFilterValues();
+    if (state.offset > 0) values.offset = String(state.offset);
+    syncQueryState(values);
+  }
+
   function buildIncidentQuery() {
     var params = new URLSearchParams();
     var fields = [
@@ -1089,6 +1301,7 @@
     return apiRequest("/api/v1/incidents?" + buildIncidentQuery()).then(function (data) {
       state.incidents = Array.isArray(data.items) ? data.items : [];
       state.total = Number(data.total || 0);
+      syncIncidentListUrl();
       renderIncidents();
       renderPagination();
       setMessage("共 " + state.total + " 条 Incident");
@@ -1113,8 +1326,13 @@
       row.className = "clickable incident-row";
       row.dataset.incidentId = incident.incident_id;
       var href = "/dashboard/incidents/" + encodeURIComponent(incident.incident_id);
+      if (incidentListFiltersActive() || state.offset > 0) {
+        href += "?from=" + encodeURIComponent(currentPageLocation());
+      }
       var idCell = element("td", undefined, "cell-id");
-      idCell.appendChild(rowLink(incident.incident_id, href));
+      var incidentLink = rowLink(incident.incident_id, href);
+      bindDetailNavigation(incidentLink, href);
+      idCell.appendChild(incidentLink);
       row.appendChild(idCell);
       var statusCell = element("td", undefined, "cell-status");
       statusCell.appendChild(badge(incident.status, normalizeClass(incident.status)));
@@ -1129,7 +1347,7 @@
       row.appendChild(element("td", formatTime(incident.created_at), "cell-time cell-nowrap"));
       row.addEventListener("click", function (event) {
         if (event.target.closest("a,button")) return;
-        window.location.assign(href);
+        navigateToDetail(href);
       });
       tbody.appendChild(row);
     });
@@ -1225,6 +1443,7 @@
   }
 
   function initIncidentsPage() {
+    restoreIncidentListStateFromLocation();
     byId("filters").addEventListener("submit", function (event) {
       event.preventDefault();
       state.offset = 0;
@@ -1242,6 +1461,18 @@
   function incidentIdFromLocation() {
     var match = window.location.pathname.match(/\/dashboard\/incidents\/([^/]+)\/?$/);
     return match ? safeDecode(match[1]) : "";
+  }
+
+  function incidentListContextFromLocation() {
+    var from = queryText("from");
+    if (
+      from.indexOf("/dashboard/incidents/list/") === 0 &&
+      from.indexOf("//") !== 0 &&
+      from.indexOf("\\") < 0
+    ) {
+      return from;
+    }
+    return "";
   }
 
   function focusGuidanceInput() {
@@ -2107,6 +2338,14 @@
 
   function initIncidentPage() {
     state.incidentId = incidentIdFromLocation();
+    state.incidentListFrom = incidentListContextFromLocation();
+    var backLink = document.querySelector("nav.page-toolbar a.back-link");
+    if (backLink && state.incidentListFrom) {
+      backLink.href = state.incidentListFrom;
+      backLink.textContent = "← 返回故障事件列表";
+    } else {
+      bindBackLinkMemory(backLink, "/dashboard/incidents/list/");
+    }
     byId("guidance-form").addEventListener("submit", submitGuidanceForm);
     byId("ack-form").addEventListener("submit", submitAckForm);
     byId("close-form").addEventListener("submit", submitManualCloseForm);
@@ -2371,16 +2610,8 @@
   function syncMachineListUrl() {
     var pager = pagerFor("machines", 20);
     var values = machineListFilterValues();
-    var params = new URLSearchParams();
-    Object.keys(values).forEach(function (key) {
-      if (values[key]) params.set(key, values[key]);
-    });
-    if (pager.offset > 0) params.set("offset", String(pager.offset));
-    var query = params.toString();
-    var nextUrl = window.location.pathname + (query ? "?" + query : "");
-    if (window.history && typeof window.history.replaceState === "function") {
-      window.history.replaceState(null, "", nextUrl);
-    }
+    if (pager.offset > 0) values.offset = String(pager.offset);
+    syncQueryState(values);
   }
 
   function renderMachines() {
@@ -2408,7 +2639,9 @@
         href += "?from=" + encodeURIComponent(listUrl);
       }
       var machineIdCell = element("td", undefined, "cell-id");
-      machineIdCell.appendChild(rowLink(machine.machine_id, href));
+      var machineIdLink = rowLink(machine.machine_id, href);
+      bindDetailNavigation(machineIdLink, href);
+      machineIdCell.appendChild(machineIdLink);
       row.appendChild(machineIdCell);
       row.appendChild(element("td", machine.name, "cell-name"));
       row.appendChild(element("td", machine.transport, "cell-muted"));
@@ -2437,11 +2670,12 @@
       var detailLink = element("a", "查看详情 →", "table-action-link");
       detailLink.href = href;
       detailLink.setAttribute("aria-label", "查看机器 " + (machine.machine_id || "") + " 详情");
+      bindDetailNavigation(detailLink, href);
       actionCell.appendChild(detailLink);
       row.appendChild(actionCell);
       row.addEventListener("click", function (event) {
         if (event.target.closest("a,button")) return;
-        window.location.assign(href);
+        navigateToDetail(href);
       });
       tbody.appendChild(row);
     });
@@ -3867,7 +4101,11 @@
     var backLink = document.querySelector(
       'nav.page-toolbar a.back-link[href^="/dashboard/machines/list/"]'
     );
-    if (backLink && state.machineListFrom) backLink.href = state.machineListFrom;
+    if (backLink && state.machineListFrom) {
+      backLink.href = state.machineListFrom;
+    } else {
+      bindBackLinkMemory(backLink, "/dashboard/machines/list/");
+    }
     byId("machine-script-filters").addEventListener("submit", function (event) {
       event.preventDefault();
       pagerFor("machineScripts", 25).offset = 0;
@@ -4297,6 +4535,20 @@
 
   // ---------------------------------------------------------------- users
 
+  function restoreUsersStateFromLocation() {
+    pagerFor("users", 20).offset = queryOffset();
+    pagerFor("platformAudit", 20).offset = queryOffset("audit_offset");
+  }
+
+  function syncUsersUrl() {
+    var values = {};
+    var userOffset = pagerFor("users", 20).offset;
+    var auditOffset = pagerFor("platformAudit", 20).offset;
+    if (userOffset > 0) values.offset = String(userOffset);
+    if (auditOffset > 0) values.audit_offset = String(auditOffset);
+    syncQueryState(values);
+  }
+
   function setUserMessage(message) {
     setNodeMessage(byId("user-admin-message"), message);
   }
@@ -4385,6 +4637,7 @@
       pager.total = Number(data.total || state.users.length);
       renderUsers();
       renderPager("user-pagination", pager, loadUsers);
+      syncUsersUrl();
       return loadPlatformAudit();
     }).catch(function (error) {
       setUserMessage("用户加载失败: " + error.message);
@@ -4465,6 +4718,7 @@
       pager.total = Number(data.total || state.platformAudit.length);
       renderPlatformAudit();
       renderPager("platform-audit-pagination", pager, loadPlatformAudit);
+      syncUsersUrl();
     }).catch(function (error) {
       setUserMessage("平台审计加载失败: " + error.message);
     });
@@ -4534,6 +4788,7 @@
   }
 
   function initUsersPage() {
+    restoreUsersStateFromLocation();
     if (state.principal.role !== "admin") {
       byId("user-admin-panel").classList.add("hidden");
       byId("forbidden-panel").classList.remove("hidden");
@@ -4546,6 +4801,44 @@
   }
 
   // ---------------------------------------------------------------- audit
+
+  function auditListFilterValues() {
+    var values = {};
+    var mapping = [
+      ["incident_id", "audit-incident"],
+      ["operator", "audit-operator"],
+      ["event_type", "audit-event-type"],
+      ["stage", "audit-stage"]
+    ];
+    mapping.forEach(function (pair) {
+      var node = byId(pair[1]);
+      if (!node) return;
+      var value = trimmedValueOf(node);
+      if (value) values[pair[0]] = value;
+    });
+    return values;
+  }
+
+  function restoreAuditListStateFromLocation() {
+    var mapping = [
+      ["incident_id", "audit-incident"],
+      ["operator", "audit-operator"],
+      ["event_type", "audit-event-type"],
+      ["stage", "audit-stage"]
+    ];
+    mapping.forEach(function (pair) {
+      var node = byId(pair[1]);
+      if (node) node.value = queryText(pair[0]);
+    });
+    pagerFor("audit", 20).offset = queryOffset();
+  }
+
+  function syncAuditListUrl() {
+    var values = auditListFilterValues();
+    var offset = pagerFor("audit", 20).offset;
+    if (offset > 0) values.offset = String(offset);
+    syncQueryState(values);
+  }
 
   function loadAudit() {
     if (!state.principal) return Promise.resolve();
@@ -4571,6 +4864,7 @@
       clearChildren(tbody);
       var items = data.items || [];
       pager.total = Number(data.total || items.length);
+      syncAuditListUrl();
       if (items.length === 0) {
         var emptyRow = element("tr");
         var emptyCell = element("td", "没有匹配的审计事件", "empty-cell");
@@ -4597,6 +4891,7 @@
   }
 
   function initAuditPage() {
+    restoreAuditListStateFromLocation();
     byId("audit-form").addEventListener("submit", function (event) {
       event.preventDefault();
       pagerFor("audit", 20).offset = 0;
@@ -4666,6 +4961,54 @@
   function pushNetworkError(prefix, error) {
     networkLoadErrors.push(prefix + ": " + error.message);
     setNetworkMessage("部分数据加载失败: " + networkLoadErrors.join("；"));
+  }
+
+  function networkEventFilterValues() {
+    var values = {};
+    ["severity", "status", "sensor"].forEach(function (name) {
+      var value = networkQueryValue("network-event-filter-" + name);
+      if (value) values[name] = value;
+    });
+    return values;
+  }
+
+  function restoreNetworkEventStateFromLocation() {
+    ["severity", "status", "sensor"].forEach(function (name) {
+      var node = byId("network-event-filter-" + name);
+      if (node) node.value = queryText(name);
+    });
+    pagerFor("networkEvents", 20).offset = queryOffset();
+  }
+
+  function syncNetworkEventsUrl() {
+    var values = networkEventFilterValues();
+    var offset = pagerFor("networkEvents", 20).offset;
+    if (offset > 0) values.offset = String(offset);
+    syncQueryState(values);
+  }
+
+  function restoreNetworkExposureStateFromLocation() {
+    var severity = queryText("severity");
+    var node = byId("network-finding-filter-severity");
+    if (node) node.value = severity;
+    pagerFor("networkFindings", 20).offset = queryOffset();
+    pagerFor("networkExposure", 20).offset = queryOffset("exposure_offset");
+  }
+
+  function syncNetworkExposureUrl() {
+    var values = {};
+    var severity = networkQueryValue("network-finding-filter-severity");
+    if (severity) values.severity = severity;
+    var findingOffset = pagerFor("networkFindings", 20).offset;
+    var exposureOffset = pagerFor("networkExposure", 20).offset;
+    if (findingOffset > 0) values.offset = String(findingOffset);
+    if (exposureOffset > 0) values.exposure_offset = String(exposureOffset);
+    syncQueryState(values);
+  }
+
+  function syncNetworkBlockUrl() {
+    var offset = pagerFor("networkBlocks", 20).offset;
+    syncQueryState(offset > 0 ? { offset: String(offset) } : {});
   }
 
   function renderNetworkOverview(data) {
@@ -4861,6 +5204,7 @@
     return apiRequest("/api/v1/network-security/events?" + params.toString()).then(function (data) {
       state.networkEvents = Array.isArray(data.items) ? data.items : [];
       pager.total = Number(data.total || state.networkEvents.length);
+      syncNetworkEventsUrl();
       renderNetworkEvents();
       renderPager("network-event-pagination", pager, loadNetworkEvents);
     }).catch(function (error) {
@@ -5036,6 +5380,7 @@
     ).then(function (data) {
       state.networkBlocks = Array.isArray(data.items) ? data.items : [];
       pager.total = Number(data.total || state.networkBlocks.length);
+      syncNetworkBlockUrl();
       renderNetworkBlocks();
       renderPager("network-block-pagination", pager, loadNetworkBlocks);
     }).catch(function (error) {
@@ -5122,6 +5467,7 @@
     return apiRequest("/api/v1/network-security/findings?" + params.toString()).then(function (data) {
       state.networkFindings = Array.isArray(data.items) ? data.items : [];
       pager.total = Number(data.total || state.networkFindings.length);
+      syncNetworkExposureUrl();
       renderNetworkFindings();
       renderPager("network-finding-pagination", pager, loadNetworkFindings);
     }).catch(function (error) {
@@ -5188,6 +5534,7 @@
     ).then(function (data) {
       state.networkExposure = Array.isArray(data.items) ? data.items : [];
       pager.total = Number(data.total || state.networkExposure.length);
+      syncNetworkExposureUrl();
       renderNetworkExposure();
       renderPager("network-exposure-pagination", pager, loadNetworkExposure);
     }).catch(function (error) {
@@ -5238,13 +5585,14 @@
   }
 
   function initNetworkSecurityEntryPage() {
-    var refresh = byId("network-refresh-overview");
+    var refresh = byId("refresh-network-overview");
     if (refresh) refresh.addEventListener("click", loadNetworkSecurityOverview);
     window.AIOPS_PAGE_REFRESH = loadNetworkSecurityOverview;
     return loadNetworkSecurityOverview();
   }
 
   function initNetworkSecurityEventsPage() {
+    restoreNetworkEventStateFromLocation();
     var form = byId("network-event-form");
     if (form) form.addEventListener("submit", createNetworkEvent);
     var filters = byId("network-event-filters");
@@ -5268,6 +5616,7 @@
   }
 
   function initNetworkSecurityBlocklistPage() {
+    pagerFor("networkBlocks", 20).offset = queryOffset();
     var form = byId("network-block-form");
     if (form) form.addEventListener("submit", createNetworkBlock);
     var refresh = byId("refresh-network-blocklist");
@@ -5280,6 +5629,7 @@
   }
 
   function initNetworkSecurityExposurePage() {
+    restoreNetworkExposureStateFromLocation();
     var filters = byId("network-finding-filters");
     if (filters) {
       filters.addEventListener("submit", function (event) {
@@ -5335,10 +5685,13 @@
         showLoginView(message);
       });
     }
+    state.pendingScrollRestore = listScrollParamFromLocation();
     return loadWhoami().then(function () {
       showAppScreen();
       connectRealtime();
-      return initPage();
+      return initPage().then(function () {
+        restoreRememberedScroll();
+      });
     }).catch(function (error) {
       var message = error.message && error.message.indexOf("AUTH_NOT_CONFIGURED") >= 0
         ? "服务端尚未配置管理员登录凭据。"

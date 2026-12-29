@@ -861,6 +861,13 @@ def test_network_security_blocklist_validation_approval_expiry_and_audit(
 def test_network_security_overview_and_machine_scope(
     client: TestClient, auth_headers: dict[str, str]
 ):
+    empty_overview = client.get(
+        "/api/v1/network-security/overview", headers=auth_headers
+    )
+    assert empty_overview.status_code == 200, empty_overview.text
+    assert empty_overview.json()["status"] == "normal"
+    assert empty_overview.json()["events"]["total"] == 0
+
     _register(client, "host-a")
     _register(client, "host-b")
     now = utcnow()

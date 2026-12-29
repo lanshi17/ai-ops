@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import py_compile
+import re
 import shutil
 import subprocess
 import sys
@@ -534,6 +535,15 @@ def test_dashboard_assets_and_serving(client):
     assert "/resources?limit=" in js_text
     assert "/api/v1/machines/" in js_text
     assert "innerHTML" not in js_text
+    assert "refresh-network-overview" in js_text
+    assert "network-refresh-overview" not in js_text
+    assert "saveScrollMemory" in js_text
+    assert "syncQueryState" in js_text
+    assert "hrefWithReturnScroll" in js_text
+    css_text = css.text
+    defined_vars = set(re.findall(r"--([a-zA-Z0-9-]+)\s*:", css_text))
+    used_vars = set(re.findall(r"var\(--([a-zA-Z0-9-]+)", css_text))
+    assert used_vars <= defined_vars, sorted(used_vars - defined_vars)
 
 
 def test_dashboard_frontend_blocks_non_actionable_approvals():

@@ -573,8 +573,8 @@ input[type="datetime-local"] {
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--n-100);
-  color: var(--n-600);
+  background: var(--n-150);
+  color: var(--n-700);
   font-size: 12px;
   line-height: 18px;
   white-space: nowrap;

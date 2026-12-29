@@ -1,0 +1,21 @@
+{
+  "acceptance": [
+    "AC-76 页面滚动位置与返回上下文可恢复，列表筛选/分页写入 URL 并在返回或刷新后保持",
+    "AC-77 故障列表/审计事件/网络事件/暴露发现支持筛选与分页 URL 记忆；故障与机器详情返回保留列表上下文",
+    "AC-78 修复网络入口刷新按钮 ID 不匹配与未定义 CSS token 导致的状态样式渲染问题",
+    "AC-79 相关前端测试、浏览器 E2E、JS/文档检查与 EPE 门禁通过"
+  ],
+  "changeset": "CHANGE-057",
+  "id": "TASK-057",
+  "objective": "增加页面返回记忆态与筛选分页 URL 状态保存，并修复前端渲染与交互缺陷",
+  "revision": 3,
+  "risk": "low",
+  "schema_version": 1,
+  "status": "completed",
+  "target_entities": [
+    "MOD-DASHBOARD",
+    "COMP-INCIDENT-DASHBOARD",
+    "TASK-057"
+  ],
+  "type": "feature"
+}

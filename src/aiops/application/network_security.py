@@ -2085,6 +2085,8 @@ class NetworkSecurityService:
             status = "high"
         elif active or findings_total:
             status = "medium"
+        else:
+            status = "normal"
         attack_stats = self.list_attack_stats(
             machine_ids=machine_ids,
             days=7,

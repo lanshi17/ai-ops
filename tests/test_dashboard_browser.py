@@ -486,6 +486,17 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             ).get_attribute("href") == "/dashboard/machines/ui-host/scripts"
             assert page.locator('a.back-link[href="/dashboard/machines/list/"]').count() == 1
             assert page.locator('#machine-detail-nav .section-link[data-machine-section="scripts"] .section-link-count').inner_text() == "3"
+            page.evaluate("() => window.scrollTo(0, 320)")
+            page.wait_for_timeout(250)
+            page.reload()
+            page.wait_for_function(
+                "document.querySelector('#machine-detail-title').textContent.includes('ui-host')"
+                " && document.querySelectorAll('#machine-section-cards .machine-section-card').length === 7",
+                timeout=10000,
+            )
+            page.wait_for_timeout(250)
+            restored_scroll = page.evaluate("() => window.scrollY")
+            assert 280 <= restored_scroll <= 380, restored_scroll
 
             page.locator(".section-link[data-machine-section=\"scripts\"]").click()
             page.wait_for_url("**/dashboard/machines/ui-host/scripts", timeout=10000)
@@ -615,8 +626,35 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 "document.querySelectorAll('#incident-rows tr').length === 1",
                 timeout=10000,
             )
+            page.fill("#filter-service", "script-management")
+            page.click("#filters button[type=submit]")
+            page.wait_for_function(
+                "window.location.search.includes('service=script-management')"
+                " && document.querySelectorAll('#incident-rows tr').length === 1",
+                timeout=10000,
+            )
+            page.reload()
+            page.wait_for_function(
+                "document.querySelector('#filter-service').value === 'script-management'"
+                " && document.querySelectorAll('#incident-rows tr').length === 1",
+                timeout=10000,
+            )
             page.locator("#incident-rows tr a.row-link").first.click()
-            page.wait_for_url(f"**/dashboard/incidents/{incident_id}", timeout=10000)
+            page.wait_for_url(f"**/dashboard/incidents/{incident_id}*", timeout=10000)
+            incident_back = page.locator("nav.page-toolbar a.back-link")
+            assert "返回故障事件列表" in incident_back.inner_text()
+            assert "/dashboard/incidents/list/" in incident_back.get_attribute("href")
+            assert "service=script-management" in incident_back.get_attribute("href")
+            incident_back.click()
+            page.wait_for_url("**/dashboard/incidents/list/**", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#filter-service').value === 'script-management'"
+                " && document.querySelectorAll('#incident-rows tr').length === 1"
+                " && !window.location.search.includes('_scroll')",
+                timeout=10000,
+            )
+            page.locator("#incident-rows tr a.row-link").first.click()
+            page.wait_for_url(f"**/dashboard/incidents/{incident_id}*", timeout=10000)
             page.wait_for_function(
                 "document.querySelector('#detail-status-badge').textContent.includes('RECEIVED')"
                 " && document.querySelector('#alert-payload').textContent.includes('ScriptRuntimeReferenceUncovered')"
@@ -736,7 +774,14 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             page.fill("#audit-incident", incident_id)
             page.click("#audit-form button[type=submit]")
             page.wait_for_function(
-                "document.querySelector('#audit-rows').textContent.includes('incident_closed_manually')",
+                "window.location.search.includes('incident_id=" + incident_id + "')"
+                " && document.querySelector('#audit-rows').textContent.includes('incident_closed_manually')",
+                timeout=10000,
+            )
+            page.reload()
+            page.wait_for_function(
+                "document.querySelector('#audit-incident').value === '" + incident_id + "'"
+                " && document.querySelector('#audit-rows').textContent.includes('incident_closed_manually')",
                 timeout=10000,
             )
 
@@ -888,6 +933,50 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 "() => document.documentElement.scrollWidth - window.innerWidth"
             ) <= 1
             page.set_viewport_size({"width": 1280, "height": 900})
+
+            page.goto(base + "/dashboard/network-security/")
+            page.wait_for_function(
+                "document.querySelector('#network-security-message').textContent.includes('已刷新')",
+                timeout=10000,
+            )
+            with page.expect_response(
+                lambda response: "/api/v1/network-security/overview" in response.url
+                and response.status == 200
+            ):
+                page.click("#refresh-network-overview")
+            page.goto(base + "/dashboard/network-security/events/")
+            page.wait_for_function(
+                "document.querySelector('#network-event-rows') !== null"
+                " && document.querySelector('#network-security-message').textContent.length > 0",
+                timeout=10000,
+            )
+            page.select_option("#network-event-filter-severity", "high")
+            page.click("#network-event-filters button[type=submit]")
+            page.wait_for_function(
+                "window.location.search.includes('severity=high')",
+                timeout=10000,
+            )
+            page.reload()
+            page.wait_for_function(
+                "document.querySelector('#network-event-filter-severity').value === 'high'",
+                timeout=10000,
+            )
+            page.goto(base + "/dashboard/network-security/exposure/")
+            page.wait_for_function(
+                "document.querySelector('#network-finding-rows') !== null",
+                timeout=10000,
+            )
+            page.select_option("#network-finding-filter-severity", "high")
+            page.click("#network-finding-filters button[type=submit]")
+            page.wait_for_function(
+                "window.location.search.includes('severity=high')",
+                timeout=10000,
+            )
+            page.reload()
+            page.wait_for_function(
+                "document.querySelector('#network-finding-filter-severity').value === 'high'",
+                timeout=10000,
+            )
 
             page.click("#logout-button")
             page.wait_for_url("**/dashboard/", timeout=10000)
