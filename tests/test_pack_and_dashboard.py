@@ -178,6 +178,7 @@ def test_dashboard_assets_and_serving(client):
             "incidents-chart-trend",
             "incidents-chart-services",
             "incidents-detail-link",
+            "incidents-top-detail-link",
             'data-page="incidents"',
         ),
         "/dashboard/incidents/list/": (
@@ -237,6 +238,9 @@ def test_dashboard_assets_and_serving(client):
             "machines-chart-resources-cpu",
             "machines-chart-resources-other",
             "machines-detail-link",
+            "machines-top-detail-link",
+            "machines-quick-title",
+            "machines-quick-list",
             'data-page="machines"',
         ),
         "/dashboard/machines/list/": (
@@ -249,6 +253,9 @@ def test_dashboard_assets_and_serving(client):
         "/dashboard/machines/ui-host": (
             "机器详情",
             "machine-detail-title",
+            "machine-detail-caption",
+            "machine-attention-summary",
+            "machine-section-cards",
             "machine-runtime-findings",
             "machine-secret-findings",
             "machine-inventory-notes",
@@ -261,6 +268,7 @@ def test_dashboard_assets_and_serving(client):
             "machine-diff",
             "machine-script-rows",
             "machine-action-rows",
+            "machine-filter-clear",
             'data-page="machine"',
         ),
         "/dashboard/machines/ui-host/scripts": (
@@ -365,6 +373,7 @@ def test_dashboard_assets_and_serving(client):
             "users-chart-active",
             "users-chart-credentials",
             "users-manage-link",
+            "users-top-manage-link",
             'data-page="users"',
         ),
         "/dashboard/users/manage/": (
@@ -387,6 +396,7 @@ def test_dashboard_assets_and_serving(client):
             "audit-chart-trend",
             "audit-chart-operator",
             "audit-events-link",
+            "audit-top-events-link",
             'data-page="audit"',
         ),
         "/dashboard/audit/events/": (
@@ -495,6 +505,9 @@ def test_dashboard_assets_and_serving(client):
     assert "/api/v1/dashboard/audit/summary" in js_text
     assert "initIncidentsEntryPage" in js_text
     assert "initMachinesEntryPage" in js_text
+    assert "renderMachinesQuickList" in js_text
+    assert "renderMachineSectionCards" in js_text
+    assert "machine-attention-summary" in js_text
     assert "initUsersEntryPage" in js_text
     assert "initAuditEntryPage" in js_text
     assert "initNetworkSecurityEntryPage" in js_text

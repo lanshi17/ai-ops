@@ -22,9 +22,12 @@
             <div class="panel-heading">
               <div>
                 <h1 id="machine-center-title" class="page-title">机器中心</h1>
-                <p class="panel-caption">机器概览：在线状态、盘点与 Runtime 健康度及环境分布；机器列表、注册与详情请进入子路径。</p>
+                <p class="panel-caption">机器概览：在线状态、盘点与 Runtime 健康度及环境分布；下方“机器快捷入口”可直接进入单机详情，顶部可进入完整机器列表。</p>
               </div>
-              <button id="refresh-machines-summary" type="button" class="secondary">刷新概览</button>
+              <div class="panel-heading-actions">
+                <a id="machines-top-detail-link" class="button-link is-primary" href="/dashboard/machines/list/">查看机器列表与详情</a>
+                <button id="refresh-machines-summary" type="button" class="secondary">刷新概览</button>
+              </div>
             </div>
 
             <p id="machines-summary-message" class="status-message" role="status">加载中...</p>
@@ -67,6 +70,18 @@
               </article>
             </div>
 
+            <section class="overview-card machines-quick-panel" aria-labelledby="machines-quick-title">
+              <div class="section-toolbar">
+                <div>
+                  <h2 id="machines-quick-title" class="section-title">机器快捷入口</h2>
+                  <p class="overview-card-caption">优先展示离线、未上报或存在盘点/Runtime/凭据风险的机器；点击卡片直接进入单机详情。</p>
+                </div>
+                <a class="button-link" href="/dashboard/machines/list/">全部机器 →</a>
+              </div>
+              <p id="machines-quick-message" class="status-message" role="status">加载中...</p>
+              <div id="machines-quick-list" class="machine-quick-grid"></div>
+            </section>
+
             <div class="overview-grid">
               <section class="overview-card" aria-labelledby="machines-chart-status-title">
                 <h2 id="machines-chart-status-title" class="section-title">机器状态分布</h2>
@@ -101,11 +116,11 @@
 
             <section class="overview-card overview-card-spaced" aria-labelledby="machines-nav-title">
               <h2 id="machines-nav-title" class="section-title">详细入口</h2>
-              <p class="overview-card-caption">入口页只展示关键指标与图表，进入子路径查看机器列表、注册表单与单机详情。</p>
+              <p class="overview-card-caption">进入机器列表查看启停状态、最近心跳与盘点摘要，或注册本机/SSH 机器；在列表中点击机器 ID 或“查看详情”进入单机详情。</p>
               <div class="module-nav-grid">
                 <a class="module-nav-card" id="machines-detail-link" href="/dashboard/machines/list/">
                   <strong>机器列表与注册</strong>
-                  <span>查看启停状态、最近心跳、盘点摘要，注册本机/SSH 机器并进入机器详情。</span>
+                  <span>查看完整机器列表、注册本机/SSH 机器，并通过每行的“查看详情”进入单机概览、脚本盘点、Runtime、凭据、历史差异、硬件资源与 Actions。</span>
                 </a>
               </div>
             </section>

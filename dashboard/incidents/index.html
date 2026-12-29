@@ -22,9 +22,12 @@
             <div class="panel-heading">
               <div>
                 <h1 id="incident-center-title" class="page-title">故障事件中心</h1>
-                <p class="panel-caption">故障概览：关键统计指标、状态与等级分布及近 7 天趋势；详细筛选与逐条处置请进入故障事件列表。</p>
+                <p class="panel-caption">故障概览：关键统计指标、状态与等级分布及近 7 天趋势；顶部的“查看故障事件列表”可直接进入筛选与逐条处置。</p>
               </div>
-              <button id="refresh-incidents-summary" type="button" class="secondary">刷新概览</button>
+              <div class="panel-heading-actions">
+                <a id="incidents-top-detail-link" class="button-link is-primary" href="/dashboard/incidents/list/">查看故障事件列表</a>
+                <button id="refresh-incidents-summary" type="button" class="secondary">刷新概览</button>
+              </div>
             </div>
 
             <p id="incidents-summary-message" class="status-message" role="status">加载中...</p>

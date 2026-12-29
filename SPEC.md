@@ -615,7 +615,7 @@ Acceptance conditions added:
 
 ## SSH hardware resource monitoring and daily network attack/block statistics (TASK-054)
 
-Design status: reviewed (implemented by explicit owner session request, 2026-12-28).
+Design status: approved (repository owner explicit instruction in session, 2026-12-29: 批准; signed EPE approval records).
 Design record: [ADR-009](docs/plans/implementation/08-decisions/ADR-009-ssh-hardware-and-network-monitoring.md)、
 [TASK-054](docs/plans/TASK-054-ssh-hardware-resource-monitoring.md)、
 [COMP-SSH-MONITORING](docs/plans/implementation/04-components/ssh-monitoring.md)。
@@ -677,3 +677,48 @@ Acceptance conditions added:
   保持无 Token 字样/无 `innerHTML`/无 storage；全量 pytest、JS 语法与文档检查
   通过并登记 EPE 记录。— 验证：`tests/test_pack_and_dashboard.py`、
   `tests/test_dashboard_modules.py`、下方 Verification 表。
+
+## Dashboard user stories and information discoverability (TASK-055)
+
+Design status: reviewed (implemented by explicit owner session request, 2026-12-28).
+Design record: [TASK-055](docs/plans/TASK-055-dashboard-user-stories-ux.md)、
+[Dashboard 用户故事](docs/USER_STORIES.md)、
+[COMP-INCIDENT-DASHBOARD](docs/plans/implementation/04-components/dashboard.md)。
+
+- REQ-053 建立覆盖登录、数据面板、故障事件、故障处置审批、机器中心与单机详情、
+  网络安全、用户权限、审计及跨模块可用性的 Dashboard 用户故事与验收基线
+  （`docs/USER_STORIES.md`），每个故事关联角色、验收条件与页面路由。
+- REQ-054 优化机器信息可发现性：机器中心顶部提供“查看机器列表与详情”主入口，
+  并在首屏展示“机器快捷入口”卡片（优先需关注机器、风险摘要与“查看详情”）；
+  机器列表每行提供显式“查看详情”；机器详情首屏展示身份/心跳摘要、健康关注项
+  与 7 个信息导航卡片（脚本盘点、Runtime 未覆盖、凭据扫描、不可读与重复组、
+  盘点历史与差异、硬件资源、Actions）及分区计数；脚本盘点使用中文筛选标签并
+  支持清除筛选；机器详情提供“返回机器列表”和“机器中心概览”入口。
+- REQ-055 各模块入口页顶部提供直达子路径的主入口（故障事件列表、机器列表、
+  网络安全子页、用户管理、审计事件），数据面板机器 Agent 表增加显式“查看详情”
+  列；保持入口页不新增明细表格/表单，不改变既有 API、认证、审批与执行边界，
+  不引入页面 Token、`innerHTML` 或浏览器存储。
+
+Contracts added by this task:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 用户故事基线 | `docs/USER_STORIES.md` | 角色、故事 ID、验收条件、路由映射与本次交互优化映射 |
+| 机器发现入口 | `/dashboard/machines/`、`/dashboard/machines/list/`、`/dashboard/machines/{id}` | 顶部主入口、快捷入口卡片、显式“查看详情”、信息导航卡片与分区计数 |
+| 模块入口快捷入口 | `/dashboard/incidents/`、`/network-security/`、`/users/`、`/audit/` | 顶部主入口链接；不替代既有子路径卡片 |
+
+Acceptance conditions added:
+
+- AC-68: `docs/USER_STORIES.md` 覆盖 E1–E10 角色故事、验收条件与路由映射，
+  并明确本次机器详情可发现性优化对应关系。— 验证：文档链接/路径检查。
+- AC-69: 机器中心展示顶部主入口与机器快捷入口卡片（含需关注排序、风险摘要、
+  直达单机详情链接与无机器引导）；机器列表每行提供显式“查看详情”；机器详情
+  展示身份/心跳摘要、健康关注项、7 个信息导航卡片、分区计数、中文脚本筛选与
+  清除筛选，并保留全部分区深链与既有数据加载。— 验证：
+  `tests/test_pack_and_dashboard.py`、`tests/test_dashboard_browser.py`。
+- AC-70: 故障/机器/网络安全/用户/审计入口页提供顶部主入口；数据面板机器 Agent
+  表提供“查看详情”列；新增前端代码保持无 Token 字样、无 `innerHTML`、无浏览器
+  存储且不改变认证、审批与执行边界。— 验证：
+  `tests/test_pack_and_dashboard.py`、`tests/test_dashboard_browser.py`。
+- AC-71: 相关 pytest、浏览器 E2E、JS 语法与文档链接检查通过，并登记
+  `TASK-055` / `CHANGE-055` 与 EPE 证据。— 验证：下方 Verification 表。

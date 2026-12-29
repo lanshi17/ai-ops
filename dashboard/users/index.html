@@ -28,9 +28,12 @@
             <div class="panel-heading">
               <div>
                 <h1 id="user-entry-title" class="page-title">用户管理</h1>
-                <p class="panel-caption">用户概览：账号、角色、启用状态与访问凭据统计；创建、编辑及平台审计请进入用户管理明细。</p>
+                <p class="panel-caption">用户概览：账号、角色、启用状态与访问凭据统计；顶部的“管理用户”可直接进入创建、编辑与平台审计。</p>
               </div>
-              <button id="refresh-users-summary" type="button" class="secondary">刷新概览</button>
+              <div class="panel-heading-actions">
+                <a id="users-top-manage-link" class="button-link is-primary" href="/dashboard/users/manage/">管理用户</a>
+                <button id="refresh-users-summary" type="button" class="secondary">刷新概览</button>
+              </div>
             </div>
 
             <p id="users-summary-message" class="status-message" role="status">加载中...</p>

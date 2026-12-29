@@ -25,7 +25,7 @@
             <div class="panel-heading">
               <div>
                 <h1 id="machine-center-title" class="page-title">机器列表与注册</h1>
-                <p class="panel-caption">统一管理本机与 SSH 机器、启停状态和最近盘点摘要；点击机器进入详情查看脚本、日志与差异。</p>
+                <p class="panel-caption">统一管理本机与 SSH 机器、启停状态和最近盘点摘要；点击机器 ID 或行尾“查看详情”进入单机详情，可查看概览、脚本盘点、Runtime、凭据、历史差异、硬件资源与 Actions。</p>
               </div>
               <button id="refresh-machines" type="button" class="secondary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -49,6 +49,7 @@
                     <th>状态</th>
                     <th>最近心跳</th>
                     <th>盘点</th>
+                    <th>操作</th>
                   </tr>
                 </thead>
                 <tbody id="machine-rows"></tbody>

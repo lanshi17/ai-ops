@@ -1,0 +1,18 @@
+schema_version: 1
+id: TASK-055
+type: feature
+objective: 编写 Dashboard 全面用户故事并按用户故事优化机器详情可发现性与跨模块入口交互
+acceptance:
+- "AC-68 用户故事文档覆盖 E1-E10 角色故事、验收条件与路由映射"
+- "AC-69 机器中心快捷入口、列表查看详情、详情信息导航/关注项/分区计数/脚本清除筛选"
+- "AC-70 各模块入口顶部主入口、数据面板机器 Agent 查看详情列、保持安全静态约束"
+- "AC-71 相关测试/浏览器 E2E/JS 语法/文档检查与 EPE 记录"
+risk: low
+target_entities:
+- MOD-DASHBOARD
+- COMP-INCIDENT-DASHBOARD
+- SPEC-001
+- TASK-055
+changeset: CHANGE-055
+status: planned
+revision: 1

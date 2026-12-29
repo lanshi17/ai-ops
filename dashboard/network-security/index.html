@@ -22,9 +22,14 @@
             <div class="panel-heading">
               <div>
                 <h1 id="network-security-title" class="page-title">网络安全</h1>
-                <p class="panel-caption">网络安全概览：攻击监控、暴露面与风险发现、预防封禁名单的关键指标和图表；详细操作请进入子路径。</p>
+                <p class="panel-caption">网络安全概览：攻击监控、暴露面与风险发现、预防封禁名单的关键指标和图表；顶部快捷入口可直接进入对应明细页。</p>
               </div>
-              <button id="refresh-network-overview" type="button" class="secondary">刷新概览</button>
+              <div class="panel-heading-actions">
+                <a class="button-link is-primary" href="/dashboard/network-security/events/">攻击事件</a>
+                <a class="button-link" href="/dashboard/network-security/blocklist/">封禁名单</a>
+                <a class="button-link" href="/dashboard/network-security/exposure/">暴露面</a>
+                <button id="refresh-network-overview" type="button" class="secondary">刷新概览</button>
+              </div>
             </div>
 
             <p id="network-security-message" class="status-message" role="status">加载中...</p>

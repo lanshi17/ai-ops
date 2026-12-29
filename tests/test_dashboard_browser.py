@@ -401,6 +401,15 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 timeout=10000,
             )
             assert page.locator("#machine-rows").count() == 0
+            page.wait_for_function(
+                "document.querySelectorAll('#machines-quick-list .machine-quick-card').length === 1"
+                " && document.querySelector('#machines-quick-list').textContent.includes('ui-host')"
+                " && document.querySelector('#machines-quick-list').textContent.includes('查看详情')",
+                timeout=10000,
+            )
+            assert page.locator("#machines-top-detail-link").get_attribute("href") == "/dashboard/machines/list/"
+            quick_card = page.locator("#machines-quick-list .machine-quick-card").first
+            assert quick_card.get_attribute("href") == "/dashboard/machines/ui-host"
             page.click("#machines-detail-link")
             page.wait_for_url("**/dashboard/machines/list/", timeout=10000)
             page.wait_for_function(
@@ -412,6 +421,9 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             assert "ui-host" in machine_row_text
             assert "runtime 异常(1)" in machine_row_text
             assert "secret 发现(1)" in machine_row_text
+            detail_action = page.locator("#machine-rows tr .table-action-link").first
+            assert detail_action.inner_text().strip() == "查看详情 →"
+            assert detail_action.get_attribute("href") == "/dashboard/machines/ui-host"
             page.locator("#machine-rows tr a.row-link").first.click()
             page.wait_for_url("**/dashboard/machines/ui-host", timeout=10000)
             page.wait_for_function(
@@ -421,6 +433,14 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 timeout=10000,
             )
             assert page.locator(".section-link[data-machine-section=\"overview\"]").get_attribute("aria-current") == "page"
+            assert "UI Host" in page.locator("#machine-detail-caption").inner_text()
+            assert "Runtime 未覆盖 1 条" in page.locator("#machine-attention-summary").inner_text()
+            assert page.locator("#machine-section-cards .machine-section-card").count() == 7
+            assert page.locator(
+                "#machine-section-cards .machine-section-card[data-section-card=\"scripts\"]"
+            ).get_attribute("href") == "/dashboard/machines/ui-host/scripts"
+            assert page.locator('a.back-link[href="/dashboard/machines/list/"]').count() == 1
+            assert page.locator('#machine-detail-nav .section-link[data-machine-section="scripts"] .section-link-count').inner_text() == "3"
 
             page.locator(".section-link[data-machine-section=\"scripts\"]").click()
             page.wait_for_url("**/dashboard/machines/ui-host/scripts", timeout=10000)
@@ -433,6 +453,12 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             page.wait_for_function(
                 "document.querySelectorAll('#machine-script-rows tr').length === 1"
                 " && document.querySelector('#machine-script-rows').textContent.includes('/home/ops/b.py')",
+                timeout=10000,
+            )
+            page.click("#machine-filter-clear")
+            page.wait_for_function(
+                "document.querySelectorAll('#machine-script-rows tr').length === 3"
+                " && document.querySelector('#machine-filter-status').value === ''",
                 timeout=10000,
             )
 

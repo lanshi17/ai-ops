@@ -37,6 +37,12 @@ Dashboard 只做 Incident 列表和详情、状态时间线、审批状态、AI 
   位于 `/dashboard/incidents/list/`、`/dashboard/machines/list/`、
   `/dashboard/network-security/events/`、`/blocklist/`、`/exposure/`、
   `/dashboard/users/manage/`、`/dashboard/audit/events/` 子路径。
+- 信息可发现性与详情导航按 [Dashboard 用户故事](../../../USER_STORIES.md) 对齐：
+  各模块入口页顶部提供主入口链接；机器中心增加“机器快捷入口”卡片（优先展示
+  需关注机器，直接进入单机详情）；机器列表每行提供显式“查看详情”；机器详情
+  首屏展示身份/心跳摘要与关注项，并在概览提供 7 个信息导航卡片（脚本盘点、
+  Runtime 未覆盖、凭据扫描、不可读与重复组、盘点历史与差异、硬件资源、
+  Actions）及分区计数；脚本筛选使用中文标签并支持清除筛选。
 - 模块入口统计数据来自 `GET /api/v1/dashboard/{incidents,machines,users,audit}/summary`
   （按 `machine_scope`；users 仅 admin）与既有
   `GET /api/v1/network-security/overview` 扩展字段；入口页本身不放置明细表格。

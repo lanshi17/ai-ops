@@ -19,14 +19,18 @@
       <main id="main-content" tabindex="-1">
         <div class="content-stack">
           <nav class="page-toolbar" aria-label="返回导航">
-            <a class="back-link" href="/dashboard/machines/">← 返回机器中心</a>
+            <a class="back-link" href="/dashboard/machines/list/">← 返回机器列表</a>
+            <a class="back-link" href="/dashboard/machines/">机器中心概览</a>
           </nav>
 
           <section id="machine-detail-panel" class="panel detail-panel" aria-labelledby="machine-detail-title">
             <div class="panel-heading">
               <div class="detail-heading">
                 <span class="detail-mark" aria-hidden="true"></span>
-                <h1 id="machine-detail-title" class="page-title">机器详情</h1>
+                <div>
+                  <h1 id="machine-detail-title" class="page-title">机器详情</h1>
+                  <p id="machine-detail-caption" class="panel-caption">正在读取机器信息…</p>
+                </div>
               </div>
             </div>
 
@@ -46,16 +50,28 @@
             <section class="machine-section" data-machine-section="overview" aria-labelledby="machine-overview-title">
               <h2 id="machine-overview-title" class="section-title">概览</h2>
               <div id="machine-detail-summary" class="detail-grid"></div>
+              <div id="machine-attention-summary" class="machine-attention" role="status"></div>
+
+              <section class="machine-index" aria-labelledby="machine-index-title">
+                <div class="section-toolbar">
+                  <div>
+                    <h2 id="machine-index-title" class="section-title">信息导航</h2>
+                    <p class="overview-card-caption">所有单机信息按主题拆分，点击卡片或上方分区标签直接进入对应明细。</p>
+                  </div>
+                </div>
+                <div id="machine-section-cards" class="machine-section-grid"></div>
+              </section>
             </section>
 
             <section class="machine-section" data-machine-section="scripts" aria-labelledby="machine-scripts-title">
               <h2 id="machine-scripts-title" class="section-title">脚本盘点</h2>
               <form id="machine-script-filters" class="filters" aria-label="筛选脚本">
-                <label class="field">Status <input id="machine-filter-status" type="text" placeholder="managed / ignored / duplicate"></label>
-                <label class="field field-wide">Policy category <input id="machine-filter-category" type="text" placeholder="security_blocked / duplicate_copy"></label>
-                <label class="field">Path <input id="machine-filter-q" type="text" placeholder="关键字"></label>
+                <label class="field">状态 <input id="machine-filter-status" type="text" placeholder="managed / ignored / duplicate"></label>
+                <label class="field field-wide">策略类别 <input id="machine-filter-category" type="text" placeholder="security_blocked / duplicate_copy"></label>
+                <label class="field">路径关键字 <input id="machine-filter-q" type="text" placeholder="/path 或文件名"></label>
                 <div class="filter-actions">
                   <button type="submit">查询脚本</button>
+                  <button id="machine-filter-clear" type="button" class="secondary">清除筛选</button>
                 </div>
               </form>
               <p id="machine-script-total" class="status-message" role="status"></p>

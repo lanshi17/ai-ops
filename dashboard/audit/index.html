@@ -22,9 +22,12 @@
             <div class="panel-heading">
               <div>
                 <h1 id="audit-title" class="page-title">审计查询</h1>
-                <p class="panel-caption">审计概览：事件总量、近 24 小时活跃度及阶段/类型/操作者分布；详细检索请进入审计事件明细。</p>
+                <p class="panel-caption">审计概览：事件总量、近 24 小时活跃度及阶段/类型/操作者分布；顶部的“检索审计事件”可直接进入明细查询。</p>
               </div>
-              <button id="refresh-audit-summary" type="button" class="secondary">刷新概览</button>
+              <div class="panel-heading-actions">
+                <a id="audit-top-events-link" class="button-link is-primary" href="/dashboard/audit/events/">检索审计事件</a>
+                <button id="refresh-audit-summary" type="button" class="secondary">刷新概览</button>
+              </div>
             </div>
 
             <p id="audit-summary-message" class="status-message" role="status">加载中...</p>
