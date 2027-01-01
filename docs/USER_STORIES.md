@@ -161,6 +161,8 @@
   - 验收：Incident、机器、审计事件、网络事件、暴露发现与用户列表的筛选/分页写入 URL query 并在刷新后恢复；从 Incident 列表或机器列表进入详情后，返回链接与分区导航保留列表上下文；页面滚动位置在刷新/浏览器返回时恢复；不使用 `localStorage`/`sessionStorage` 或页面 Token 存储。
 - **US-E10-09 前端渲染一致性（P0）**：作为值班运维，我想所有已展示按钮和状态样式都能正常工作，不出现无响应刷新按钮、未定义样式变量导致的裸状态或空白数据区。
   - 验收：网络安全入口刷新按钮绑定并触发 overview 请求；空数据库的网络安全 overview 返回正常状态而不是 500；CSS 引用变量全部有定义；相关静态与浏览器测试覆盖。
+- **US-E10-10 机器详情分区状态记忆（P0）**：作为值班运维，我想刷新机器详情、切换分区或返回后保留脚本筛选和各分区分页位置，以便继续查看同一批明细。
+  - 验收：`scripts` 筛选（状态/策略类别/路径关键字）与 `scripts`、`runtime`、`secrets`、`notes`、`history`、`resources`、`actions` 分区/子列表分页 offset 写入 URL query 并在刷新、返回、切换分区后恢复；清除筛选同步移除 query；不使用 `localStorage`/`sessionStorage`；相关静态与浏览器测试覆盖。
 
 ## 4. 本次交互优化映射
 
@@ -180,6 +182,7 @@
 | US-E10-04 | 200% 缩放等效视口与长 Machine ID/名称/路径视觉回归和无溢出样式加固 | `dashboard/styles.css`, `tests/test_dashboard_browser.py` |
 | US-E10-01 / US-E10-07 / US-E10-08 | 滚动/返回记忆态：history.state 滚动恢复、`_scroll` 上下文回填、列表筛选分页 URL query 化 | `dashboard/app.js`, `tests/test_dashboard_browser.py` |
 | US-E10-09 | 修复网络入口刷新按钮 ID 不匹配、未定义 CSS token 与空库网络安全 overview 状态变量错误 | `dashboard/app.js`, `dashboard/styles.css`, `src/aiops/application/network_security.py`, `tests/test_pack_and_dashboard.py`, `tests/test_network_security.py` |
+| US-E10-10 | 机器详情各分区筛选与分页状态 URL query 化：scripts 筛选/分页与 runtime/secrets/notes/history/resources/actions offset 恢复，分区导航携带状态 | `dashboard/app.js`, `tests/test_dashboard_browser.py`, `tests/test_pack_and_dashboard.py` |
 
 ## 5. 后续可迭代项
 
@@ -195,6 +198,12 @@
 - 页面滚动位置与返回上下文记忆态（history.state + URL query + `_scroll` 回填）。
 - Incident/审计事件/网络事件/暴露发现/用户列表筛选与分页 URL 状态恢复。
 - 修复网络入口刷新按钮无效、未定义 CSS token、空库网络安全 overview 500 渲染问题。
+
+### 已落地（TASK-058）
+
+- 机器详情 scripts 分区筛选条件写入 URL query 并在刷新/返回后恢复。
+- 机器详情 scripts/runtime/secrets/notes/history/resources/actions 分区/子列表
+  分页 offset 写入 URL query，刷新、返回与分区切换保持状态并保留列表返回上下文。
 
 ### 后续可继续
 

@@ -1,0 +1,76 @@
+{
+  "affected_entities": [
+    "MOD-DASHBOARD",
+    "COMP-INCIDENT-DASHBOARD",
+    "TASK-058"
+  ],
+  "baseline_manifest": "163aae9384d1404d79ecd5b6d2d3b8543b550c7b8eaf263def46487774c43134",
+  "dependencies": [
+    {
+      "entity": "SPEC-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ARCH-001",
+      "version": "approved"
+    },
+    {
+      "entity": "ADR-001",
+      "version": "approved"
+    },
+    {
+      "entity": "AGENTS.md",
+      "version": "current"
+    },
+    {
+      "entity": "docs/plans/task-record.md",
+      "version": "v2"
+    },
+    {
+      "entity": "engineering/epe.yaml",
+      "version": "schema-1"
+    }
+  ],
+  "id": "CHANGE-058",
+  "owner": "dsh-pi",
+  "protected": [
+    "linxi-chat-secrets.env",
+    "notification-callback-secret.txt",
+    "**/.env",
+    "**/.env.local",
+    "**/.env.*.local",
+    "**/config/channels.yaml",
+    "**/certs/**",
+    "**/nginx/ssl/**",
+    "~/.ssh/**",
+    "data/railway-parent.env",
+    "data/railway-owner.env",
+    "data/aiops-agent-worker.env",
+    "data/railway-notification-hub-vars.json",
+    "data/agent.env",
+    "data/docker-config/**"
+  ],
+  "revision": 3,
+  "schema_version": 1,
+  "status": "completed",
+  "task": "TASK-058",
+  "write_scope": [
+    "README.md",
+    "SPEC.md",
+    "docs/USER_STORIES.md",
+    "docs/plans/TASK-058-machine-detail-state-memory.md",
+    "docs/plans/implementation/04-components/dashboard.md",
+    "dashboard/app.js",
+    "tests/test_pack_and_dashboard.py",
+    "tests/test_dashboard_browser.py",
+    "engineering/tasks/TASK-058.yaml",
+    "engineering/tasks/TASK-058.json",
+    "engineering/changesets/CHANGE-058.yaml",
+    "engineering/changesets/CHANGE-058.json",
+    "engineering/changesets/CHANGE-058.baseline.json",
+    "engineering/approvals/**",
+    "engineering/evidence/**",
+    "engineering/audit/events.jsonl",
+    "data/**"
+  ]
+}

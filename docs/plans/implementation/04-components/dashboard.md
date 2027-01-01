@@ -61,6 +61,10 @@ Dashboard 只做 Incident 列表和详情、状态时间线、审批状态、AI 
   审计事件、网络事件、暴露发现、用户列表筛选与分页同步到 URL query；修复
   网络入口刷新按钮 ID 不匹配、未定义 CSS token，以及空数据库下网络安全
   overview 的未初始化状态变量导致的 500 与页面渲染失败。
+- TASK-058 增量：机器详情页内部各分区接入 URL query 记忆，`scripts` 状态/
+  策略类别/路径关键字与 scripts/runtime/secrets/notes/history/resources/
+  actions 分区/子列表分页 offset 在刷新、返回与分区切换后恢复；分区导航
+  href 携带当前筛选、分页和 `from` 列表上下文，继续不使用浏览器存储。
 
 ## 门禁
 

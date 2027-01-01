@@ -1,0 +1,16 @@
+schema_version: 1
+id: TASK-058
+type: feature
+objective: 机器详情页各分区筛选与分页状态接入 URL query 记忆
+acceptance:
+- "AC-80 机器详情 scripts 分区筛选条件（状态/策略类别/路径关键字）写入 URL query 并在刷新/返回后恢复"
+- "AC-81 机器详情 scripts/runtime/secrets/notes/history/resources/actions 分区分页 offset 写入 URL query，切换分区与返回详情保持上下文且不使用浏览器存储"
+- "AC-82 相关前端测试、浏览器 E2E、JS 语法、文档检查与 EPE 门禁通过"
+risk: low
+target_entities:
+- MOD-DASHBOARD
+- COMP-INCIDENT-DASHBOARD
+- TASK-058
+changeset: CHANGE-058
+status: planned
+revision: 1

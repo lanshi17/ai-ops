@@ -540,6 +540,23 @@ def test_dashboard_assets_and_serving(client):
     assert "saveScrollMemory" in js_text
     assert "syncQueryState" in js_text
     assert "hrefWithReturnScroll" in js_text
+    assert "restoreMachineSectionStateFromLocation" in js_text
+    assert "syncMachineDetailUrl" in js_text
+    for query_key in (
+        "scripts_status",
+        "scripts_category",
+        "scripts_q",
+        "scripts_offset",
+        "runtime_offset",
+        "secrets_offset",
+        "secret_unreadable_offset",
+        "notes_offset",
+        "duplicates_offset",
+        "history_offset",
+        "resources_offset",
+        "actions_offset",
+    ):
+        assert query_key in js_text
     css_text = css.text
     defined_vars = set(re.findall(r"--([a-zA-Z0-9-]+)\s*:", css_text))
     used_vars = set(re.findall(r"var\(--([a-zA-Z0-9-]+)", css_text))

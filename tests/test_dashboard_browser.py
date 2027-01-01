@@ -934,6 +934,233 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             ) <= 1
             page.set_viewport_size({"width": 1280, "height": 900})
 
+            paged_scripts = [
+                {
+                    "path": f"/srv/paged/script-{index:02d}.sh",
+                    "status": "ignored",
+                    "policy_category": "security_blocked",
+                    "policy_reason": "hardcoded credential",
+                    "sha256": f"{index:064x}",
+                    "duplicate_count": 0,
+                }
+                for index in range(30)
+            ]
+            with httpx.Client(base_url=base, timeout=10, trust_env=False) as client:
+                paged_machine = client.post(
+                    "/api/v1/machines",
+                    json={
+                        "machine_id": "paged-host",
+                        "name": "Paged Host",
+                        "address": "paged-host.example.invalid",
+                        "transport": "ssh",
+                        "environment": "test",
+                        "tags": ["browser", "paged"],
+                    },
+                    headers=headers,
+                )
+                assert paged_machine.status_code == 200, paged_machine.text
+                paged_inventory = client.post(
+                    "/api/v1/machines/paged-host/inventory",
+                    json={
+                        "schema_version": 1,
+                        "machine_id": "paged-host",
+                        "generated_at": "2026-12-22T15:00:00Z",
+                        "manifest": None,
+                        "policy": None,
+                        "policy_rule_count": 0,
+                        "roots": [],
+                        "counts": {"scanned": 30, "managed": 0, "ignored": 30},
+                        "policy_categories": {"security_blocked": 30},
+                        "unreadable_policy_categories": {},
+                        "manifest_scripts": [],
+                        "duplicate_groups": [],
+                        "scripts": paged_scripts,
+                        "unreadable": [],
+                        "action_catalog": [],
+                        "ok": True,
+                        "inventory_ok": True,
+                        "runtime_ok": True,
+                        "runtime_bindings": {
+                            "schema_version": 1,
+                            "generated_at": "2026-12-22T15:00:00Z",
+                            "inventory": "machine:paged-host",
+                            "references_count": 0,
+                            "classification_counts": {},
+                            "uncovered_references": [],
+                            "references": [],
+                            "ok": True,
+                        },
+                        "secret_ok": None,
+                        "secret_scan": None,
+                    },
+                    headers=headers,
+                )
+                assert paged_inventory.status_code == 200, paged_inventory.text
+
+            page.goto(base + "/dashboard/machines/paged-host/scripts")
+            page.wait_for_function(
+                "document.querySelectorAll('#machine-script-rows tr').length === 25"
+                " && document.querySelector('#machine-script-total').textContent.includes('共 30 条脚本，显示第 1 - 25 条')",
+                timeout=10000,
+            )
+            assert "scripts_offset" not in page.url
+            page.locator("#machine-script-pagination button").filter(has_text="下一页").click()
+            page.wait_for_function(
+                "window.location.search.includes('scripts_offset=25')"
+                " && document.querySelectorAll('#machine-script-rows tr').length === 5"
+                " && document.querySelector('#machine-script-total').textContent.includes('显示第 26 - 30 条')",
+                timeout=10000,
+            )
+            page.reload()
+            page.wait_for_function(
+                "window.location.search.includes('scripts_offset=25')"
+                " && document.querySelectorAll('#machine-script-rows tr').length === 5"
+                " && document.querySelector('#machine-script-total').textContent.includes('显示第 26 - 30 条')",
+                timeout=10000,
+            )
+            page.locator("#machine-script-pagination button").filter(has_text="上一页").click()
+            page.wait_for_function(
+                "!window.location.search.includes('scripts_offset')"
+                " && document.querySelectorAll('#machine-script-rows tr').length === 25",
+                timeout=10000,
+            )
+
+            page.fill("#machine-filter-status", "ignored")
+            page.fill("#machine-filter-category", "security_blocked")
+            page.fill("#machine-filter-q", "script-2")
+            page.click("#machine-script-filters button[type=submit]")
+            page.wait_for_function(
+                "window.location.search.includes('scripts_status=ignored')"
+                " && window.location.search.includes('scripts_category=security_blocked')"
+                " && window.location.search.includes('scripts_q=script-2')"
+                " && document.querySelectorAll('#machine-script-rows tr').length === 10",
+                timeout=10000,
+            )
+            page.reload()
+            page.wait_for_function(
+                "document.querySelector('#machine-filter-status').value === 'ignored'"
+                " && document.querySelector('#machine-filter-category').value === 'security_blocked'"
+                " && document.querySelector('#machine-filter-q').value === 'script-2'"
+                " && document.querySelectorAll('#machine-script-rows tr').length === 10",
+                timeout=10000,
+            )
+            page.click("#machine-filter-clear")
+            page.wait_for_function(
+                "document.querySelector('#machine-filter-status').value === ''"
+                " && document.querySelector('#machine-filter-category').value === ''"
+                " && document.querySelector('#machine-filter-q').value === ''"
+                " && !window.location.search.includes('scripts_')"
+                " && document.querySelectorAll('#machine-script-rows tr').length === 25",
+                timeout=10000,
+            )
+
+            page.fill("#machine-filter-status", "ignored")
+            page.click("#machine-script-filters button[type=submit]")
+            page.wait_for_function(
+                "window.location.search.includes('scripts_status=ignored')"
+                " && !window.location.search.includes('scripts_offset')"
+                " && document.querySelectorAll('#machine-script-rows tr').length === 25",
+                timeout=10000,
+            )
+            page.locator("#machine-script-pagination button").filter(has_text="下一页").click()
+            page.wait_for_function(
+                "window.location.search.includes('scripts_status=ignored')"
+                " && window.location.search.includes('scripts_offset=25')"
+                " && document.querySelectorAll('#machine-script-rows tr').length === 5",
+                timeout=10000,
+            )
+            page.reload()
+            page.wait_for_function(
+                "document.querySelector('#machine-filter-status').value === 'ignored'"
+                " && window.location.search.includes('scripts_offset=25')"
+                " && document.querySelectorAll('#machine-script-rows tr').length === 5",
+                timeout=10000,
+            )
+            page.locator('.section-link[data-machine-section="runtime"]').click()
+            page.wait_for_url("**/dashboard/machines/paged-host/runtime*", timeout=10000)
+            page.wait_for_function(
+                "window.location.search.includes('scripts_status=ignored')"
+                " && window.location.search.includes('scripts_offset=25')",
+                timeout=10000,
+            )
+            page.locator('.section-link[data-machine-section="scripts"]').click()
+            page.wait_for_url("**/dashboard/machines/paged-host/scripts*", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#machine-filter-status').value === 'ignored'"
+                " && window.location.search.includes('scripts_offset=25')"
+                " && document.querySelectorAll('#machine-script-rows tr').length === 5",
+                timeout=10000,
+            )
+
+            page.goto(base + "/dashboard/machines/list/?q=paged-host")
+            page.wait_for_function(
+                "document.querySelectorAll('#machine-rows tr').length === 1"
+                " && document.querySelector('#machine-rows').textContent.includes('paged-host')",
+                timeout=10000,
+            )
+            page.locator("#machine-rows tr .table-action-link").first.click()
+            page.wait_for_url("**/dashboard/machines/paged-host?from=*", timeout=10000)
+            page.locator('.section-link[data-machine-section="scripts"]').click()
+            page.wait_for_url("**/dashboard/machines/paged-host/scripts?from=*", timeout=10000)
+            page.fill("#machine-filter-status", "ignored")
+            page.click("#machine-script-filters button[type=submit]")
+            page.wait_for_function(
+                "window.location.search.includes('scripts_status=ignored')"
+                " && window.location.search.includes('from=')"
+                " && document.querySelectorAll('#machine-script-rows tr').length === 25",
+                timeout=10000,
+            )
+            page.reload()
+            page.wait_for_function(
+                "document.querySelector('#machine-filter-status').value === 'ignored'"
+                " && window.location.search.includes('from=')",
+                timeout=10000,
+            )
+            detail_back = page.locator(
+                'nav.page-toolbar a.back-link[href^="/dashboard/machines/list/"]'
+            )
+            assert "/dashboard/machines/list/" in detail_back.get_attribute("href")
+            assert "q=paged-host" in detail_back.get_attribute("href")
+            detail_back.click()
+            page.wait_for_url("**/dashboard/machines/list/**", timeout=10000)
+            page.wait_for_function(
+                "window.location.search.includes('q=paged-host')"
+                " && document.querySelector('#machine-filter-q').value === 'paged-host'"
+                " && document.querySelectorAll('#machine-rows tr').length === 1",
+                timeout=10000,
+            )
+
+            with page.expect_request(
+                lambda request: "/api/v1/machines/ui-host/resources" in request.url
+                and "offset=20" in request.url
+            ):
+                page.goto(
+                    base + "/dashboard/machines/ui-host/resources?resources_offset=20"
+                )
+            page.wait_for_function(
+                "document.querySelector('#machine-detail-title').textContent.includes('ui-host')"
+                " && window.location.search.includes('resources_offset=20')",
+                timeout=10000,
+            )
+            section_cases = [
+                ("runtime", {"runtime_offset": "20"}),
+                ("secrets", {"secrets_offset": "20", "secret_unreadable_offset": "40"}),
+                ("notes", {"notes_offset": "20", "duplicates_offset": "40"}),
+                ("history", {"history_offset": "20"}),
+                ("actions", {"actions_offset": "20"}),
+            ]
+            for section, params in section_cases:
+                query = "&".join(
+                    f"{key}={value}" for key, value in params.items()
+                )
+                page.goto(base + f"/dashboard/machines/ui-host/{section}?{query}")
+                page.wait_for_function(
+                    "document.querySelector('#machine-detail-title').textContent.includes('ui-host')",
+                    timeout=10000,
+                )
+                retained = page.evaluate("() => window.location.search")
+                assert query in retained, (section, retained)
+
             page.goto(base + "/dashboard/network-security/")
             page.wait_for_function(
                 "document.querySelector('#network-security-message').textContent.includes('已刷新')",

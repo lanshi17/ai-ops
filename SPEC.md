@@ -809,3 +809,37 @@ Acceptance conditions added:
   `tests/test_network_security.py`、`tests/test_dashboard_browser.py`。
 - AC-79: 相关前端/后端测试、浏览器 E2E、JS 语法、文档检查与 EPE 门禁通过。—
   验证：下方 Verification 表。
+
+## Machine detail section state memory (TASK-058)
+
+Design status: reviewed (implemented by explicit owner session request, 2027-01-02).
+Design record: [TASK-058](docs/plans/TASK-058-machine-detail-state-memory.md)、
+[Dashboard 用户故事](docs/USER_STORIES.md)、
+[COMP-INCIDENT-DASHBOARD](docs/plans/implementation/04-components/dashboard.md)。
+
+- REQ-062 机器详情分区筛选状态：`scripts` 分区的状态、策略类别与路径关键字
+  筛选分别写入 URL query `scripts_status` / `scripts_category` / `scripts_q`，
+  刷新、返回或分区切换后恢复；清除筛选会同步移除对应 query。
+- REQ-063 机器详情分区/子列表分页状态：`scripts_offset`、`runtime_offset`、
+  `secrets_offset`、`secret_unreadable_offset`、`notes_offset`、
+  `duplicates_offset`、`history_offset`、`resources_offset`、`actions_offset`
+  写入 URL query 并在加载时恢复；分区导航链接携带当前筛选/分页与 `from`
+  返回上下文，保留 `history.state` 滚动记忆；继续不使用
+  `localStorage`/`sessionStorage` 或页面 Token 存储。
+
+Contracts added by this task:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 机器详情 URL 状态 | `/dashboard/machines/{id}/{scripts,runtime,secrets,notes,history,resources,actions}?scripts_status=&scripts_category=&scripts_q=&scripts_offset=&runtime_offset=&secrets_offset=&secret_unreadable_offset=&notes_offset=&duplicates_offset=&history_offset=&resources_offset=&actions_offset=&from=` | 刷新/返回/切换分区恢复筛选与分页；`from` 保留列表上下文，不使用浏览器存储 |
+
+Acceptance conditions added:
+
+- AC-80: 机器详情 `scripts` 分区筛选条件写入 URL query 并在刷新/返回后恢复，
+  清除筛选同步移除。— 验证：`tests/test_dashboard_browser.py`、
+  `tests/test_pack_and_dashboard.py`。
+- AC-81: 机器详情各分区/子列表分页 offset 写入 URL query，刷新、返回与分区
+  导航后保持状态并保留 `from` 上下文，不使用 `localStorage`/`sessionStorage`。
+  — 验证：`tests/test_dashboard_browser.py`、`tests/test_pack_and_dashboard.py`。
+- AC-82: 相关前端测试、浏览器 E2E、JS 语法、文档检查与 EPE 门禁通过。—
+  验证：下方 Verification 表。

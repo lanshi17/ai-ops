@@ -2889,6 +2889,27 @@
   // ---------------------------------------------------------------- machine detail
 
   var MACHINE_DETAIL_SECTIONS = ["overview", "scripts", "runtime", "secrets", "notes", "history", "resources", "actions"];
+  var MACHINE_SECTION_FILTERS = [
+    { query: "scripts_status", id: "machine-filter-status" },
+    { query: "scripts_category", id: "machine-filter-category" },
+    { query: "scripts_q", id: "machine-filter-q" }
+  ];
+  var MACHINE_SECTION_PAGERS = [
+    { query: "scripts_offset", pager: "machineScripts", limit: 25 },
+    { query: "runtime_offset", pager: "machineRuntime", limit: 20 },
+    { query: "secrets_offset", pager: "machineSecret", limit: 20 },
+    { query: "secret_unreadable_offset", pager: "machineSecretUnreadable", limit: 20 },
+    { query: "notes_offset", pager: "machineUnreadable", limit: 20 },
+    { query: "duplicates_offset", pager: "machineDuplicateGroups", limit: 20 },
+    { query: "history_offset", pager: "machineHistory", limit: 20 },
+    { query: "resources_offset", pager: "machineResources", limit: 20 },
+    { query: "actions_offset", pager: "machineActions", limit: 20 }
+  ];
+  var MACHINE_SECTION_QUERY_KEYS = MACHINE_SECTION_FILTERS.map(function (pair) {
+    return pair.query;
+  }).concat(MACHINE_SECTION_PAGERS.map(function (pair) {
+    return pair.query;
+  }));
 
   function machineLocationFromLocation() {
     var match = window.location.pathname.match(/\/dashboard\/machines\/([^/]+)(?:\/([^/]+))?\/?$/);
@@ -2914,13 +2935,68 @@
     return "";
   }
 
+  function machineSectionOffsetParam(value) {
+    var number = parseInt(value || "0", 10);
+    return Number.isFinite(number) && number > 0 ? number : 0;
+  }
+
+  function machineSectionQueryValues() {
+    var values = {};
+    MACHINE_SECTION_FILTERS.forEach(function (pair) {
+      var node = byId(pair.id);
+      if (!node) return;
+      var value = trimmedValueOf(node);
+      if (value) values[pair.query] = value;
+    });
+    MACHINE_SECTION_PAGERS.forEach(function (pair) {
+      var pager = state.pagers[pair.pager];
+      var offset = pager ? Number(pager.offset || 0) : 0;
+      if (offset > 0) values[pair.query] = String(offset);
+    });
+    return values;
+  }
+
+  function restoreMachineSectionStateFromLocation() {
+    var params = new URLSearchParams(window.location.search);
+    MACHINE_SECTION_FILTERS.forEach(function (pair) {
+      var node = byId(pair.id);
+      if (node) node.value = params.get(pair.query) || "";
+    });
+    MACHINE_SECTION_PAGERS.forEach(function (pair) {
+      pagerFor(pair.pager, pair.limit).offset = machineSectionOffsetParam(params.get(pair.query));
+    });
+  }
+
+  function machineDetailQueryParams() {
+    var params = new URLSearchParams(window.location.search);
+    params.delete("_scroll");
+    MACHINE_SECTION_QUERY_KEYS.forEach(function (key) {
+      params.delete(key);
+    });
+    if (state.machineListFrom) params.set("from", state.machineListFrom);
+    else params.delete("from");
+    var values = machineSectionQueryValues();
+    Object.keys(values).forEach(function (key) {
+      params.set(key, values[key]);
+    });
+    return params;
+  }
+
+  function syncMachineDetailUrl() {
+    if (PAGE !== "machine" || !state.machineId) return;
+    var query = machineDetailQueryParams().toString();
+    var next = window.location.pathname + (query ? "?" + query : "");
+    if (next !== currentPageLocation()) {
+      replaceHistoryUrl(next, { path: next });
+    }
+    configureMachineSectionNav();
+  }
+
   function machineSectionHref(section) {
     var base = "/dashboard/machines/" + encodeURIComponent(state.machineId || "");
     var href = section === "overview" ? base : base + "/" + section;
-    if (state.machineListFrom) {
-      href += "?from=" + encodeURIComponent(state.machineListFrom);
-    }
-    return href;
+    var query = machineDetailQueryParams().toString();
+    return href + (query ? "?" + query : "");
   }
 
   function configureMachineSectionNav() {
@@ -3263,6 +3339,7 @@
       pager.total = Number(data.total || 0);
       renderMachineRuntime(data);
       renderPager("machine-runtime-pagination", pager, loadMachineRuntimeFindings);
+      syncMachineDetailUrl();
     }).catch(function (error) {
       clearChildren(byId("machine-runtime-findings"));
       byId("machine-runtime-total").textContent = "Runtime 加载失败: " + error.message;
@@ -3314,6 +3391,7 @@
       pager.total = Number(data.total || 0);
       renderMachineSecrets(data);
       renderPager("machine-secret-pagination", pager, loadMachineSecrets);
+      syncMachineDetailUrl();
     }).catch(function (error) {
       clearChildren(byId("machine-secret-findings"));
       byId("machine-secret-total").textContent = "凭据扫描加载失败: " + error.message;
@@ -3354,6 +3432,7 @@
       pager.total = Number(data.total || 0);
       renderMachineSecretUnreadable(data);
       renderPager("machine-secret-unreadable-pagination", pager, loadMachineSecretUnreadable);
+      syncMachineDetailUrl();
     }).catch(function (error) {
       clearChildren(byId("machine-secret-unreadable-rows"));
       byId("machine-secret-unreadable-total").textContent = "扫描不可读加载失败: " + error.message;
@@ -3400,6 +3479,7 @@
       pager.total = Number(data.total || 0);
       renderMachineUnreadable(data);
       renderPager("machine-unreadable-pagination", pager, loadMachineUnreadable);
+      syncMachineDetailUrl();
     }).catch(function (error) {
       clearChildren(byId("machine-unreadable-rows"));
       byId("machine-unreadable-total").textContent = "不可读文件加载失败: " + error.message;
@@ -3460,6 +3540,7 @@
       pager.total = Number(data.total || 0);
       renderMachineDuplicateGroups(data);
       renderPager("machine-duplicate-groups-pagination", pager, loadMachineDuplicateGroups);
+      syncMachineDetailUrl();
     }).catch(function (error) {
       clearChildren(byId("machine-duplicate-groups-rows"));
       byId("machine-duplicate-groups-total").textContent = "重复组加载失败: " + error.message;
@@ -3643,6 +3724,7 @@
       renderPager("machine-history-pagination", pager, function () {
         loadMachineHistory(machineId);
       });
+      syncMachineDetailUrl();
     }).catch(function (error) {
       clearChildren(byId("machine-history-rows"));
       byId("machine-history-total").textContent = "盘点历史加载失败: " + error.message;
@@ -3867,6 +3949,7 @@
       renderPager("machine-action-pagination", pager, function () {
         loadMachineActions(machineId);
       });
+      syncMachineDetailUrl();
     }).catch(function (error) {
       pager.total = 0;
       renderPager("machine-action-pagination", pager, function () {
@@ -4032,6 +4115,7 @@
       renderPager("machine-resource-history-pagination", pager, function () {
         loadMachineResources(machineId);
       });
+      syncMachineDetailUrl();
       setMessage(
         data.available ? "资源已更新 · " + formatTime(data.latest && data.latest.collected_at) : "暂无资源采集数据",
         "machine-resource-message"
@@ -4051,6 +4135,7 @@
       pager.total = Number(data.total || 0);
       renderMachineScripts(data);
       renderPager("machine-script-pagination", pager, loadMachineScripts);
+      syncMachineDetailUrl();
     }).catch(function (error) {
       clearChildren(byId("machine-script-rows"));
       byId("machine-script-total").textContent = "脚本加载失败: " + error.message;
@@ -4098,6 +4183,7 @@
     state.machineId = location.machineId;
     state.machineSection = location.section;
     state.machineListFrom = machineListContextFromLocation();
+    restoreMachineSectionStateFromLocation();
     var backLink = document.querySelector(
       'nav.page-toolbar a.back-link[href^="/dashboard/machines/list/"]'
     );
@@ -4124,6 +4210,7 @@
     }
     configureMachineSectionNav();
     applyMachineSection();
+    syncMachineDetailUrl();
     window.AIOPS_PAGE_REFRESH = loadMachinePage;
     return loadMachinePage();
   }
