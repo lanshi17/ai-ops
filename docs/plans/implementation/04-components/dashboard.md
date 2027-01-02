@@ -65,6 +65,19 @@ Dashboard 只做 Incident 列表和详情、状态时间线、审批状态、AI 
   策略类别/路径关键字与 scripts/runtime/secrets/notes/history/resources/
   actions 分区/子列表分页 offset 在刷新、返回与分区切换后恢复；分区导航
   href 携带当前筛选、分页和 `from` 列表上下文，继续不使用浏览器存储。
+- TASK-059 增量：修复 Incident 列表 `machine_id` 筛选在刷新/返回后丢失；
+  机器中心快捷搜索与“仅看需关注”写入 URL 并在详情返回后保持；Incident 权限
+  请求分页 `permission_offset` 与每日攻击统计分页 `attack_offset` 写入 URL
+  并恢复；同页刷新保留审批历史展开状态、dsh-pi 权限模式未提交选择和用户管理
+  行内未保存草稿；修复数据面板 Agent 表横向滚动、健康横幅错误/趋势空状态、
+  登录标题样式、扫描不可读文件空列、时间线高亮、Incident 加载失败占位、审计
+  加载/错误占位与网络安全子页错误提示等渲染问题。
+- TASK-060 增量：数据面板机器表、网络事件/每日攻击统计/暴露发现/暴露面机器
+  链接、网络事件 Incident 链接与 Incident 详情机器链接携带 `from` 返回上下文，
+  返回来源页面时恢复筛选/分页/滚动并显示“返回上一页”等正确文案；机器详情
+  历史分区 `diff_snapshot` 与网络安全暴露面 `drift_machine`/`detail_machine`
+  写入 URL query 并在刷新/返回时恢复，竞态请求丢弃旧响应；恢复滚动后清理
+  `_scroll` query 并保留其他 query；继续不使用 `localStorage`/`sessionStorage`。
 
 ## 门禁
 

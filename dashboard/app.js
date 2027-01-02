@@ -24,14 +24,21 @@
     currentEvents: [],
     currentApprovals: [],
     guidanceSubmitting: false,
+    approvalHistoryOpen: false,
+    permissionModeDirty: false,
+    permissionModeDraft: "",
     machineSection: "overview",
     machineListFrom: "",
+    machineDiffSnapshot: "",
     incidentListFrom: "",
     pendingScrollRestore: null,
+    userDrafts: {},
     networkEvents: [],
     networkBlocks: [],
     networkFindings: [],
     networkExposure: [],
+    networkDriftMachine: "",
+    networkExposureDetailMachine: "",
     networkOverview: null,
     pagers: {}
   };
@@ -679,6 +686,33 @@
     return window.location.pathname + window.location.search;
   }
 
+  function currentScrollY() {
+    return Math.round(window.scrollY || window.pageYOffset || 0);
+  }
+
+  function normalizedPath(pathname) {
+    var value = String(pathname || "/");
+    if (value.length > 1) value = value.replace(/\/+$/, "");
+    return value || "/";
+  }
+
+  function referrerUrl() {
+    if (!document.referrer) return null;
+    try {
+      var url = new URL(document.referrer);
+      return url.origin === window.location.origin ? url : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function validDashboardFrom(from) {
+    return typeof from === "string" &&
+      from.indexOf("/dashboard/") === 0 &&
+      from.indexOf("//") !== 0 &&
+      from.indexOf("\\") < 0;
+  }
+
   function mergeHistoryState(patch) {
     var current = window.history && window.history.state && typeof window.history.state === "object"
       ? window.history.state
@@ -701,7 +735,7 @@
   function saveScrollMemory() {
     updateHistoryState({
       path: currentPageLocation(),
-      scrollY: Math.round(window.scrollY || window.pageYOffset || 0)
+      scrollY: currentScrollY()
     });
   }
 
@@ -728,7 +762,15 @@
     state.pendingScrollRestore = null;
     window.requestAnimationFrame(function () {
       window.scrollTo(0, target);
-      updateHistoryState({ path: currentPageLocation(), scrollY: target });
+      var params = new URLSearchParams(window.location.search);
+      if (params.has("_scroll")) {
+        params.delete("_scroll");
+        var query = params.toString();
+        var next = window.location.pathname + (query ? "?" + query : "");
+        replaceHistoryUrl(next, { path: next, scrollY: target });
+      } else {
+        updateHistoryState({ path: currentPageLocation(), scrollY: target });
+      }
     });
   }
 
@@ -754,7 +796,8 @@
     });
     var query = params.toString();
     var next = window.location.pathname + (query ? "?" + query : "");
-    replaceHistoryUrl(next, { path: next });
+    if (next === currentPageLocation()) return;
+    replaceHistoryUrl(next, { path: next, scrollY: currentScrollY() });
   }
 
   function queryText(name) {
@@ -776,9 +819,17 @@
     params.set(
       "from",
       listUrl + listSeparator + "_scroll=" +
-        encodeURIComponent(String(Math.round(window.scrollY || window.pageYOffset || 0)))
+        encodeURIComponent(String(currentScrollY()))
     );
     return href.slice(0, separator) + "?" + params.toString();
+  }
+
+  function detailHrefWithContext(href) {
+    var separator = href.indexOf("?");
+    var base = separator >= 0 ? href.slice(0, separator) : href;
+    var params = new URLSearchParams(separator >= 0 ? href.slice(separator + 1) : "");
+    params.set("from", currentPageLocation());
+    return base + "?" + params.toString();
   }
 
   function navigateToDetail(href) {
@@ -798,9 +849,15 @@
   }
 
   function bindBackLinkMemory(backLink, targetPathPrefix) {
-    if (!backLink || !document.referrer) return;
-    var prefix = window.location.origin + targetPathPrefix;
-    if (document.referrer.indexOf(prefix) !== 0) return;
+    if (!backLink) return;
+    var referrer = referrerUrl();
+    if (!referrer) return;
+    var prefixes = Array.isArray(targetPathPrefix) ? targetPathPrefix : [targetPathPrefix];
+    var pathname = normalizedPath(referrer.pathname);
+    var matched = prefixes.some(function (prefix) {
+      return pathname === normalizedPath(prefix);
+    });
+    if (!matched) return;
     backLink.addEventListener("click", function (event) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
         return;
@@ -1218,6 +1275,32 @@
     return String(node.value || "").trim();
   }
 
+  function setSelectValue(select, value) {
+    if (!select) return;
+    var next = value === null || value === undefined ? "" : String(value);
+    if (next) {
+      var exists = false;
+      for (var index = 0; index < select.options.length; index += 1) {
+        if (select.options[index].value === next) {
+          exists = true;
+          break;
+        }
+      }
+      if (!exists) {
+        var option = element("option", next);
+        option.value = next;
+        select.appendChild(option);
+      }
+    }
+    select.value = next;
+  }
+
+  function setControlValue(node, value) {
+    if (!node) return;
+    if (node.tagName === "SELECT") setSelectValue(node, value);
+    else node.value = value === null || value === undefined ? "" : String(value);
+  }
+
   function incidentListFiltersActive() {
     return Object.keys(incidentListFilterValues()).length > 0;
   }
@@ -1234,7 +1317,7 @@
     ];
     mapping.forEach(function (pair) {
       var node = byId(pair[1]);
-      if (node) node.value = queryText(pair[0]);
+      if (node) setControlValue(node, queryText(pair[0]));
     });
     state.offset = queryOffset("offset");
   }
@@ -1282,9 +1365,7 @@
       option.value = machine.machine_id;
       select.appendChild(option);
     });
-    if (current && state.machines.some(function (item) { return item.machine_id === current; })) {
-      select.value = current;
-    }
+    setSelectValue(select, current);
   }
 
   function loadMachineFilterOptions() {
@@ -1465,14 +1546,7 @@
 
   function incidentListContextFromLocation() {
     var from = queryText("from");
-    if (
-      from.indexOf("/dashboard/incidents/list/") === 0 &&
-      from.indexOf("//") !== 0 &&
-      from.indexOf("\\") < 0
-    ) {
-      return from;
-    }
-    return "";
+    return validDashboardFrom(from) ? from : "";
   }
 
   function focusGuidanceInput() {
@@ -1544,7 +1618,11 @@
     clearChildren(container);
     if (incident.machine_id) {
       var machineLink = element("a", "查看机器详情", "button-link");
-      machineLink.href = "/dashboard/machines/" + encodeURIComponent(incident.machine_id);
+      var machineHref = detailHrefWithContext(
+        "/dashboard/machines/" + encodeURIComponent(incident.machine_id)
+      );
+      machineLink.href = machineHref;
+      bindDetailNavigation(machineLink, machineHref);
       container.appendChild(machineLink);
     }
     if (!incidentMutable(incident)) {
@@ -1656,6 +1734,7 @@
     if (historical.length > 0) {
       var history = element("details", undefined, "approval-history");
       history.id = "approval-history";
+      history.open = Boolean(state.approvalHistoryOpen);
       var toggle = element("summary", "历史审批（" + historical.length + " 条）", "approval-history-toggle");
       toggle.id = "approval-history-toggle";
       history.appendChild(toggle);
@@ -1666,6 +1745,9 @@
       });
       history.appendChild(historyList);
       container.appendChild(history);
+      history.addEventListener("toggle", function () {
+        state.approvalHistoryOpen = history.open;
+      });
     }
   }
 
@@ -1676,15 +1758,22 @@
     if (!select) return;
     var mode = incident.dsh_pi_permission_mode || "workspace-write";
     if (!DSH_PI_PERMISSION_LABELS[mode]) mode = "workspace-write";
-    select.value = mode;
+    var draftMode = state.permissionModeDirty && DSH_PI_PERMISSION_LABELS[state.permissionModeDraft]
+      ? state.permissionModeDraft
+      : mode;
+    select.value = draftMode;
     var mutable = incidentMutable(incident);
     select.disabled = !mutable;
     if (button) button.disabled = !mutable;
     if (hint) {
-      hint.textContent = mutable
+      var baseHint = mutable
         ? "当前：" + (DSH_PI_PERMISSION_LABELS[mode] || mode) +
           "。切换后对下一次 dsh-pi 诊断生效；workspace-write/read-only 下的权限请求可在下方批准一次或拒绝。"
         : "Incident 已处于终态，不能切换 dsh-pi 权限模式。";
+      if (mutable && state.permissionModeDirty) {
+        baseHint += " 已选择 " + (DSH_PI_PERMISSION_LABELS[draftMode] || draftMode) + "，尚未切换。";
+      }
+      hint.textContent = baseHint;
     }
   }
 
@@ -1765,6 +1854,7 @@
       "&offset=" + encodeURIComponent(String(pager.offset))
     ).then(function (data) {
       renderDshPiPermissions(data);
+      syncIncidentDetailUrl();
     }).catch(function (error) {
       var container = byId("dsh-pi-permissions");
       if (container) {
@@ -1787,6 +1877,8 @@
       "/api/v1/incidents/" + encodeURIComponent(state.incidentId) + "/dsh-pi/permission-mode",
       { method: "PATCH", body: { permission_mode: select.value } }
     ).then(function () {
+      state.permissionModeDirty = false;
+      state.permissionModeDraft = "";
       return loadIncidentPage().then(function () {
         setNodeMessage(
           byId("dsh-pi-permission-message"),
@@ -2144,6 +2236,20 @@
     }
   }
 
+  function syncIncidentDetailUrl() {
+    if (PAGE !== "incident" || !state.incidentId) return;
+    var params = new URLSearchParams(window.location.search);
+    params.delete("_scroll");
+    params.delete("permission_offset");
+    var offset = pagerFor("dshPiPermissions", 20).offset;
+    if (offset > 0) params.set("permission_offset", String(offset));
+    var query = params.toString();
+    var next = window.location.pathname + (query ? "?" + query : "");
+    if (next !== currentPageLocation()) {
+      replaceHistoryUrl(next, { path: next, scrollY: currentScrollY() });
+    }
+  }
+
   function loadIncidentPage() {
     var incidentId = state.incidentId;
     if (!incidentId) {
@@ -2170,8 +2276,15 @@
         results[3].items || [],
         results[4] || { items: [], total: 0 }
       );
+      syncIncidentDetailUrl();
       setNodeMessage(byId("detail-message"), "");
     }).catch(function (error) {
+      var nextStepStatus = byId("detail-next-step-status");
+      if (nextStepStatus) nextStepStatus.textContent = "加载失败";
+      var nextStepText = byId("detail-next-step-text");
+      if (nextStepText) nextStepText.textContent = "读取 Incident 详情失败: " + error.message;
+      var diagnosisSummary = byId("detail-diagnosis-summary");
+      if (diagnosisSummary) diagnosisSummary.textContent = "";
       setMessage("读取 Incident 详情失败: " + error.message, "detail-message");
     });
   }
@@ -2339,10 +2452,13 @@
   function initIncidentPage() {
     state.incidentId = incidentIdFromLocation();
     state.incidentListFrom = incidentListContextFromLocation();
+    pagerFor("dshPiPermissions", 20).offset = queryOffset("permission_offset");
     var backLink = document.querySelector("nav.page-toolbar a.back-link");
     if (backLink && state.incidentListFrom) {
       backLink.href = state.incidentListFrom;
-      backLink.textContent = "← 返回故障事件列表";
+      backLink.textContent = state.incidentListFrom.indexOf("/dashboard/incidents/list/") === 0
+        ? "← 返回故障事件列表"
+        : "← 返回上一页";
     } else {
       bindBackLinkMemory(backLink, "/dashboard/incidents/list/");
     }
@@ -2352,6 +2468,14 @@
     var permissionModeForm = byId("dsh-pi-permission-mode-form");
     if (permissionModeForm) {
       permissionModeForm.addEventListener("submit", submitDshPiPermissionMode);
+    }
+    var permissionModeSelect = byId("dsh-pi-permission-mode");
+    if (permissionModeSelect) {
+      permissionModeSelect.addEventListener("change", function () {
+        var serverMode = (state.currentIncident && state.currentIncident.dsh_pi_permission_mode) || "workspace-write";
+        state.permissionModeDraft = permissionModeSelect.value;
+        state.permissionModeDirty = permissionModeSelect.value !== serverMode;
+      });
     }
     var guidanceJump = byId("next-step-guidance-button");
     if (guidanceJump) guidanceJump.addEventListener("click", focusGuidanceInput);
@@ -2444,6 +2568,26 @@
     return haystack.indexOf(query) >= 0;
   }
 
+  function restoreMachinesEntryStateFromLocation() {
+    var search = byId("machines-quick-search");
+    if (search) search.value = queryText("q");
+    var attention = byId("machines-quick-attention-only");
+    if (attention) attention.checked = queryText("attention") === "1";
+  }
+
+  function syncMachinesEntryUrl() {
+    if (PAGE !== "machines") return;
+    var values = {};
+    var search = byId("machines-quick-search");
+    if (search) {
+      var query = trimmedValueOf(search);
+      if (query) values.q = query;
+    }
+    var attention = byId("machines-quick-attention-only");
+    if (attention && attention.checked) values.attention = "1";
+    syncQueryState(values);
+  }
+
   function renderMachinesQuickList() {
     var container = byId("machines-quick-list");
     if (!container) return;
@@ -2457,6 +2601,7 @@
     var attentionOnly = Boolean(attentionNode && attentionNode.checked);
     var filtersActive = Boolean(query || attentionOnly);
     if (clearButton) clearButton.classList.toggle("hidden", !filtersActive);
+    syncMachinesEntryUrl();
     if (!total) {
       var empty = element("div", undefined, "machine-quick-empty");
       empty.appendChild(element(
@@ -2864,6 +3009,7 @@
   }
 
   function initMachinesEntryPage() {
+    restoreMachinesEntryStateFromLocation();
     var refresh = byId("refresh-machines-summary");
     var search = byId("machines-quick-search");
     var attentionOnly = byId("machines-quick-attention-only");
@@ -2909,7 +3055,8 @@
     return pair.query;
   }).concat(MACHINE_SECTION_PAGERS.map(function (pair) {
     return pair.query;
-  }));
+  })).concat(["diff_snapshot"]);
+  var machineDiffRequestSeq = 0;
 
   function machineLocationFromLocation() {
     var match = window.location.pathname.match(/\/dashboard\/machines\/([^/]+)(?:\/([^/]+))?\/?$/);
@@ -2925,14 +3072,7 @@
 
   function machineListContextFromLocation() {
     var from = new URLSearchParams(window.location.search).get("from") || "";
-    if (
-      from.indexOf("/dashboard/machines/list/") === 0 &&
-      from.indexOf("//") !== 0 &&
-      from.indexOf("\\") < 0
-    ) {
-      return from;
-    }
-    return "";
+    return validDashboardFrom(from) ? from : "";
   }
 
   function machineSectionOffsetParam(value) {
@@ -2940,7 +3080,8 @@
     return Number.isFinite(number) && number > 0 ? number : 0;
   }
 
-  function machineSectionQueryValues() {
+  function machineSectionQueryValues(section) {
+    var targetSection = section || state.machineSection;
     var values = {};
     MACHINE_SECTION_FILTERS.forEach(function (pair) {
       var node = byId(pair.id);
@@ -2953,6 +3094,9 @@
       var offset = pager ? Number(pager.offset || 0) : 0;
       if (offset > 0) values[pair.query] = String(offset);
     });
+    if (targetSection === "history" && state.machineDiffSnapshot) {
+      values.diff_snapshot = state.machineDiffSnapshot;
+    }
     return values;
   }
 
@@ -2965,9 +3109,10 @@
     MACHINE_SECTION_PAGERS.forEach(function (pair) {
       pagerFor(pair.pager, pair.limit).offset = machineSectionOffsetParam(params.get(pair.query));
     });
+    state.machineDiffSnapshot = params.get("diff_snapshot") || "";
   }
 
-  function machineDetailQueryParams() {
+  function machineDetailQueryParams(section) {
     var params = new URLSearchParams(window.location.search);
     params.delete("_scroll");
     MACHINE_SECTION_QUERY_KEYS.forEach(function (key) {
@@ -2975,7 +3120,7 @@
     });
     if (state.machineListFrom) params.set("from", state.machineListFrom);
     else params.delete("from");
-    var values = machineSectionQueryValues();
+    var values = machineSectionQueryValues(section);
     Object.keys(values).forEach(function (key) {
       params.set(key, values[key]);
     });
@@ -2987,7 +3132,7 @@
     var query = machineDetailQueryParams().toString();
     var next = window.location.pathname + (query ? "?" + query : "");
     if (next !== currentPageLocation()) {
-      replaceHistoryUrl(next, { path: next });
+      replaceHistoryUrl(next, { path: next, scrollY: currentScrollY() });
     }
     configureMachineSectionNav();
   }
@@ -2995,7 +3140,7 @@
   function machineSectionHref(section) {
     var base = "/dashboard/machines/" + encodeURIComponent(state.machineId || "");
     var href = section === "overview" ? base : base + "/" + section;
-    var query = machineDetailQueryParams().toString();
+    var query = machineDetailQueryParams(section).toString();
     return href + (query ? "?" + query : "");
   }
 
@@ -3130,6 +3275,7 @@
   function renderMachineAttention(machine) {
     var container = byId("machine-attention-summary");
     if (!container) return;
+    container.classList.remove("hidden");
     clearChildren(container);
     var reasons = machineAttentionReasons(machine);
     if (!reasons.length) {
@@ -3407,7 +3553,7 @@
     if (items.length === 0) {
       var emptyRow = element("tr");
       var emptyCell = element("td", "无扫描不可读文件", "empty-cell");
-      emptyCell.colSpan = 3;
+      emptyCell.colSpan = 2;
       emptyRow.appendChild(emptyCell);
       tbody.appendChild(emptyRow);
       return;
@@ -3416,7 +3562,6 @@
       var row = element("tr");
       row.appendChild(element("td", stringValue(item.path), "cell-path"));
       row.appendChild(element("td", stringValue(item.error_type || item.error), "cell-muted"));
-      row.appendChild(element("td", stringValue(item.reason || item.message || item.error), "cell-muted"));
       tbody.appendChild(row);
     });
   }
@@ -3725,6 +3870,13 @@
         loadMachineHistory(machineId);
       });
       syncMachineDetailUrl();
+      if (state.machineDiffSnapshot) {
+        var restoredSnapshot = parseInt(state.machineDiffSnapshot, 10);
+        if (Number.isFinite(restoredSnapshot) && restoredSnapshot > 0) {
+          return loadMachineDiff(machineId, restoredSnapshot);
+        }
+      }
+      return null;
     }).catch(function (error) {
       clearChildren(byId("machine-history-rows"));
       byId("machine-history-total").textContent = "盘点历史加载失败: " + error.message;
@@ -3736,13 +3888,18 @@
       setMachineDiffMessage("差异加载失败: invalid snapshot id");
       return Promise.resolve();
     }
+    state.machineDiffSnapshot = String(toSnapshotId);
+    syncMachineDetailUrl();
+    var requestSeq = ++machineDiffRequestSeq;
     setMachineDiffMessage("正在加载快照差异...");
     return apiRequest(
       "/api/v1/machines/" + encodeURIComponent(machineId) +
       "/inventory/diff?to_snapshot_id=" + encodeURIComponent(String(toSnapshotId))
     ).then(function (data) {
+      if (requestSeq !== machineDiffRequestSeq) return;
       renderMachineDiff(data);
     }).catch(function (error) {
+      if (requestSeq !== machineDiffRequestSeq) return;
       setMachineDiffMessage("差异加载失败: " + error.message);
     });
   }
@@ -4174,6 +4331,13 @@
       }
       return loadMachineSection(machineId, state.machineSection);
     }).catch(function (error) {
+      var caption = byId("machine-detail-caption");
+      if (caption) caption.textContent = "机器信息读取失败";
+      var attention = byId("machine-attention-summary");
+      if (attention) {
+        clearChildren(attention);
+        attention.className = "machine-attention hidden";
+      }
       setMessage("读取机器详情失败: " + error.message, "machine-message");
     });
   }
@@ -4187,10 +4351,35 @@
     var backLink = document.querySelector(
       'nav.page-toolbar a.back-link[href^="/dashboard/machines/list/"]'
     );
+    var referrer = referrerUrl();
+    var entryReferrer = referrer && normalizedPath(referrer.pathname) === normalizedPath("/dashboard/machines/")
+      ? referrer
+      : null;
+    var overviewLink = document.querySelector(
+      'nav.page-toolbar a.back-link[href="/dashboard/machines/"]'
+    );
     if (backLink && state.machineListFrom) {
       backLink.href = state.machineListFrom;
+      if (state.machineListFrom.indexOf("/dashboard/machines/list/") === 0) {
+        backLink.textContent = "← 返回机器列表";
+      } else if (
+        state.machineListFrom === "/dashboard/machines/" ||
+        state.machineListFrom.indexOf("/dashboard/machines/?") === 0
+      ) {
+        backLink.textContent = "← 返回机器中心";
+      } else {
+        backLink.textContent = "← 返回上一页";
+      }
     } else {
-      bindBackLinkMemory(backLink, "/dashboard/machines/list/");
+      if (backLink && entryReferrer) {
+        backLink.href = entryReferrer.pathname + entryReferrer.search;
+        backLink.textContent = "← 返回机器中心";
+      }
+      bindBackLinkMemory(backLink, ["/dashboard/machines/list/", "/dashboard/machines/"]);
+    }
+    if (overviewLink && entryReferrer) {
+      overviewLink.href = entryReferrer.pathname + entryReferrer.search;
+      bindBackLinkMemory(overviewLink, ["/dashboard/machines/"]);
     }
     byId("machine-script-filters").addEventListener("submit", function (event) {
       event.preventDefault();
@@ -4335,6 +4524,10 @@
     if (!container) return;
     clearChildren(container);
     var days = Array.isArray(trend) ? trend : [];
+    if (days.length === 0) {
+      container.appendChild(element("p", "暂无趋势数据", "overview-bar-empty"));
+      return;
+    }
     var maxCount = 1;
     days.forEach(function (day) {
       maxCount = Math.max(maxCount, Number(day.created || 0), Number(day.closed || 0));
@@ -4371,6 +4564,10 @@
     if (!container) return;
     clearChildren(container);
     var days = Array.isArray(entries) ? entries : [];
+    if (days.length === 0) {
+      container.appendChild(element("p", "暂无趋势数据", "overview-bar-empty"));
+      return;
+    }
     var maxCount = 1;
     days.forEach(function (day) {
       maxCount = Math.max(maxCount, Number(day.count || 0));
@@ -4450,8 +4647,13 @@
     }
     items.forEach(function (machine) {
       var row = element("tr");
+      var machineHref = detailHrefWithContext(
+        "/dashboard/machines/" + encodeURIComponent(machine.machine_id || "")
+      );
       var machineCell = element("td", undefined, "cell-id");
-      machineCell.appendChild(rowLink(machine.machine_id || "-", "/dashboard/machines/" + encodeURIComponent(machine.machine_id || "")));
+      var machineLink = rowLink(machine.machine_id || "-", machineHref);
+      bindDetailNavigation(machineLink, machineHref);
+      machineCell.appendChild(machineLink);
       row.appendChild(machineCell);
       row.appendChild(element("td", machine.environment || "-", "cell-muted"));
       var statusCell = element("td");
@@ -4469,8 +4671,9 @@
       row.appendChild(element("td", countParts.length ? countParts.join(" · ") : "-", "cell-muted"));
       var actionCell = element("td", undefined, "cell-actions");
       var detailLink = element("a", "查看详情 →", "table-action-link");
-      detailLink.href = "/dashboard/machines/" + encodeURIComponent(machine.machine_id || "");
+      detailLink.href = machineHref;
       detailLink.setAttribute("aria-label", "查看机器 " + (machine.machine_id || "") + " 详情");
+      bindDetailNavigation(detailLink, machineHref);
       actionCell.appendChild(detailLink);
       row.appendChild(actionCell);
       tbody.appendChild(row);
@@ -4609,6 +4812,14 @@
     return apiRequest("/api/v1/dashboard/overview").then(function (data) {
       renderOverview(data);
     }).catch(function (error) {
+      var banner = byId("overview-health-banner");
+      if (banner) banner.dataset.state = "error";
+      var bannerTitle = byId("overview-health-title");
+      if (bannerTitle) bannerTitle.textContent = "加载失败";
+      var bannerReasons = byId("overview-health-reasons");
+      if (bannerReasons) {
+        bannerReasons.textContent = "数据面板加载失败: " + error.message + "；请点击刷新概览重试。";
+      }
       setMessage("数据面板加载失败: " + error.message, "overview-status-message");
     });
   }
@@ -4646,6 +4857,16 @@
       .filter(function (item) { return item; });
   }
 
+  function rememberUserDraft(user, displayInput, roleSelect, activeInput, scopeInput) {
+    if (!user || !user.user_id) return;
+    state.userDrafts[user.user_id] = {
+      display_name: displayInput.value,
+      role: roleSelect.value,
+      machine_scope: scopeInput.value,
+      active: activeInput.checked
+    };
+  }
+
   function renderUsers() {
     var tbody = byId("user-rows");
     clearChildren(tbody);
@@ -4662,6 +4883,7 @@
       tbody.appendChild(emptyRow);
     }
     state.users.forEach(function (user) {
+      var draft = state.userDrafts[user.user_id] || null;
       var row = element("tr");
       row.dataset.username = user.username;
       row.dataset.userId = user.user_id;
@@ -4673,7 +4895,7 @@
       var displayInput = document.createElement("input");
       displayInput.type = "text";
       displayInput.className = "user-display-name";
-      displayInput.value = user.display_name || "";
+      displayInput.value = draft ? draft.display_name : (user.display_name || "");
       displayInput.maxLength = 256;
       displayCell.appendChild(displayInput);
       row.appendChild(displayCell);
@@ -4685,21 +4907,28 @@
         option.value = role;
         roleSelect.appendChild(option);
       });
-      roleSelect.value = user.role;
+      roleSelect.value = draft ? draft.role : user.role;
       roleCell.appendChild(roleSelect);
       row.appendChild(roleCell);
       var scopeCell = element("td", undefined, "cell-scope");
       var scopeInput = document.createElement("input");
       scopeInput.type = "text";
       scopeInput.className = "user-scope";
-      scopeInput.value = (user.machine_scope || []).join(", ");
+      scopeInput.value = draft ? draft.machine_scope : (user.machine_scope || []).join(", ");
       scopeCell.appendChild(scopeInput);
       row.appendChild(scopeCell);
       var activeCell = element("td", undefined, "cell-active");
       var activeInput = document.createElement("input");
       activeInput.type = "checkbox";
       activeInput.className = "user-active";
-      activeInput.checked = Boolean(user.active);
+      activeInput.checked = draft ? Boolean(draft.active) : Boolean(user.active);
+      var remember = function () {
+        rememberUserDraft(user, displayInput, roleSelect, activeInput, scopeInput);
+      };
+      displayInput.addEventListener("input", remember);
+      roleSelect.addEventListener("change", remember);
+      scopeInput.addEventListener("input", remember);
+      activeInput.addEventListener("change", remember);
       activeCell.appendChild(activeInput);
       row.appendChild(activeCell);
       var actionCell = element("td", undefined, "cell-actions");
@@ -4762,6 +4991,7 @@
         machine_scope: splitCommaList(scopeInput.value)
       }
     }).then(function () {
+      delete state.userDrafts[user.user_id];
       setUserMessage("用户已更新: " + user.username);
       return loadUsers();
     }).catch(function (error) {
@@ -4946,6 +5176,13 @@
     params.set("limit", String(pager.limit));
     params.set("offset", String(pager.offset));
     setMessage("查询中...", "audit-message");
+    var auditTbody = byId("audit-rows");
+    clearChildren(auditTbody);
+    var auditLoadingRow = element("tr");
+    var auditLoadingCell = element("td", "正在查询审计事件…", "empty-cell");
+    auditLoadingCell.colSpan = 6;
+    auditLoadingRow.appendChild(auditLoadingCell);
+    auditTbody.appendChild(auditLoadingRow);
     return apiRequest("/api/v1/audit/events?" + params.toString()).then(function (data) {
       var tbody = byId("audit-rows");
       clearChildren(tbody);
@@ -4973,6 +5210,16 @@
       renderPager("audit-pagination", pager, loadAudit);
       setMessage("共 " + pager.total + " 条审计事件", "audit-message");
     }).catch(function (error) {
+      clearChildren(auditTbody);
+      var auditErrorRow = element("tr");
+      var auditErrorCell = element(
+        "td",
+        "审计查询失败: " + error.message + "，请调整筛选或重试",
+        "empty-cell"
+      );
+      auditErrorCell.colSpan = 6;
+      auditErrorRow.appendChild(auditErrorCell);
+      auditTbody.appendChild(auditErrorRow);
       setMessage("审计查询失败: " + error.message, "audit-message");
     });
   }
@@ -5035,6 +5282,8 @@
   // ---------------------------------------------------------------- network security
 
   var networkLoadErrors = [];
+  var networkDriftRequestSeq = 0;
+  var networkExposureDetailRequestSeq = 0;
 
   function setNetworkMessage(message) {
     setNodeMessage(byId("network-security-message"), message);
@@ -5048,6 +5297,24 @@
   function pushNetworkError(prefix, error) {
     networkLoadErrors.push(prefix + ": " + error.message);
     setNetworkMessage("部分数据加载失败: " + networkLoadErrors.join("；"));
+  }
+
+  function renderNetworkTableError(tbodyId, totalId, label, error, colSpan) {
+    var tbody = byId(tbodyId);
+    if (tbody) {
+      clearChildren(tbody);
+      var row = element("tr");
+      var cell = element(
+        "td",
+        label + "加载失败: " + error.message + "，请稍后重试",
+        "empty-cell"
+      );
+      cell.colSpan = colSpan;
+      row.appendChild(cell);
+      tbody.appendChild(row);
+    }
+    var total = byId(totalId);
+    if (total) total.textContent = label + "加载失败";
   }
 
   function networkEventFilterValues() {
@@ -5065,12 +5332,15 @@
       if (node) node.value = queryText(name);
     });
     pagerFor("networkEvents", 20).offset = queryOffset();
+    pagerFor("networkAttackDaily", 20).offset = queryOffset("attack_offset");
   }
 
   function syncNetworkEventsUrl() {
     var values = networkEventFilterValues();
     var offset = pagerFor("networkEvents", 20).offset;
     if (offset > 0) values.offset = String(offset);
+    var attackOffset = pagerFor("networkAttackDaily", 20).offset;
+    if (attackOffset > 0) values.attack_offset = String(attackOffset);
     syncQueryState(values);
   }
 
@@ -5080,6 +5350,8 @@
     if (node) node.value = severity;
     pagerFor("networkFindings", 20).offset = queryOffset();
     pagerFor("networkExposure", 20).offset = queryOffset("exposure_offset");
+    state.networkDriftMachine = queryText("drift_machine");
+    state.networkExposureDetailMachine = queryText("detail_machine");
   }
 
   function syncNetworkExposureUrl() {
@@ -5090,6 +5362,10 @@
     var exposureOffset = pagerFor("networkExposure", 20).offset;
     if (findingOffset > 0) values.offset = String(findingOffset);
     if (exposureOffset > 0) values.exposure_offset = String(exposureOffset);
+    if (state.networkDriftMachine) values.drift_machine = state.networkDriftMachine;
+    if (state.networkExposureDetailMachine) {
+      values.detail_machine = state.networkExposureDetailMachine;
+    }
     syncQueryState(values);
   }
 
@@ -5238,14 +5514,24 @@
       row.appendChild(element("td", stringValue(event.occurrences), "cell-num"));
       var machineCell = element("td");
       if (event.machine_id) {
-        machineCell.appendChild(rowLink(event.machine_id, "/dashboard/machines/" + encodeURIComponent(event.machine_id)));
+        var machineHref = detailHrefWithContext(
+          "/dashboard/machines/" + encodeURIComponent(event.machine_id)
+        );
+        var machineLink = rowLink(event.machine_id, machineHref);
+        bindDetailNavigation(machineLink, machineHref);
+        machineCell.appendChild(machineLink);
       } else {
         machineCell.textContent = "-";
       }
       row.appendChild(machineCell);
       var incidentCell = element("td");
       if (event.incident_id) {
-        incidentCell.appendChild(rowLink(event.incident_id, "/dashboard/incidents/" + encodeURIComponent(event.incident_id)));
+        var incidentHref = detailHrefWithContext(
+          "/dashboard/incidents/" + encodeURIComponent(event.incident_id)
+        );
+        var incidentLink = rowLink(event.incident_id, incidentHref);
+        bindDetailNavigation(incidentLink, incidentHref);
+        incidentCell.appendChild(incidentLink);
       } else {
         incidentCell.textContent = "-";
       }
@@ -5295,6 +5581,7 @@
       renderNetworkEvents();
       renderPager("network-event-pagination", pager, loadNetworkEvents);
     }).catch(function (error) {
+      renderNetworkTableError("network-event-rows", "network-event-total", "网络攻击事件", error, 11);
       pushNetworkError("网络事件", error);
     });
   }
@@ -5318,7 +5605,12 @@
       var row = element("tr");
       row.appendChild(element("td", item.day || "-", "cell-nowrap"));
       var machineCell = element("td");
-      machineCell.appendChild(rowLink(item.machine_id || "-", "/dashboard/machines/" + encodeURIComponent(item.machine_id || "")));
+      var machineHref = detailHrefWithContext(
+        "/dashboard/machines/" + encodeURIComponent(item.machine_id || "")
+      );
+      var machineLink = rowLink(item.machine_id || "-", machineHref);
+      bindDetailNavigation(machineLink, machineHref);
+      machineCell.appendChild(machineLink);
       row.appendChild(machineCell);
       row.appendChild(element("td", stringValue(item.attempts), "cell-num"));
       row.appendChild(element("td", stringValue(item.blocked), "cell-num"));
@@ -5351,7 +5643,15 @@
       pager.total = Number(data.total || state.networkAttackDaily.length);
       renderNetworkAttackDaily();
       renderPager("network-attack-daily-pagination", pager, loadNetworkAttackDaily);
+      syncNetworkEventsUrl();
     }).catch(function (error) {
+      renderNetworkTableError(
+        "network-attack-daily-rows",
+        "network-attack-daily-total",
+        "每日攻击统计",
+        error,
+        8
+      );
       pushNetworkError("每日攻击统计", error);
     });
   }
@@ -5471,6 +5771,7 @@
       renderNetworkBlocks();
       renderPager("network-block-pagination", pager, loadNetworkBlocks);
     }).catch(function (error) {
+      renderNetworkTableError("network-block-rows", "network-block-total", "预防封禁名单", error, 9);
       pushNetworkError("封禁名单", error);
     });
   }
@@ -5534,7 +5835,12 @@
       row.appendChild(severityCell);
       row.appendChild(element("td", finding.kind || "-", "cell-code"));
       var machineCell = element("td");
-      machineCell.appendChild(rowLink(finding.machine_id || "-", "/dashboard/machines/" + encodeURIComponent(finding.machine_id || "")));
+      var machineHref = detailHrefWithContext(
+        "/dashboard/machines/" + encodeURIComponent(finding.machine_id || "")
+      );
+      var machineLink = rowLink(finding.machine_id || "-", machineHref);
+      bindDetailNavigation(machineLink, machineHref);
+      machineCell.appendChild(machineLink);
       row.appendChild(machineCell);
       row.appendChild(element("td", finding.title || "-", "cell-resource"));
       row.appendChild(element("td", finding.recommendation || "-", "cell-resource"));
@@ -5558,6 +5864,7 @@
       renderNetworkFindings();
       renderPager("network-finding-pagination", pager, loadNetworkFindings);
     }).catch(function (error) {
+      renderNetworkTableError("network-finding-rows", "network-finding-total", "暴露风险发现", error, 6);
       pushNetworkError("暴露发现", error);
     });
   }
@@ -5579,7 +5886,12 @@
       var row = element("tr");
       row.dataset.machineId = item.machine_id;
       var machineCell = element("td");
-      machineCell.appendChild(rowLink(item.machine_id || "-", "/dashboard/machines/" + encodeURIComponent(item.machine_id || "")));
+      var machineHref = detailHrefWithContext(
+        "/dashboard/machines/" + encodeURIComponent(item.machine_id || "")
+      );
+      var machineLink = rowLink(item.machine_id || "-", machineHref);
+      bindDetailNavigation(machineLink, machineHref);
+      machineCell.appendChild(machineLink);
       row.appendChild(machineCell);
       row.appendChild(element("td", item.address || "-", "cell-muted"));
       row.appendChild(element("td", item.available ? formatTime(item.inventory_received_at) : "未上报盘点", "cell-nowrap"));
@@ -5625,15 +5937,21 @@
       renderNetworkExposure();
       renderPager("network-exposure-pagination", pager, loadNetworkExposure);
     }).catch(function (error) {
+      renderNetworkTableError("network-exposure-rows", "network-exposure-total", "机器暴露面", error, 9);
       pushNetworkError("暴露面", error);
     });
   }
 
   function loadNetworkDrift(machineId) {
+    if (!machineId) return Promise.resolve();
+    state.networkDriftMachine = machineId;
+    syncNetworkExposureUrl();
+    var requestSeq = ++networkDriftRequestSeq;
     setNodeMessage(byId("network-drift-message"), "正在加载 " + machineId + " 网络漂移...");
-    apiRequest(
+    return apiRequest(
       "/api/v1/network-security/machines/" + encodeURIComponent(machineId) + "/drift"
     ).then(function (data) {
+      if (requestSeq !== networkDriftRequestSeq) return;
       byId("network-drift").textContent = JSON.stringify(data, null, 2);
       setNodeMessage(
         byId("network-drift-message"),
@@ -5642,22 +5960,29 @@
           : (data.drift ? "检测到网络漂移" : "与上一快照无漂移")
       );
     }).catch(function (error) {
+      if (requestSeq !== networkDriftRequestSeq) return;
       byId("network-drift").textContent = "-";
       setNodeMessage(byId("network-drift-message"), "漂移加载失败: " + error.message);
     });
   }
 
   function loadNetworkExposureDetail(machineId) {
+    if (!machineId) return Promise.resolve();
+    state.networkExposureDetailMachine = machineId;
+    syncNetworkExposureUrl();
+    var requestSeq = ++networkExposureDetailRequestSeq;
     setNodeMessage(byId("network-exposure-detail-message"), "正在加载 " + machineId + " 暴露明细...");
-    apiRequest(
+    return apiRequest(
       "/api/v1/network-security/exposure/" + encodeURIComponent(machineId)
     ).then(function (data) {
+      if (requestSeq !== networkExposureDetailRequestSeq) return;
       byId("network-exposure-detail").textContent = JSON.stringify(data, null, 2);
       setNodeMessage(
         byId("network-exposure-detail-message"),
         data.available ? "暴露明细已加载: " + machineId : "机器尚无盘点数据: " + machineId
       );
     }).catch(function (error) {
+      if (requestSeq !== networkExposureDetailRequestSeq) return;
       byId("network-exposure-detail").textContent = "-";
       setNodeMessage(byId("network-exposure-detail-message"), "暴露明细加载失败: " + error.message);
     });
@@ -5692,14 +6017,15 @@
     }
     var refresh = byId("refresh-network-events");
     var loadEventsPage = function () {
-      return Promise.all([loadNetworkEvents(), loadNetworkAttackDaily()]);
+      networkLoadErrors = [];
+      setNetworkMessage("加载中...");
+      return Promise.all([loadNetworkEvents(), loadNetworkAttackDaily()]).then(function () {
+        if (!networkLoadErrors.length) setNetworkMessage("网络攻击事件已刷新");
+      });
     };
     if (refresh) refresh.addEventListener("click", loadEventsPage);
     window.AIOPS_PAGE_REFRESH = loadEventsPage;
-    networkLoadErrors = [];
-    return loadEventsPage().then(function () {
-      if (!networkLoadErrors.length) setNetworkMessage("网络攻击事件已刷新");
-    });
+    return loadEventsPage();
   }
 
   function initNetworkSecurityBlocklistPage() {
@@ -5707,12 +6033,16 @@
     var form = byId("network-block-form");
     if (form) form.addEventListener("submit", createNetworkBlock);
     var refresh = byId("refresh-network-blocklist");
-    if (refresh) refresh.addEventListener("click", loadNetworkBlocks);
-    window.AIOPS_PAGE_REFRESH = loadNetworkBlocks;
-    networkLoadErrors = [];
-    return loadNetworkBlocks().then(function () {
-      if (!networkLoadErrors.length) setNetworkMessage("预防封禁名单已刷新");
-    });
+    var loadBlocksPage = function () {
+      networkLoadErrors = [];
+      setNetworkMessage("加载中...");
+      return loadNetworkBlocks().then(function () {
+        if (!networkLoadErrors.length) setNetworkMessage("预防封禁名单已刷新");
+      });
+    };
+    if (refresh) refresh.addEventListener("click", loadBlocksPage);
+    window.AIOPS_PAGE_REFRESH = loadBlocksPage;
+    return loadBlocksPage();
   }
 
   function initNetworkSecurityExposurePage() {
@@ -5726,15 +6056,24 @@
       });
     }
     var loadBoth = function () {
-      return Promise.all([loadNetworkFindings(), loadNetworkExposure()]);
+      networkLoadErrors = [];
+      setNetworkMessage("加载中...");
+      return Promise.all([loadNetworkFindings(), loadNetworkExposure()]).then(function () {
+        if (!networkLoadErrors.length) setNetworkMessage("暴露面与风险发现已刷新");
+        var restored = [];
+        if (state.networkDriftMachine) {
+          restored.push(loadNetworkDrift(state.networkDriftMachine));
+        }
+        if (state.networkExposureDetailMachine) {
+          restored.push(loadNetworkExposureDetail(state.networkExposureDetailMachine));
+        }
+        return Promise.all(restored);
+      });
     };
     var refresh = byId("refresh-network-exposure");
     if (refresh) refresh.addEventListener("click", loadBoth);
     window.AIOPS_PAGE_REFRESH = loadBoth;
-    networkLoadErrors = [];
-    return loadBoth().then(function () {
-      if (!networkLoadErrors.length) setNetworkMessage("暴露面与风险发现已刷新");
-    });
+    return loadBoth();
   }
 
   // ---------------------------------------------------------------- boot

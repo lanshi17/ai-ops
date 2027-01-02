@@ -1,0 +1,16 @@
+schema_version: 1
+id: TASK-060
+type: feature
+objective: Dashboard 其他页面跨模块返回与其他钻取记忆态补全
+acceptance:
+- "AC-87 数据面板/网络事件/每日攻击/暴露发现/暴露面/Incident 详情机器链接携带 from 返回上下文，返回来源页面恢复筛选/分页/滚动并显示正确返回文案"
+- "AC-88 机器详情历史 diff_snapshot 与网络安全暴露面 drift_machine/detail_machine 写入 URL query 并在刷新/返回时恢复，竞态请求丢弃旧响应且不使用 localStorage/sessionStorage"
+- "AC-89 恢复滚动后清理 _scroll query 并保留其他 query；相关测试、浏览器 E2E、JS 语法、文档检查与 EPE 门禁通过"
+risk: low
+target_entities:
+- MOD-DASHBOARD
+- COMP-INCIDENT-DASHBOARD
+- TASK-060
+changeset: CHANGE-060
+status: planned
+revision: 1

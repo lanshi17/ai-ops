@@ -843,3 +843,85 @@ Acceptance conditions added:
   — 验证：`tests/test_dashboard_browser.py`、`tests/test_pack_and_dashboard.py`。
 - AC-82: 相关前端测试、浏览器 E2E、JS 语法、文档检查与 EPE 门禁通过。—
   验证：下方 Verification 表。
+
+## Dashboard state memory hardening and rendering consistency (TASK-059)
+
+Design status: reviewed (implemented by explicit owner session request, 2027-01-02).
+Design record: [TASK-059](docs/plans/TASK-059-dashboard-memory-consistency.md)、
+[Dashboard 用户故事](docs/USER_STORIES.md)、
+[COMP-INCIDENT-DASHBOARD](docs/plans/implementation/04-components/dashboard.md)。
+
+- REQ-064 记忆态补强：Incident 列表 `machine_id` 筛选在刷新/返回后保持；机器
+  中心快捷搜索与“仅看需关注”写入 URL query `q`/`attention=1` 并在从详情返回
+  后保持；Incident 详情 dsh-pi 权限请求分页 `permission_offset` 与网络安全
+  事件页每日攻击统计分页 `attack_offset` 写入 URL query 并在刷新/返回后恢复；
+  继续不使用 `localStorage`/`sessionStorage` 或页面 Token 存储。
+- REQ-065 同页刷新记忆态：审批历史展开状态、dsh-pi 权限模式未提交选择与用户
+  管理行内未保存编辑草稿在 SSE/手动刷新后保持，保存成功后清除对应草稿。
+- REQ-066 前端渲染一致性修复：数据面板 Agent 表避免固定最小宽度横向滚动并在
+  移动端允许换行；数据面板加载失败更新健康横幅错误状态；趋势图表空数据渲染
+  全宽占位；登录卡标题样式匹配 `h1`；移除扫描不可读文件不存在的“详情”列；
+  时间线高亮最新事件；Incident 详情加载失败更新下一步占位；审计事件显示
+  加载/错误行；网络安全子页统一刷新错误状态并为空/失败表格渲染错误行；
+  机器详情读取失败更新 caption 并隐藏空关注框。
+
+Contracts added by this task:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 记忆态 query 键 | `/dashboard/incidents/list/?machine_id=&offset=`、`/dashboard/machines/?q=&attention=1`、`/dashboard/incidents/{id}?permission_offset=&from=`、`/dashboard/network-security/events/?severity=&status=&sensor=&offset=&attack_offset=` | 刷新/返回恢复，不使用浏览器持久化存储 |
+| 同页刷新状态 | 审批历史展开、未提交权限模式、用户行内草稿 | SSE/手动刷新保留，保存后清除 |
+
+Acceptance conditions added:
+
+- AC-83: Incident 列表 `machine_id` 筛选、机器中心快捷搜索/仅看需关注、Incident
+  权限请求分页与网络安全每日攻击统计分页在刷新/返回后保持，且不使用
+  `localStorage`/`sessionStorage`。— 验证：`tests/test_dashboard_browser.py`、
+  `tests/test_pack_and_dashboard.py`。
+- AC-84: 同页刷新保留审批历史展开状态、dsh-pi 权限模式未提交选择与用户管理
+  行内未保存草稿，成功保存后清除对应草稿。— 验证：
+  `tests/test_dashboard_browser.py`。
+- AC-85: 修复数据面板表格横向滚动、错误/空状态、登录标题样式、不可读文件
+  空列、时间线高亮、Incident 加载失败占位、审计加载/错误占位与网络安全子页
+  错误状态等渲染问题。— 验证：`tests/test_pack_and_dashboard.py`、
+  `tests/test_dashboard_browser.py`。
+- AC-86: 相关前端/后端测试、浏览器 E2E、JS 语法、文档检查与 EPE 门禁通过。—
+  验证：下方 Verification 表。
+
+## Cross-page Dashboard memory state (TASK-060)
+
+Design status: reviewed (implemented by explicit owner session request, 2027-01-02).
+Design record: [TASK-060](docs/plans/TASK-060-cross-page-memory-state.md)、
+[Dashboard 用户故事](docs/USER_STORIES.md)、
+[COMP-INCIDENT-DASHBOARD](docs/plans/implementation/04-components/dashboard.md)。
+
+- REQ-067 跨模块返回上下文：数据面板机器表、网络事件/每日攻击统计/暴露发现/
+  暴露面机器链接、网络事件 Incident 链接与 Incident 详情机器链接携带来源
+  `from` 上下文（含来源 query 与 `_scroll`）；详情返回链接优先返回来源页面并
+  恢复筛选/分页/滚动，Incident 列表来源仍显示“返回故障事件列表”，其他来源
+  显示“返回上一页”；机器详情从机器列表/机器中心返回保持既有语义。
+- REQ-068 剩余钻取状态记忆：机器详情历史分区所选快照差异写入 URL query
+  `diff_snapshot` 并在刷新/返回时恢复（离开 history 分区时清理 query）；网络
+  安全暴露面页“查看漂移”与“暴露明细”所选机器写入 `drift_machine`/
+  `detail_machine` 并在刷新/返回时恢复面板内容，竞态请求丢弃过期响应；恢复
+  滚动后清理 `_scroll` query 并保留其他 query；继续不使用
+  `localStorage`/`sessionStorage`。
+
+Contracts added by this task:
+
+| Surface | Contract | Notes |
+| --- | --- | --- |
+| 跨模块返回上下文 | 详情 URL `?from=<url-encoded dashboard source URL>`；来源链接携带当前 query | 详情返回页面恢复来源筛选/分页/滚动 |
+| 机器历史差异状态 | `/dashboard/machines/{id}/history?diff_snapshot={snapshotId}` | 刷新/返回恢复所选快照差异 |
+| 网络暴露面钻取状态 | `/dashboard/network-security/exposure/?severity=&offset=&exposure_offset=&drift_machine=&detail_machine=` | 刷新/返回恢复漂移与暴露明细面板 |
+
+Acceptance conditions added:
+
+- AC-87: 跨模块进入机器/Incident 详情携带来源上下文，返回链接恢复来源页面
+  筛选/分页/滚动并显示正确返回文案。— 验证：`tests/test_dashboard_browser.py`、
+  `tests/test_pack_and_dashboard.py`。
+- AC-88: 机器历史快照差异与网络暴露面钻取机器写入 URL query 并在刷新/返回后
+  恢复，竞态响应不覆盖最新选择，不使用 `localStorage`/`sessionStorage`。—
+  验证：`tests/test_dashboard_browser.py`、`tests/test_pack_and_dashboard.py`。
+- AC-89: 恢复滚动后清理 `_scroll` query；相关前端/后端测试、浏览器 E2E、
+  JS 语法、文档检查与 EPE 门禁通过。— 验证：下方 Verification 表。

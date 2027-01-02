@@ -1,0 +1,21 @@
+{
+  "acceptance": [
+    "AC-83 Incident 列表 machine_id 筛选、机器中心快捷搜索/仅看需关注、Incident 权限请求分页与网络安全每日攻击统计分页在刷新/返回后保持，且不使用 localStorage/sessionStorage",
+    "AC-84 同页刷新保留审批历史展开状态、dsh-pi 权限模式未提交选择与用户管理行内未保存草稿，成功保存后清除对应草稿",
+    "AC-85 修复数据面板表格横向滚动、错误/空状态、登录标题样式、不可读文件空列、时间线高亮、Incident 加载失败占位、审计加载/错误占位与网络安全子页错误状态等渲染问题",
+    "AC-86 相关前端/后端测试、浏览器 E2E、JS 语法、文档检查与 EPE 门禁通过"
+  ],
+  "changeset": "CHANGE-059",
+  "id": "TASK-059",
+  "objective": "Dashboard 记忆态补强与前端渲染一致性修复",
+  "revision": 3,
+  "risk": "low",
+  "schema_version": 1,
+  "status": "completed",
+  "target_entities": [
+    "MOD-DASHBOARD",
+    "COMP-INCIDENT-DASHBOARD",
+    "TASK-059"
+  ],
+  "type": "feature"
+}

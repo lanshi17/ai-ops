@@ -1,0 +1,60 @@
+schema_version: 1
+id: CHANGE-059
+task: TASK-059
+owner: dsh-pi
+affected_entities:
+- MOD-DASHBOARD
+- COMP-INCIDENT-DASHBOARD
+- TASK-059
+write_scope:
+- README.md
+- SPEC.md
+- docs/USER_STORIES.md
+- docs/plans/TASK-059-dashboard-memory-consistency.md
+- docs/plans/implementation/04-components/dashboard.md
+- dashboard/app.js
+- dashboard/styles.css
+- dashboard/machine.html
+- dashboard/audit/events/index.html
+- tests/test_pack_and_dashboard.py
+- tests/test_dashboard_browser.py
+- engineering/tasks/TASK-059.yaml
+- engineering/tasks/TASK-059.json
+- engineering/changesets/CHANGE-059.yaml
+- engineering/changesets/CHANGE-059.json
+- engineering/changesets/CHANGE-059.baseline.json
+- engineering/approvals/**
+- engineering/evidence/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- "**/.env"
+- "**/.env.local"
+- "**/.env.*.local"
+- "**/config/channels.yaml"
+- "**/certs/**"
+- "**/nginx/ssl/**"
+- "~/.ssh/**"
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: ADR-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

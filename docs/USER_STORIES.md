@@ -163,6 +163,10 @@
   - 验收：网络安全入口刷新按钮绑定并触发 overview 请求；空数据库的网络安全 overview 返回正常状态而不是 500；CSS 引用变量全部有定义；相关静态与浏览器测试覆盖。
 - **US-E10-10 机器详情分区状态记忆（P0）**：作为值班运维，我想刷新机器详情、切换分区或返回后保留脚本筛选和各分区分页位置，以便继续查看同一批明细。
   - 验收：`scripts` 筛选（状态/策略类别/路径关键字）与 `scripts`、`runtime`、`secrets`、`notes`、`history`、`resources`、`actions` 分区/子列表分页 offset 写入 URL query 并在刷新、返回、切换分区后恢复；清除筛选同步移除 query；不使用 `localStorage`/`sessionStorage`；相关静态与浏览器测试覆盖。
+- **US-E10-11 记忆态补强与渲染一致性（P0）**：作为值班运维，我想筛选、快捷搜索、分页、审批历史展开状态与未保存编辑在刷新/返回后尽量保留，同时页面在错误、空数据和移动端下渲染稳定，以便不重复输入并快速继续处置。
+  - 验收：Incident 列表 `machine_id` 筛选与机器中心快捷搜索/仅看需关注写入 URL 并在刷新/返回后保持；Incident 权限请求与网络安全每日攻击统计分页 offset 写入 URL 并恢复；审批历史展开、未提交 dsh-pi 权限模式与用户行内未保存草稿在同页刷新后保留；数据面板、登录标题、时间线、不可读文件表、审计与网络安全错误状态渲染正确；不使用 `localStorage`/`sessionStorage`；相关静态与浏览器测试覆盖。
+- **US-E10-12 跨模块返回与其他钻取记忆（P0）**：作为值班运维，我想从数据面板、网络安全等页面进入机器或 Incident 详情后返回来源页面仍保留筛选/分页/滚动，并希望机器历史差异和网络暴露漂移/明细面板在刷新或返回后保持所选内容，以便连续排查同一批对象。
+  - 验收：数据面板机器表、网络事件/每日攻击统计/暴露发现/暴露面机器链接、网络事件 Incident 链接与 Incident 详情机器链接携带 `from` 上下文并在返回时恢复来源状态；机器详情历史 `diff_snapshot` 与网络暴露面 `drift_machine`/`detail_machine` 写入 URL 并在刷新/返回后恢复，竞态请求丢弃旧响应；恢复滚动后清理 `_scroll`；不使用 `localStorage`/`sessionStorage`；相关静态与浏览器测试覆盖。
 
 ## 4. 本次交互优化映射
 
@@ -183,6 +187,8 @@
 | US-E10-01 / US-E10-07 / US-E10-08 | 滚动/返回记忆态：history.state 滚动恢复、`_scroll` 上下文回填、列表筛选分页 URL query 化 | `dashboard/app.js`, `tests/test_dashboard_browser.py` |
 | US-E10-09 | 修复网络入口刷新按钮 ID 不匹配、未定义 CSS token 与空库网络安全 overview 状态变量错误 | `dashboard/app.js`, `dashboard/styles.css`, `src/aiops/application/network_security.py`, `tests/test_pack_and_dashboard.py`, `tests/test_network_security.py` |
 | US-E10-10 | 机器详情各分区筛选与分页状态 URL query 化：scripts 筛选/分页与 runtime/secrets/notes/history/resources/actions offset 恢复，分区导航携带状态 | `dashboard/app.js`, `tests/test_dashboard_browser.py`, `tests/test_pack_and_dashboard.py` |
+| US-E10-11 | 记忆态补强：Incident 机器筛选恢复、机器中心快捷搜索 URL 记忆、Incident/网络安全分页 offset、审批历史展开、未提交权限模式与用户行内草稿；修复数据面板/登录/时间线/审计/网络安全等渲染问题 | `dashboard/app.js`, `dashboard/styles.css`, `dashboard/machine.html`, `dashboard/audit/events/index.html`, `tests/test_dashboard_browser.py`, `tests/test_pack_and_dashboard.py` |
+| US-E10-12 | 跨模块返回上下文（数据面板/网络事件/每日攻击/暴露发现/暴露面/Incident 详情机器链接）、机器历史 `diff_snapshot`、网络暴露面 `drift_machine`/`detail_machine` 记忆与 `_scroll` 清理 | `dashboard/app.js`, `tests/test_dashboard_browser.py`, `tests/test_pack_and_dashboard.py` |
 
 ## 5. 后续可迭代项
 
@@ -204,6 +210,24 @@
 - 机器详情 scripts 分区筛选条件写入 URL query 并在刷新/返回后恢复。
 - 机器详情 scripts/runtime/secrets/notes/history/resources/actions 分区/子列表
   分页 offset 写入 URL query，刷新、返回与分区切换保持状态并保留列表返回上下文。
+
+### 已落地（TASK-059）
+
+- 修复 Incident 列表 `machine_id` 筛选恢复丢失；机器中心快捷搜索与“仅看需关注”
+  写入 URL 并在返回后保持；Incident 权限请求与每日攻击统计分页 offset 记忆。
+- 同页刷新保留审批历史展开状态、dsh-pi 权限模式未提交选择和用户行内未保存草稿。
+- 修复数据面板表格横向滚动、健康横幅错误/趋势空状态、登录标题样式、不可读
+  文件空列、时间线高亮、Incident 加载失败占位、审计加载/错误占位与网络安全
+  子页错误提示等渲染问题。
+
+### 已落地（TASK-060）
+
+- 跨模块详情链接携带 `from` 上下文，返回数据面板/网络安全等来源页面恢复筛选、
+  分页和滚动位置。
+- 机器详情历史所选快照差异写入 `diff_snapshot` 并在刷新/返回时恢复。
+- 网络安全暴露面“查看漂移/暴露明细”所选机器写入 `drift_machine`/
+  `detail_machine` 并在刷新/返回时恢复。
+- 恢复滚动后清理 `_scroll` query，保留其他 query 与滚动状态。
 
 ### 后续可继续
 

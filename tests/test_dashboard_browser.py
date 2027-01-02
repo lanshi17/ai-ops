@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 import pytest
@@ -393,6 +394,18 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             )
             assert "RECEIVED" in page.locator("#overview-status-rows").inner_text()
             assert page.locator("#overview-trend .overview-trend-day").count() == 7
+            agent_table_overflow = page.evaluate(
+                "() => {"
+                "const table = document.querySelector('.overview-agent-table');"
+                "const wrap = table ? table.closest('.table-wrap') : null;"
+                "return wrap ? wrap.scrollWidth - wrap.clientWidth : 0;"
+                "}"
+            )
+            assert agent_table_overflow <= 1, agent_table_overflow
+            overview_machine_href = page.locator("#agent-machine-rows a.row-link").first.get_attribute(
+                "href"
+            )
+            assert "?from=" in overview_machine_href
             page.click('a[data-nav="machines"]')
             page.wait_for_url("**/dashboard/machines/", timeout=10000)
             page.wait_for_function(
@@ -415,6 +428,13 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 "document.querySelector('#machines-quick-list').textContent.includes('没有匹配的机器')",
                 timeout=10000,
             )
+            assert "q=missing-machine" in page.url
+            page.reload()
+            page.wait_for_function(
+                "document.querySelector('#machines-quick-search').value === 'missing-machine'"
+                " && document.querySelector('#machines-quick-list').textContent.includes('没有匹配的机器')",
+                timeout=10000,
+            )
             page.click("#machines-quick-clear")
             page.wait_for_function(
                 "document.querySelectorAll('#machines-quick-list .machine-quick-card').length === 1",
@@ -425,6 +445,7 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 "document.querySelectorAll('#machines-quick-list .machine-quick-card').length === 1",
                 timeout=10000,
             )
+            assert "attention=1" in page.url
             page.uncheck("#machines-quick-attention-only")
             page.click("#machines-detail-link")
             page.wait_for_url("**/dashboard/machines/list/", timeout=10000)
@@ -563,6 +584,14 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 "document.querySelector('#machine-diff').textContent.includes('首次上报')",
                 timeout=10000,
             )
+            assert "diff_snapshot=" in page.url
+            page.reload()
+            page.wait_for_function(
+                "window.location.search.includes('diff_snapshot=')"
+                " && document.querySelector('#machine-history-rows').textContent.includes('首次上报')"
+                " && document.querySelector('#machine-diff').textContent.includes('首次上报')",
+                timeout=10000,
+            )
             with httpx.Client(base_url=base, timeout=10, trust_env=False) as client:
                 updated_report = {
                     **report,
@@ -624,6 +653,27 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             page.wait_for_url("**/dashboard/incidents/list/", timeout=10000)
             page.wait_for_function(
                 "document.querySelectorAll('#incident-rows tr').length === 1",
+                timeout=10000,
+            )
+            page.goto(base + "/dashboard/incidents/list/?machine_id=ui-host")
+            page.wait_for_function(
+                "document.querySelector('#filter-machine').value === 'ui-host'"
+                " && document.querySelectorAll('#incident-rows tr').length === 1",
+                timeout=10000,
+            )
+            assert "machine_id=ui-host" in page.url
+            page.reload()
+            page.wait_for_function(
+                "document.querySelector('#filter-machine').value === 'ui-host'"
+                " && document.querySelectorAll('#incident-rows tr').length === 1",
+                timeout=10000,
+            )
+            assert "machine_id=ui-host" in page.url
+            page.select_option("#filter-machine", "")
+            page.click("#filters button[type=submit]")
+            page.wait_for_function(
+                "!window.location.search.includes('machine_id')"
+                " && document.querySelectorAll('#incident-rows tr').length === 1",
                 timeout=10000,
             )
             page.fill("#filter-service", "script-management")
@@ -707,6 +757,35 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 timeout=10000,
             )
             assert page.locator('a.back-link').get_attribute("href") == "/dashboard/incidents/"
+            with page.expect_response(
+                lambda response: "/dsh-pi/permission-requests" in response.url
+                and "offset=20" in response.url
+            ):
+                page.goto(
+                    base + f"/dashboard/incidents/{incident_id}?permission_offset=20"
+                )
+            page.wait_for_function(
+                "window.location.search.includes('permission_offset=20')"
+                " && document.querySelector('#detail-status-badge').textContent.includes('CLOSED')",
+                timeout=10000,
+            )
+            network_from = "/dashboard/network-security/events/?severity=high"
+            page.goto(
+                base + f"/dashboard/incidents/{incident_id}?from=" + quote(network_from, safe="")
+            )
+            page.wait_for_function(
+                "document.querySelector('#detail-status-badge').textContent.includes('CLOSED')",
+                timeout=10000,
+            )
+            cross_back = page.locator("nav.page-toolbar a.back-link")
+            assert "返回上一页" in cross_back.inner_text()
+            assert "network-security/events" in cross_back.get_attribute("href")
+            cross_back.click()
+            page.wait_for_url("**/dashboard/network-security/events/**", timeout=10000)
+            page.wait_for_function(
+                "document.querySelector('#network-event-filter-severity').value === 'high'",
+                timeout=10000,
+            )
 
             page.goto(base + "/dashboard/users/")
             page.wait_for_function(
@@ -739,6 +818,14 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             assert scoped_row.locator(".user-scope").input_value() == "ui-host"
             assert scoped_row.locator(".user-display-name").input_value() == "UI Scoped"
             assert scoped_row.locator(".user-token-create").count() == 0
+            operator_row = page.locator('#user-rows tr[data-username="ui-operator"]')
+            operator_row.locator(".user-role").select_option("admin")
+            page.evaluate("() => window.AIOPS_PAGE_REFRESH()")
+            page.wait_for_function(
+                "document.querySelector('#user-rows tr[data-username=\"ui-operator\"] .user-role').value === 'admin'",
+                timeout=10000,
+            )
+            operator_row.locator(".user-role").select_option("operator")
             scoped_row.locator(".user-display-name").fill("UI Scoped Renamed")
             scoped_row.locator(".user-role").select_option("operator")
             scoped_row.locator(".user-scope").fill("ui-host, lab")
@@ -1188,6 +1275,18 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
                 "document.querySelector('#network-event-filter-severity').value === 'high'",
                 timeout=10000,
             )
+            with page.expect_response(
+                lambda response: "/api/v1/network-security/attacks" in response.url
+                and "offset=20" in response.url
+            ):
+                page.goto(
+                    base + "/dashboard/network-security/events/?attack_offset=20"
+                )
+            page.wait_for_function(
+                "window.location.search.includes('attack_offset=20')"
+                " && document.querySelector('#network-security-message').textContent.includes('已刷新')",
+                timeout=10000,
+            )
             page.goto(base + "/dashboard/network-security/exposure/")
             page.wait_for_function(
                 "document.querySelector('#network-finding-rows') !== null",
@@ -1202,6 +1301,18 @@ def test_dashboard_machine_and_incident_browser_flow(tmp_path, monkeypatch):
             page.reload()
             page.wait_for_function(
                 "document.querySelector('#network-finding-filter-severity').value === 'high'",
+                timeout=10000,
+            )
+            page.goto(
+                base
+                + "/dashboard/network-security/exposure/"
+                + "?drift_machine=ui-host&detail_machine=ui-host"
+            )
+            page.wait_for_function(
+                "window.location.search.includes('drift_machine=ui-host')"
+                " && window.location.search.includes('detail_machine=ui-host')"
+                " && document.querySelector('#network-drift').textContent !== '-'"
+                " && document.querySelector('#network-exposure-detail').textContent !== '-'",
                 timeout=10000,
             )
 
@@ -1406,7 +1517,9 @@ def test_dashboard_incident_handoff_approval_and_prompt_browser_flow(
             assert "service.restart" in impact_text and "superseded" in impact_text
 
             def assert_superseded_history():
-                page.click("#approval-history-toggle")
+                history_details = page.locator("#approval-history")
+                if history_details.get_attribute("open") is None:
+                    page.click("#approval-history-toggle")
                 old_card = page.locator(
                     f'.approval-card[data-approval-id="{first_approval_id}"]'
                 )
@@ -1442,6 +1555,7 @@ def test_dashboard_incident_handoff_approval_and_prompt_browser_flow(
             page.fill("#guidance-note", prompt)
             page.fill("#ack-note", "保留的确认草稿")
             page.fill("#close-note", "保留的关闭草稿")
+            page.select_option("#dsh-pi-permission-mode", "read-only")
             page.evaluate("() => window.AIOPS_PAGE_REFRESH()")
             page.wait_for_function(
                 "document.querySelector('#detail-status-badge').textContent.includes('AWAITING_HUMAN')",
@@ -1450,6 +1564,8 @@ def test_dashboard_incident_handoff_approval_and_prompt_browser_flow(
             assert page.locator("#guidance-note").input_value() == prompt
             assert page.locator("#ack-note").input_value() == "保留的确认草稿"
             assert page.locator("#close-note").input_value() == "保留的关闭草稿"
+            assert page.locator("#dsh-pi-permission-mode").input_value() == "read-only"
+            page.select_option("#dsh-pi-permission-mode", "workspace-write")
 
             page.click("#guidance-form button[type=submit]")
             page.wait_for_function(
@@ -1500,6 +1616,7 @@ def test_dashboard_incident_handoff_approval_and_prompt_browser_flow(
                 timeout=10000,
             )
             assert "批准" in page.locator("#detail-next-step").inner_text()
+            assert page.locator("#approval-history").get_attribute("open") is not None
             assert_superseded_history()
             assert page.locator(
                 f'.approval-card[data-approval-id="{second_approval_id}"] .approval-approve'

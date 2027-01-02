@@ -542,6 +542,25 @@ def test_dashboard_assets_and_serving(client):
     assert "hrefWithReturnScroll" in js_text
     assert "restoreMachineSectionStateFromLocation" in js_text
     assert "syncMachineDetailUrl" in js_text
+    assert "restoreMachinesEntryStateFromLocation" in js_text
+    assert "syncMachinesEntryUrl" in js_text
+    assert "syncIncidentDetailUrl" in js_text
+    assert "permission_offset" in js_text
+    assert "attack_offset" in js_text
+    assert "detailHrefWithContext" in js_text
+    assert "validDashboardFrom" in js_text
+    assert "machineDiffSnapshot" in js_text
+    assert "diff_snapshot" in js_text
+    assert "networkDriftMachine" in js_text
+    assert "networkExposureDetailMachine" in js_text
+    assert "drift_machine" in js_text
+    assert "detail_machine" in js_text
+    assert "返回上一页" in js_text
+    assert "approvalHistoryOpen" in js_text
+    assert "permissionModeDirty" in js_text
+    assert "userDrafts" in js_text
+    assert "setSelectValue" in js_text
+    assert "renderNetworkTableError" in js_text
     for query_key in (
         "scripts_status",
         "scripts_category",
@@ -561,6 +580,9 @@ def test_dashboard_assets_and_serving(client):
     defined_vars = set(re.findall(r"--([a-zA-Z0-9-]+)\s*:", css_text))
     used_vars = set(re.findall(r"var\(--([a-zA-Z0-9-]+)", css_text))
     assert used_vars <= defined_vars, sorted(used_vars - defined_vars)
+    assert ".login-card h1" in css_text
+    assert ".next-step-diagnosis" in css_text
+    assert ".overview-trend > .overview-bar-empty" in css_text
 
 
 def test_dashboard_frontend_blocks_non_actionable_approvals():

@@ -258,6 +258,7 @@ input[type="datetime-local"] {
   letter-spacing: 0.5px;
 }
 
+.login-card h1,
 .login-card h2 {
   margin: 2px 0 0;
   color: var(--n-950);
@@ -1420,9 +1421,13 @@ main {
   background: var(--surface);
 }
 
-.timeline li:first-child::before {
+.timeline li.timeline-event:last-child::before {
   border-color: var(--primary);
   background: var(--primary);
+}
+
+.timeline li.timeline-empty::before {
+  display: none;
 }
 
 .timeline .meta {
@@ -2223,6 +2228,11 @@ main {
   line-height: 15px;
 }
 
+.overview-trend > .overview-bar-empty {
+  grid-column: 1 / -1;
+  align-self: center;
+}
+
 .overview-trend-key {
   display: inline-flex;
   align-items: center;
@@ -2254,13 +2264,13 @@ main {
 
 .overview-agent-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
 
 .overview-agent-table {
-  min-width: 1000px;
+  min-width: 760px;
 }
 
 .overview-list-title {
@@ -2405,6 +2415,31 @@ main {
   font-size: 12px;
   line-height: 18px;
   overflow-wrap: anywhere;
+}
+
+.next-step-diagnosis {
+  margin: 0;
+  color: var(--n-700);
+  font-size: 13px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+
+.next-step-actions {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .overview-agent-table {
+    min-width: 0;
+  }
+
+  .overview-agent-table th,
+  .overview-agent-table td {
+    padding: 8px 6px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 }
 
 .detail-fields-ref {
