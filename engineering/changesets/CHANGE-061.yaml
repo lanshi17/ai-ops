@@ -1,0 +1,65 @@
+schema_version: 1
+id: CHANGE-061
+task: TASK-061
+owner: dsh-pi
+affected_entities:
+- ARCH-002
+- MOD-CORE
+- MOD-INCIDENT
+- MOD-ORCHESTRATION
+- MOD-AI
+- MOD-APPROVAL
+- MOD-EXECUTION
+- MOD-DASHBOARD
+- MOD-NETSEC
+- TASK-061
+write_scope:
+- .gitignore
+- .secrets-scan-ignore
+- .agent/**
+- docs/MJES_v1.0.md
+- docs/plans/TASK-061-java-migration-change-set.md
+- docs/plans/implementation/09-java-migration.md
+- java/**
+- engineering/tasks/TASK-061.yaml
+- engineering/tasks/TASK-061.json
+- engineering/changesets/CHANGE-061.yaml
+- engineering/changesets/CHANGE-061.json
+- engineering/changesets/CHANGE-061.baseline.json
+- engineering/approvals/**
+- engineering/evidence/**
+- engineering/audit/events.jsonl
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- "**/.env"
+- "**/.env.local"
+- "**/.env.*.local"
+- "**/config/channels.yaml"
+- "**/certs/**"
+- "**/nginx/ssl/**"
+- "~/.ssh/**"
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: ARCH-002
+  version: reviewed
+- entity: ADR-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

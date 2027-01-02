@@ -12,6 +12,7 @@ data/
 *.sqlite3
 .coverage
 htmlcov/
+java/target/
 .env
 .env.local
 .env.*.local

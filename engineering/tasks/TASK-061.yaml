@@ -1,0 +1,24 @@
+schema_version: 1
+id: TASK-061
+type: feature
+objective: 将已有 Java 25 迁移工程 java/ 与迁移/隐私扫描文档纳入 CHANGE-061 并完成暂存预检、Maven 验证与提交
+acceptance:
+- "AC-90 java/（345 个文件）、docs/MJES_v1.0.md、docs/plans/implementation/09-java-migration.md、.gitignore、.secrets-scan-ignore 与任务/变更记录纳入 CHANGE-061 write_scope；java/ 下 Maven target 构建目录保持 git 忽略且不提交"
+- "AC-91 暂存索引 secrets_scan.py 预检 clean，Java 扫描 111 条已核验误报由 .secrets-scan-ignore 窄规则抑制且负向对照可检出"
+- "AC-92 cd java && ./mvnw verify 通过；epe verify TASK-061 与 epe check --task TASK-061 通过"
+- "AC-93 提交只包含声明文件，无密钥/真实配置/构建产物；.agent/ 私有状态不提交"
+risk: low
+target_entities:
+- ARCH-002
+- MOD-CORE
+- MOD-INCIDENT
+- MOD-ORCHESTRATION
+- MOD-AI
+- MOD-APPROVAL
+- MOD-EXECUTION
+- MOD-DASHBOARD
+- MOD-NETSEC
+- TASK-061
+changeset: CHANGE-061
+status: planned
+revision: 1
