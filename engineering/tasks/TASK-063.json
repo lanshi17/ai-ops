@@ -1,0 +1,20 @@
+{
+  "acceptance": [
+    "AC-98 deploy/docker-compose.yml 由 entrypoint 负责迁移启动并透传 Feishu/outbox/OpenClaw/回调容差配置，API 启用只读根/资源限制/日志轮转/健康启动期/优雅关闭；Agent Compose 补资源限制与优雅关闭；Triage Dockerfile 非 root 且无密钥；.dockerignore 排除 .agent、java/target、engineering",
+    "AC-99 deploy/.env.example 与 deploy/triage-worker.env.example 补齐 Feishu/outbox/OpenClaw/回调变量，明确 Worker AIOPS_API_TOKEN 必须使用父服务 service token；docs/operations.md 同步说明",
+    "AC-100 Triage Worker 线程绑定告警记录 error_type/code/status 且不泄露异常 message/secret；部署与 Feishu 测试覆盖 Compose 加固、entrypoint、dockerignore、Agent Compose、Triage Dockerfile 与错误字段日志",
+    "AC-101 重建当前 HEAD 统一镜像并更新本地 Agent/Triage 与 lab Agent 容器，Triage 使用 service token 后无绑定失败；全量 pytest、文档检查、epe verify/check TASK-063 通过；提交不含密钥、构建产物或 .agent/"
+  ],
+  "changeset": "CHANGE-063",
+  "id": "TASK-063",
+  "objective": "更新容器部署配置并修复现有运维问题（Compose 入口/环境透传与容器加固、Triage Worker service token 线程绑定失败、镜像与本地/子机容器刷新）",
+  "revision": 3,
+  "risk": "low",
+  "schema_version": 1,
+  "status": "completed",
+  "target_entities": [
+    "MOD-ORCHESTRATION",
+    "TASK-063"
+  ],
+  "type": "feature"
+}

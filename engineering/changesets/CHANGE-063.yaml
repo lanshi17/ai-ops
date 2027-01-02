@@ -1,0 +1,53 @@
+schema_version: 1
+id: CHANGE-063
+task: TASK-063
+owner: dsh-pi
+affected_entities:
+- MOD-ORCHESTRATION
+- TASK-063
+write_scope:
+- .secrets-scan-ignore
+- deploy/**
+- .dockerignore
+- src/aiops/workers/triage_worker.py
+- docs/operations.md
+- docs/plans/TASK-063-container-deployment-and-ops-fixes.md
+- tests/test_railway_deploy.py
+- tests/test_feishu_cards.py
+- engineering/tasks/**
+- engineering/changesets/**
+- engineering/evidence/**
+- engineering/audit/events.jsonl
+- .agent/**
+- data/**
+protected:
+- linxi-chat-secrets.env
+- notification-callback-secret.txt
+- "**/.env"
+- "**/.env.local"
+- "**/.env.*.local"
+- "**/config/channels.yaml"
+- "**/certs/**"
+- "**/nginx/ssl/**"
+- "~/.ssh/**"
+- data/railway-parent.env
+- data/railway-owner.env
+- data/aiops-agent-worker.env
+- data/railway-notification-hub-vars.json
+- data/agent.env
+- data/docker-config/**
+dependencies:
+- entity: SPEC-001
+  version: approved
+- entity: ARCH-001
+  version: approved
+- entity: ADR-001
+  version: approved
+- entity: AGENTS.md
+  version: current
+- entity: docs/plans/task-record.md
+  version: v2
+- entity: engineering/epe.yaml
+  version: schema-1
+status: planned
+revision: 1

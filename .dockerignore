@@ -1,11 +1,15 @@
 .git
+.agent
 .venv
 .pytest_cache
 .engineering
+engineering
 __pycache__
 *.pyc
 *.db
 data
+figures
+java/target
 .env
 .env.local
 .env.*.local
@@ -17,4 +21,3 @@ deploy/.env
 docs
 tests
 stackstorm
-

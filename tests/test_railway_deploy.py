@@ -47,6 +47,9 @@ def test_railway_manifest_dockerfile_entrypoint_and_machine_examples():
         "*.env",
         "linxi-chat-secrets.env",
         "notification-callback-secret.txt",
+        ".agent",
+        "java/target",
+        "engineering",
     ):
         assert forbidden in dockerignore.splitlines()
 
@@ -69,6 +72,82 @@ def test_railway_manifest_dockerfile_entrypoint_and_machine_examples():
     assert registry.get("lab").transport == "ssh"
     assert registry.get("lab").ssh_key_env == "AIOPS_SSH_KEY_LAB"
     assert registry.get("missing") is None
+
+
+def test_container_deployment_hardening_and_env_passthrough():
+    parent = yaml.safe_load(
+        (REPO / "deploy" / "docker-compose.yml").read_text(encoding="utf-8")
+    )
+    api = parent["services"]["incident-api"]
+    assert "command" not in api
+    assert api["read_only"] is True
+    assert api["tmpfs"] == ["/tmp:rw,noexec,nosuid,size=64m"]
+    assert api["mem_limit"] == "512m"
+    assert api["cpus"] == 1.0
+    assert api["pids_limit"] == 256
+    assert api["stop_grace_period"] == "30s"
+    assert api["init"] is True
+    assert api["logging"]["driver"] == "json-file"
+    assert api["logging"]["options"]["max-size"] == "10m"
+    assert api["logging"]["options"]["max-file"] == "3"
+    assert api["healthcheck"]["start_period"] == "20s"
+    environment = api["environment"]
+    for key in (
+        "AIOPS_CALLBACK_TOLERANCE_SECONDS",
+        "AIOPS_AI_PROVIDER",
+        "AIOPS_NOTIFICATION_ACTIONS_ENABLED",
+        "AIOPS_FEISHU_EVENT_VERIFICATION_TOKEN",
+        "AIOPS_FEISHU_EVENT_ENCRYPT_KEY",
+        "AIOPS_FEISHU_APP_ID",
+        "AIOPS_FEISHU_APP_SECRET",
+        "AIOPS_FEISHU_ALLOWED_CHAT_IDS",
+        "AIOPS_FEISHU_ALLOWED_OPEN_IDS",
+        "AIOPS_FEISHU_APPROVAL_CHAT_ID",
+        "AIOPS_OPENCLAW_TIMEOUT_SECONDS",
+        "AIOPS_OUTBOX_DISPATCH_ENABLED",
+        "AIOPS_ACTION_STATE_RETENTION_DAYS",
+    ):
+        assert key in environment, key
+    postgres = parent["services"]["postgres"]
+    assert postgres["mem_limit"] == "512m"
+    assert postgres["cpus"] == 1.0
+    assert postgres["pids_limit"] == 256
+    assert postgres["logging"]["driver"] == "json-file"
+    assert postgres["stop_grace_period"] == "30s"
+
+    agent = yaml.safe_load(
+        (REPO / "deploy" / "agent" / "docker-compose.example.yml").read_text(
+            encoding="utf-8"
+        )
+    )["services"]["aiops-agent"]
+    assert agent["mem_limit"] == "512m"
+    assert agent["cpus"] == 0.5
+    assert agent["pids_limit"] == 128
+    assert agent["stop_grace_period"] == "30s"
+    assert agent["init"] is True
+
+    triage_dockerfile = (REPO / "deploy" / "triage-worker.Dockerfile").read_text(
+        encoding="utf-8"
+    )
+    assert "groupadd --gid 1000 aiops" in triage_dockerfile
+    assert "useradd --uid 1000 --gid 1000" in triage_dockerfile
+    assert "USER aiops" in triage_dockerfile
+    assert "PIP_NO_CACHE_DIR=1" in triage_dockerfile
+
+    env_example = (REPO / "deploy" / ".env.example").read_text(encoding="utf-8")
+    for key in (
+        "AIOPS_CALLBACK_TOLERANCE_SECONDS=",
+        "AIOPS_FEISHU_APPROVAL_CHAT_ID=",
+        "AIOPS_OPENCLAW_TIMEOUT_SECONDS=",
+        "AIOPS_OUTBOX_DISPATCH_ENABLED=",
+    ):
+        assert key in env_example, key
+
+    worker_env_example = (
+        REPO / "deploy" / "triage-worker.env.example"
+    ).read_text(encoding="utf-8")
+    assert "service token" in worker_env_example
+    assert "AIOPS_FEISHU_APPROVAL_CHAT_ID" in worker_env_example
 
 
 def test_database_url_normalization_and_railway_bind_env(monkeypatch):

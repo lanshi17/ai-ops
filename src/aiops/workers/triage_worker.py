@@ -1097,9 +1097,11 @@ class TriageWorker:
             bind(incident_id, chat_id=chat_id, message_id=message_id)
         except Exception as exc:  # noqa: BLE001 - binding must not resend a delivered card
             logger.warning(
-                "feishu card thread binding failed incident=%s error_type=%s",
+                "feishu card thread binding failed incident=%s error_type=%s code=%s status=%s",
                 incident_id,
                 type(exc).__name__,
+                str(getattr(exc, "code", "") or "")[:64],
+                getattr(exc, "status_code", None),
             )
 
     def _send_feishu_approval_card(

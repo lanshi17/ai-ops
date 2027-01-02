@@ -8,6 +8,10 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    stop_grace_period: 30s
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     environment:
       POSTGRES_DB: aiops
       POSTGRES_USER: aiops
@@ -21,6 +25,11 @@ services:
       retries: 10
     security_opt:
       - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   incident-api:
     image: ${AIOPS_IMAGE:-lanshi47/unified-aiops:latest}
@@ -28,13 +37,20 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
     restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       AIOPS_DATABASE_URL: postgresql+psycopg://aiops:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/aiops
       AIOPS_REPOSITORY_ROOT: /app
-      AIOPS_SKIP_CREATE_ALL: "1"
       AIOPS_API_TOKEN: ${AIOPS_API_TOKEN:?set AIOPS_API_TOKEN}
       AIOPS_ADMIN_USERNAME: ${AIOPS_ADMIN_USERNAME:?set AIOPS_ADMIN_USERNAME}
       AIOPS_ADMIN_PASSWORD_HASH: ${AIOPS_ADMIN_PASSWORD_HASH:?set AIOPS_ADMIN_PASSWORD_HASH}
@@ -42,6 +58,8 @@ services:
       AIOPS_SESSION_TTL_SECONDS: ${AIOPS_SESSION_TTL_SECONDS:-28800}
       AIOPS_WEBHOOK_TOKEN: ${AIOPS_WEBHOOK_TOKEN:-}
       AIOPS_CALLBACK_SECRET: ${AIOPS_CALLBACK_SECRET:?set AIOPS_CALLBACK_SECRET}
+      AIOPS_CALLBACK_TOLERANCE_SECONDS: ${AIOPS_CALLBACK_TOLERANCE_SECONDS:-300}
+      AIOPS_AI_PROVIDER: ${AIOPS_AI_PROVIDER:-openclaw}
       AIOPS_PROD_SCRIPTS_ENABLED: ${AIOPS_PROD_SCRIPTS_ENABLED:-false}
       AIOPS_DASHBOARD_URL: ${AIOPS_DASHBOARD_URL:-http://127.0.0.1:8080/dashboard/}
       AIOPS_STACKSTORM_UI_URL: ${AIOPS_STACKSTORM_UI_URL:-}
@@ -49,10 +67,26 @@ services:
       AIOPS_NOTIFICATION_HUB_URL: ${AIOPS_NOTIFICATION_HUB_URL:-}
       AIOPS_NOTIFICATION_HUB_TOKEN: ${AIOPS_NOTIFICATION_HUB_TOKEN:-}
       AIOPS_NOTIFICATION_CHANNEL: ${AIOPS_NOTIFICATION_CHANNEL:-default}
+      AIOPS_NOTIFICATION_ACTIONS_ENABLED: ${AIOPS_NOTIFICATION_ACTIONS_ENABLED:-true}
+      AIOPS_FEISHU_EVENT_VERIFICATION_TOKEN: ${AIOPS_FEISHU_EVENT_VERIFICATION_TOKEN:-}
+      AIOPS_FEISHU_EVENT_ENCRYPT_KEY: ${AIOPS_FEISHU_EVENT_ENCRYPT_KEY:-}
+      AIOPS_FEISHU_APP_ID: ${AIOPS_FEISHU_APP_ID:-}
+      AIOPS_FEISHU_APP_SECRET: ${AIOPS_FEISHU_APP_SECRET:-}
+      AIOPS_FEISHU_API_BASE_URL: ${AIOPS_FEISHU_API_BASE_URL:-https://open.feishu.cn}
+      AIOPS_FEISHU_ALLOWED_CHAT_IDS: ${AIOPS_FEISHU_ALLOWED_CHAT_IDS:-}
+      AIOPS_FEISHU_ALLOWED_OPEN_IDS: ${AIOPS_FEISHU_ALLOWED_OPEN_IDS:-}
+      AIOPS_FEISHU_BOT_OPEN_ID: ${AIOPS_FEISHU_BOT_OPEN_ID:-}
+      AIOPS_FEISHU_DEFAULT_TARGET: ${AIOPS_FEISHU_DEFAULT_TARGET:-lanshi-dev}
+      AIOPS_FEISHU_DEFAULT_SERVICE: ${AIOPS_FEISHU_DEFAULT_SERVICE:-feishu-ops}
+      AIOPS_FEISHU_DEFAULT_SEVERITY: ${AIOPS_FEISHU_DEFAULT_SEVERITY:-medium}
+      AIOPS_FEISHU_APPROVAL_CARDS_ENABLED: ${AIOPS_FEISHU_APPROVAL_CARDS_ENABLED:-false}
+      AIOPS_FEISHU_APPROVAL_CHAT_ID: ${AIOPS_FEISHU_APPROVAL_CHAT_ID:-}
       AIOPS_OPENCLAW_BASE_URL: ${AIOPS_OPENCLAW_BASE_URL:-}
       AIOPS_OPENCLAW_API_KEY: ${AIOPS_OPENCLAW_API_KEY:-}
       AIOPS_OPENCLAW_AGENT_ID: ${AIOPS_OPENCLAW_AGENT_ID:-ops-agent}
       AIOPS_OPENCLAW_RESPONSES_PATH: ${AIOPS_OPENCLAW_RESPONSES_PATH:-/v1/responses}
+      AIOPS_OPENCLAW_TIMEOUT_SECONDS: ${AIOPS_OPENCLAW_TIMEOUT_SECONDS:-15}
+      AIOPS_OPENCLAW_MAX_RESPONSE_BYTES: ${AIOPS_OPENCLAW_MAX_RESPONSE_BYTES:-65536}
       AIOPS_ALLOWED_TARGETS: ${AIOPS_ALLOWED_TARGETS:-localhost,local}
       AIOPS_LINUX_ALLOWED_HOSTS: ${AIOPS_LINUX_ALLOWED_HOSTS:-localhost,local}
       AIOPS_DOCKER_ALLOWED_CONTAINERS: ${AIOPS_DOCKER_ALLOWED_CONTAINERS:-}
@@ -71,14 +105,15 @@ services:
       AIOPS_SCHEDULER_ENABLED: ${AIOPS_SCHEDULER_ENABLED:-false}
       AIOPS_SCHEDULER_INTERVAL_SECONDS: ${AIOPS_SCHEDULER_INTERVAL_SECONDS:-60}
       AIOPS_ACTION_STATE_DB: /app/data/action_state.db
+      AIOPS_ACTION_STATE_RETENTION_DAYS: ${AIOPS_ACTION_STATE_RETENTION_DAYS:-30}
+      AIOPS_OUTBOX_DISPATCH_ENABLED: ${AIOPS_OUTBOX_DISPATCH_ENABLED:-false}
+      AIOPS_OUTBOX_DISPATCH_INTERVAL_SECONDS: ${AIOPS_OUTBOX_DISPATCH_INTERVAL_SECONDS:-5}
+      AIOPS_OUTBOX_DISPATCH_BATCH_SIZE: ${AIOPS_OUTBOX_DISPATCH_BATCH_SIZE:-100}
+      AIOPS_OUTBOX_RETENTION_DAYS: ${AIOPS_OUTBOX_RETENTION_DAYS:-30}
       AIOPS_MAX_REQUEST_BYTES: ${AIOPS_MAX_REQUEST_BYTES:-1048576}
     volumes:
       - aiops-action-state:/app/data
       - ${AIOPS_CONFIG_DIR:-../deploy}:/config:ro
-    command:
-      - sh
-      - -c
-      - python -m aiops.infrastructure.persistence.migrate --database-url "$$AIOPS_DATABASE_URL" && exec uvicorn aiops.interfaces.http.main:app --host 0.0.0.0 --port 8080
     ports:
       - "127.0.0.1:8080:8080"
     security_opt:
@@ -89,7 +124,13 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
       interval: 30s
       timeout: 5s
+      start_period: 20s
       retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   aiops-postgres:

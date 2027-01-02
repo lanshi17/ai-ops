@@ -905,6 +905,7 @@ def test_worker_feishu_card_binding_failure_warns_without_resending_card(
 
     from conftest import make_settings
     from aiops.action_wrapper.registry import build_default_registry
+    from aiops.triage_worker import TriageApiError
 
     now = utcnow()
     registry = build_default_registry(make_settings(tmp_path))
@@ -917,8 +918,10 @@ def test_worker_feishu_card_binding_failure_warns_without_resending_card(
     )
     incident = _incident(now)
     api = _BindingIncidentApi(registry, settings, incident)
-    api.feishu_thread_error = RuntimeError(
-        "token=secret-token-value chat_id=oc_ops_group message_id=om_secret_card"
+    api.feishu_thread_error = TriageApiError(
+        "FORBIDDEN",
+        "fixture-sensitive-value chat_id=oc_ops_group message_id=om_secret_card",
+        403,
     )
     dsh = FakeDshClient(
         _output(
@@ -953,9 +956,11 @@ def test_worker_feishu_card_binding_failure_warns_without_resending_card(
     assert state["stage"] == "done"
     messages = "\n".join(record.getMessage() for record in caplog.records)
     assert "feishu card thread binding failed" in messages
-    assert "RuntimeError" in messages
+    assert "TriageApiError" in messages
+    assert "code=FORBIDDEN" in messages
+    assert "status=403" in messages
     for sensitive in (
-        "secret-token-value",
+        "fixture-sensitive-value",
         CHAT_ID,
         "om_secret_card",
     ):
