@@ -1,0 +1,2 @@
+# Maven Wrapper batch launchers are generated with CRLF line endings; treat CR as EOL in whitespace checks.
+*.cmd whitespace=cr-at-eol

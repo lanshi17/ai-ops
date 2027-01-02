@@ -7,10 +7,10 @@
   "changeset": "CHANGE-060",
   "id": "TASK-060",
   "objective": "Dashboard 其他页面跨模块返回与其他钻取记忆态补全",
-  "revision": 2,
+  "revision": 3,
   "risk": "low",
   "schema_version": 1,
-  "status": "active",
+  "status": "completed",
   "target_entities": [
     "MOD-DASHBOARD",
     "COMP-INCIDENT-DASHBOARD",

@@ -4,7 +4,7 @@
     "COMP-INCIDENT-DASHBOARD",
     "TASK-060"
   ],
-  "baseline_manifest": "9f8aff75379da4946e194083e578b27cdb32eea819f24b1b54c500859ee91634",
+  "baseline_manifest": "0674f24aeffb898dd1ef852d55141dbe32a4be2c6ba809eedb5cc1137da16b7a",
   "dependencies": [
     {
       "entity": "SPEC-001",
@@ -50,9 +50,9 @@
     "data/agent.env",
     "data/docker-config/**"
   ],
-  "revision": 2,
+  "revision": 3,
   "schema_version": 1,
-  "status": "active",
+  "status": "completed",
   "task": "TASK-060",
   "write_scope": [
     "README.md",
@@ -71,6 +71,12 @@
     "engineering/approvals/**",
     "engineering/evidence/**",
     "engineering/audit/events.jsonl",
-    "data/**"
+    "data/**",
+    ".agent/**",
+    ".secrets-scan-ignore",
+    "docs/plans/**",
+    "engineering/tasks/**",
+    "engineering/changesets/**",
+    "java/**"
   ]
 }

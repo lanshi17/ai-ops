@@ -1,0 +1,16 @@
+schema_version: 1
+id: TASK-062
+type: feature
+objective: Java 生成文件空白清理并在合并前收口 TASK-060/CHANGE-060 与 TASK-059/061 EPE 门禁
+acceptance:
+- "AC-94 git diff --check origin/main..HEAD 无 trailing whitespace 告警；java/mvnw.cmd CRLF 按行结束处理，SQLite schema 移除行尾空白且 Maven 测试通过"
+- "AC-95 TASK-060/CHANGE-060 迁移为 completed 且 epe check --task TASK-060 passed；TASK-059 与 TASK-061 的 epe check --task 在最终工作区 passed"
+- "AC-96 相关 epe verify 生成有效证据，cd java && ./mvnw verify 通过，文档链接检查与暂存索引隐私预检 clean"
+- "AC-97 新提交仅包含声明文件、治理记录与证据，无密钥或构建产物；.agent/ 私有状态不提交"
+risk: low
+target_entities:
+- MOD-DASHBOARD
+- TASK-062
+changeset: CHANGE-062
+status: planned
+revision: 1

@@ -30,6 +30,9 @@ write_scope:
 - engineering/evidence/**
 - engineering/audit/events.jsonl
 - data/**
+- docs/plans/**
+- engineering/tasks/**
+- engineering/changesets/**
 protected:
 - linxi-chat-secrets.env
 - notification-callback-secret.txt
