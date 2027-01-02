@@ -3,7 +3,7 @@
     "MOD-DASHBOARD",
     "TASK-062"
   ],
-  "baseline_manifest": "6a17565ada51951af8b2070152ef1b069bcbb270f04dc742c29889599e809bee",
+  "baseline_manifest": "08e56836d6f82a8491b5b3e6400c33d2113a250beab697444881c0dafd5a79a6",
   "dependencies": [
     {
       "entity": "SPEC-001",
@@ -61,6 +61,7 @@
     "engineering/tasks/**",
     "engineering/changesets/**",
     "engineering/evidence/**",
-    "engineering/audit/events.jsonl"
+    "engineering/audit/events.jsonl",
+    ".gitignore"
   ]
 }

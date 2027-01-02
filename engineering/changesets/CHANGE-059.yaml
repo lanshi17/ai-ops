@@ -7,6 +7,7 @@ affected_entities:
 - COMP-INCIDENT-DASHBOARD
 - TASK-059
 write_scope:
+- .gitignore
 - README.md
 - SPEC.md
 - docs/USER_STORIES.md

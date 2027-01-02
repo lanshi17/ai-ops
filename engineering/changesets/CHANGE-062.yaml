@@ -6,6 +6,7 @@ affected_entities:
 - MOD-DASHBOARD
 - TASK-062
 write_scope:
+- .gitignore
 - .agent/**
 - data/**
 - docs/plans/TASK-062-whitespace-and-governance-closure.md
